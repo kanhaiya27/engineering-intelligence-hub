@@ -78,3 +78,28 @@ def test_ambiguous_answers_block_the_recovery(built):
 
 def test_main_refuses_a_key_path_inside_the_repo():
     assert rk.main(["--batch", "m1-rating-01", "--out", str(rk.REPO_ROOT / "key.json")]) == 2
+
+
+def test_accept_method_a_when_b_is_ambiguous_but_consistent(tmp_path):
+    """C43: two systems give word-for-word identical answers, so B is ambiguous; A's checksum-identical key is kept."""
+    dev, val = _split("dev"), _split("val")
+    for t in dev + val:                                  # baseline_b copies baseline_a's answer everywhere
+        if t["system_id"] == "baseline_b":
+            t["generated_answer"] = t["generated_answer"].replace("baseline_b", "baseline_a")
+    queries = {t["task_id"]: f"question about {t['task_id']}" for t in dev + val}
+    tasks = {tid: {"query": q, "ground_truth": "gt"} for tid, q in queries.items()}
+    batch = build_batch(val + dev, tasks, {}, "m1-amb", n=40, key_dir=tmp_path / "keys", out_dir=tmp_path / "rating")
+    original = (tmp_path / "keys" / "m1-amb_key.json").read_bytes()
+    out = tmp_path / "rec" / "k.json"
+    strict = rk.recover(batch, [dev, val], queries, out)
+    assert strict["result"] == "NO MATCH" and strict["method_b"]["several"] > 0 and not out.exists()
+    rep = rk.recover(batch, [dev, val], queries, out, accept_method_a=True)
+    assert rep["result"] == "MATCH (method A accepted, C43)" and out.read_bytes() == original
+
+
+def test_accept_method_a_still_refuses_a_contradiction(built):
+    tmp, batch, trials, queries, _ = built
+    data = batch.model_dump()
+    data["units"][0]["answer"] += " (edited)"           # B finds no source for this unit
+    rep = rk.recover(RatingBatch.model_validate(data), trials, queries, tmp / "k.json", accept_method_a=True)
+    assert rep["result"] == "NO MATCH" and not (tmp / "k.json").exists()

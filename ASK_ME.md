@@ -12,28 +12,9 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 
 - None open (L2 answered 2026-11-25; see Decided).
 
-## Blind ratings (M1 key, WORK_PLAN C42)
+## Blind ratings (M1 key)
 
-- [ ] **K1: The lost `m1-rating-01` key.** `scripts/recover_rating_key.py` (2026-11-25) gave **NO MATCH**
-  under the recovery rule. Method A (seeded re-sampling of the same 147-answer pool) reproduced the stored
-  sha256 exactly. Method B (content match) found exactly one source trial for 35 of 40 answers. The other
-  5 answers were each produced word for word by two systems on the same task, so B cannot single one out.
-  A agrees with B on all 35, and A's pick is one of B's candidates on all 5. Nothing was written.
-  Options:
-  (a) **Proposed (the recovery rule):** retire `m1-rating-01` unrated and build a new batch `m1-rating-02`
-      with a fresh key and a new checksum, kept outside git (`C:/EIH_keys/`). It is built from the same
-      Step 2c dev/val answers and exclusions, with a new recorded seed so the sample is not the old one.
-      The batch is not built until you choose this.
-  (b) Accept method A's key. A sha256 match means the bytes are identical to the lost key. B's only gap
-      is the 5 answers that two systems wrote identically, and those get the same rating whichever system
-      it is. The key would be written once to `C:/EIH_keys/` by the key holder (K2) and verified with
-      `review.py verify-key`.
-  Either way, rating stays blocked until a key is verified.
-- [ ] **K2: Who holds the rating key?** Avaneesh, Sanvi and Aryan are all raters, so a rater holding
-  the key could unblind themselves. **Recommended:** one named person who is **not a rater** keeps the
-  key file sealed outside the repository (`C:/EIH_keys/` or a removable drive), runs
-  `review.py verify-key` once, and does not open it or pass it on until all ratings are in. If no
-  non-rater is available, say who holds it and record that as a limitation in `docs/M1_PROTOCOL.md`.
+- None open (K1, K2 answered 2026-11-28; see Decided).
 
 ## Plan decisions still open (WORK_PLAN §4)
 
@@ -57,6 +38,17 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 - Step 1c installs `statsmodels` (mixed-effects models for RQ5) and adds it to the requirements.
 
 ## Decided
+
+- 2026-11-28 (blind-rating key, WORK_PLAN C43):
+  - [x] **K1 = (b)**: accept method A's recovered key for `m1-rating-01`. Re-sampling with seed 42 rebuilt
+    bytes whose sha256 equals the stored `key_sha256` exactly; method B contradicts nothing (35 of 35 unique
+    matches agree; on the 5 answers that two systems wrote word for word, A's pick is one of the two). The key
+    was written once outside the repo (`C:/EIH_keys/m1-rating-01_key.json`) and is never committed or printed.
+    `m1-rating-02` is not built.
+  - [x] **K2**: the key holder is **Abdon William Luiz**, who is not a rater and not on the team. The raters stay
+    Avaneesh Kumar Verma, Sanvi Bhardwaj and Aryan Gupta. Hand-off: the key file goes to the key holder,
+    every local copy is deleted, and the key holder runs `review.py verify-key` once
+    (`docs/M1_PROTOCOL.md`, `docs/REVIEW_GUIDE.md`).
 
 - 2026-11-25 (team answers to all open items): decided by CODE RAD for the team, with Avaneesh.
   - [x] **G1**: closed by C31.

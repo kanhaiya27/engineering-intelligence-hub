@@ -8,6 +8,33 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-11-28 — Local merges, M1 key accepted (C43), D10 branch clean-up · `master` (local only, not pushed)
+
+Working local-first: merged locally into `master`, nothing pushed. No experiment, model call, GPU job or ingestion.
+
+**Done**
+- Local `master` fast-forwarded to `origin/master` (21a91c9; `docs/askme-decisions-2026-11-25` had already been
+  merged on GitHub as PR #20). Then merged locally: `feat/tree-sitter-chunking` (C34; doc conflicts in WORK_PLAN,
+  ASK_ME and PROGRESS-A resolved by keeping both sides) and `fix/review-three-reviewers` (C42; clean). Merge
+  commits, no rebase needed.
+- C43 (ASK_ME K1 = b, K2): `scripts/recover_rating_key.py --accept-method-a` wrote the `m1-rating-01` key once to
+  `C:/EIH_keys/` (outside the repo; sha256 equals the stored `key_sha256`; contents never printed). 5 of 40
+  answers are word-for-word identical across two systems (attribution arbitrary, ratings unaffected).
+- Key holder: Abdon William Luiz (not a rater, not on the team). Disclosure and hand-off in `docs/M1_PROTOCOL.md`,
+  `docs/REVIEW_GUIDE.md`, `docs/PROJECT_REPORT.md` §12.
+- D10: 15 local branches merged into `master` deleted (`git branch -d`). Kept: `master`, `chore/git-sync-guard`
+  (not merged), `feat/tree-sitter-chunking` (merged, but checked out in the main checkout, which has uncommitted
+  work). Remote branches untouched.
+
+**Tests**: `python -m pytest` 524 passed, 0 skipped, 0 failed (Qdrant, Neo4j, Ollama up). After the tree-sitter merge 506 passed; after the C42 merge 522 passed; all 0 failed, 0 skipped.
+
+**Next**: hand the key file to the key holder, delete every local copy, and the key holder runs
+`review.py verify-key --batch m1-rating-01` once; then ratings first (R1). Push `master` when Avaneesh says so.
+
+**Blocked**: blind ratings until `verify-key` has run.
+
+---
+
 ## 2026-11-25 (later) — Three-reviewer review tooling, old names removed, M1 key recovery attempt · branch `fix/review-three-reviewers`
 
 Branched from `origin/docs/askme-decisions-2026-11-25` (b302aaf, not yet merged); rebase onto `master`

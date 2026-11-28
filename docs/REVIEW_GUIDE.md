@@ -147,4 +147,9 @@ python scripts/review.py verify-key --batch <batch> --key <path to the key file>
 
 This checks the key against the checksum in the batch file and stores only a timestamp
 (`key_verified_at`). Until then `rate-next` shows nothing and `rate` is refused. Raters never need
-the key. For `m1-rating-01` the key is not yet recovered: see `ASK_ME.md` K1/K2.
+the key. For `m1-rating-01` the key holder is **Abdon William Luiz** (not a rater, not on the team; WORK_PLAN
+C43). The key was recovered on 2026-11-28; it goes to the key holder, all local copies are then deleted, and
+rating opens once the key holder has run `verify-key` (details in `docs/M1_PROTOCOL.md`).
+
+Because the key can be regenerated from the repository, **do not run** `scripts/recover_rating_key.py`,
+`experiments/m1_selection.py` or the rating sampler before all ratings are in.

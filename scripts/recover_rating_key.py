@@ -136,7 +136,7 @@ def candidate_pools(trials_by_dir: Sequence[List[dict]], exclude: Sequence[str])
 
 
 def recover(batch: RatingBatch, trials_by_dir: Sequence[List[dict]], queries: Dict[str, str],
-            out_path: Path) -> Dict[str, object]:
+            out_path: Path, accept_method_a: bool = False) -> Dict[str, object]:
     """Run A and B; write the key to out_path only on a full match. Returns a report with counts only."""
     pools = candidate_pools(trials_by_dir, batch.excluded_tasks)
     pool = pools[0][1]
@@ -162,7 +162,15 @@ def recover(batch: RatingBatch, trials_by_dir: Sequence[List[dict]], queries: Di
         "stored_checksum": batch.key_sha256, "written": None,
     }
     rep["result"] = "MATCH" if (rep["method_a_match"] and rep["method_b_checksum_match"] and rep["agree"]) else "NO MATCH"
-    if rep["result"] == "MATCH":
+    if rep["result"] == "NO MATCH" and accept_method_a and key_a is not None:
+        # WORK_PLAN C43 (ASK_ME K1 = b): A's bytes hash to the stored key_sha256, so they ARE the lost key.
+        # Accepted only if B contradicts nothing: no unit without a content match, A equal to B on every
+        # unique match, and A's pick among B's candidates on every ambiguous (identical-answer) unit.
+        consistent = (counts["none"] == 0 and counts.get("a_agrees_on_unique") == counts["exactly_one"]
+                      and counts.get("a_pick_among_b_candidates_when_ambiguous") == counts["several"])
+        if consistent:
+            rep["result"] = "MATCH (method A accepted, C43)"
+    if rep["result"].startswith("MATCH"):
         if out_path.exists():
             raise FileExistsError(f"{out_path} exists; a rating key is never overwritten")
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -177,6 +185,8 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--batch", default="m1-rating-01")
     p.add_argument("--out", default=None, help="key file to write (default C:/EIH_keys/<batch>_key.json)")
+    p.add_argument("--accept-method-a", action="store_true",
+                   help="WORK_PLAN C43: keep method A's checksum-identical key when B is ambiguous but contradicts nothing")
     args = p.parse_args(argv)
     out = Path(args.out) if args.out else DEFAULT_OUT / f"{args.batch}_key.json"
     if REPO_ROOT.resolve() in out.resolve().parents:
@@ -188,7 +198,7 @@ def main(argv=None) -> int:
 
     tasks, _ = load_dev_val_tasks()
     queries = {tid: t["query"] for tid, t in tasks.items()}
-    rep = recover(batch, [load_trials([d]) for d in RESULT_DIRS], queries, out)
+    rep = recover(batch, [load_trials([d]) for d in RESULT_DIRS], queries, out, accept_method_a=args.accept_method_a)
     # Counts and checksums only - never key contents.
     print(rep["result"])
     print(f"stored checksum   {rep['stored_checksum']}")
@@ -201,7 +211,7 @@ def main(argv=None) -> int:
         print(f"A agrees with B on {b['a_agrees_on_unique']} of {b['exactly_one']} unique matches; A's pick is among "
               f"B's candidates on {b['a_pick_among_b_candidates_when_ambiguous']} of {b['several']} ambiguous units")
     print(f"written: {rep['written'] or 'nothing'}")
-    return 0 if rep["result"] == "MATCH" else 1
+    return 0 if str(rep["result"]).startswith("MATCH") else 1
 
 
 if __name__ == "__main__":

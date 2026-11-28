@@ -39,6 +39,27 @@ human judgement. It is chosen before any system-level comparison.
   `key_verified_at` and the tool refuses ratings until the key holder runs `review.py verify-key`. Next
   step: the team's decision in `ASK_ME.md` K1 (rebuild `m1-rating-02` or accept A's key) and K2 (who
   holds the key). New keys go to `C:/EIH_keys/`, outside the repository.*
+  *Decision 2026-11-28 (WORK_PLAN C43, ASK_ME K1 = b, K2).*
+  - **Disclosure: the key was lost and rebuilt.** The original key file was lost with the SSD. It was rebuilt
+    by re-sampling the same pool with the same seed (42), and the rebuilt bytes' sha256 matched the stored
+    `key_sha256` exactly, so the rebuilt key is byte-for-byte the original, fixed before any rating.
+  - **Disclosure: 5 of 40 answers are word-for-word identical across two systems** (each on the same task).
+    For those 5, which of the two systems the key names is arbitrary as far as the answer text goes; the
+    ratings are unaffected, because the raters judge the same text either way.
+  - The key was written once with `scripts/recover_rating_key.py --accept-method-a` to
+    `C:/EIH_keys/m1-rating-01_key.json`, outside the repository. It is never committed, printed or logged.
+  - **Key holder: Abdon William Luiz**, who is not a rater and not on the team. The raters stay Avaneesh Kumar Verma,
+    Sanvi Bhardwaj and Aryan Gupta.
+  - **Hand-off:** (1) the key file is given to the key holder; (2) every local copy is deleted (the file in
+    `C:/EIH_keys/`, any copy made to transfer it, and the recycle bin); (3) the key holder runs
+    `python scripts/review.py verify-key --batch m1-rating-01 --key <path>` once, which checks the sha256 and
+    stamps `key_verified_at` in the batch file (a team member commits that one-line change); (4) the key holder
+    keeps the file sealed and releases it only after all 80 ratings (40 answers × 2 raters) are recorded. Until
+    step 3 the tools refuse every rating.
+  - **Limit stated in advance:** the key can be regenerated from the repository (the trial results, the batch
+    file and seed 42 are all in git), so its secrecy rests on the raters not doing so. Raters do not run
+    `scripts/recover_rating_key.py`, `sample_rating_units` on these trials, or `experiments/m1_selection.py`
+    before all ratings are in.
 - **Ratings recorded:** correctness 1–5, completeness 1–5, accept yes/no.
 
 ## Human targets

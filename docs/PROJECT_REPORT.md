@@ -731,6 +731,15 @@ neither is independent of the project. The 44 pilot tasks recorded as approved b
 comes only from a later blind re-review in which each of the three decides on every task alone
 (agreement reported as Fleiss' kappa over 3 raters).
 
+**Blind-rating key (disclosed 2026-11-28, WORK_PLAN C42, C43).** The key that maps the 40 blind
+answers used to choose the correctness measure to their systems was lost in a disk failure. It was
+rebuilt by re-sampling with the same seed (42), and its sha256 matched the checksum committed before
+any rating exactly, so it is the original key. Five of the 40 answers were word-for-word identical
+across two systems on the same task; their system attribution is arbitrary, but their ratings are not
+affected. The key is held by Abdon William Luiz, who is neither a rater nor a team member. Because the key can
+be regenerated from the repository, its secrecy from the three raters rests on their agreement not to
+regenerate it before rating is complete.
+
 **Scale.** The pilot benchmark of 60 tasks is a controlled engineering benchmark, not
 a large statistical corpus. Statistical claims are made only where the sample size
 supports them, and the expanded EIH-SWE benchmark is sized to give a defensible
