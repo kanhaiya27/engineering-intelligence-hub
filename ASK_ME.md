@@ -16,14 +16,6 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 
 - [x] **D3: Closed by C31** (no deadlines).
 
-- [ ] **T16: Tree-sitter chunking (step 16) and the frozen wave-1 corpus.** Wave 1 already holds 1,869
-  chunks of non-Python source code (JS, C, …, `ingestion_report.json` "doc:source_code"), cut by the
-  generic splitter. Tree-sitter would chunk them differently, so applying it to wave 1 changes the corpus
-  (53,905 points, bound in the manifest) and every dev/val result made on it. Options: (a) tree-sitter
-  only for new waves 2–4 (wave 1 unchanged); (b) also re-chunk wave 1 into a new `eih_knowledge_v3`
-  and re-run dev/val before any comparison. **Recommended: (a)** for the A–E comparison on wave 1, and
-  report the chunker per wave; (b) only if you want one chunker everywhere (costs the dev/val reruns).
-
 ## Citations
 
 - None open (C-9, C-10 answered 2026-11-25; see Decided). D15 stays open for citation [2]'s DOI.
@@ -81,6 +73,7 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
     `unknown` (`knowledge/schemas/tasks.py` `TaskType`, 23 values) (C40).
   - [x] **C-9, C-10**: references [9] and [10] are removed (C41, `docs/CITATION_AUDIT.md`). The frozen
     `docs/original_plan.md` still cites them.
+- 2026-11-23: **T16 = option (a)**: tree-sitter only for new waves 2–4; wave 1 unchanged (WORK_PLAN C34). Tree-sitter runs as WebAssembly in Node (Smart App Control stays on).
 
 - 2026-10-06 (Step 3 "go"):
   - **M1** approved with guardrails: candidate correctness measures are compared against 30–50 blind
