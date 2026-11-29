@@ -180,3 +180,155 @@ No dates (WORK_PLAN C31).
 | Phase-2 | Experiments D, E, F |
 | Phase-2 | Ablations ABL-01 to 07 |
 | Phase-3 | Advanced (graph + agents) |
+
+---
+
+## PROPOSED, not approved: RQ9, an OKF knowledge layer with navigation
+
+> **Status: PROPOSAL ONLY (WORK_PLAN C48, ASK_ME Q1–Q6).** It needs Avaneesh's OK **and** the guide's
+> before anything in this section is run. RQ9 is not in the frozen original plan (`docs/original_plan.md`,
+> RQ1–RQ8, not edited), so accepting it is a plan change. Nothing here has been run and there are no
+> numbers. If it is accepted, its results are reported separately from the A–E headline (ASK_ME O1 (b)).
+>
+> The system names above (Baseline A … Experiment F) predate the current ladder. This section uses the
+> current names: Systems **A–E** (`docs/PROJECT_REPORT.md` §7.1), **E+OKF** (`system_e_okf`, WORK_PLAN C45).
+
+### Research question
+
+**RQ9: Does an OKF knowledge layer with navigation (index → concept → link) improve answer quality and
+groundedness, and reduce tokens/energy per successful task, compared with retrieval over raw chunks alone?**
+
+"Retrieval over raw chunks alone" is System E. "An OKF knowledge layer with navigation" is E+OKF: System E
+plus a knowledge brief from the OKF navigator (`knowledge/okf/navigator.py`), which walks the frozen bundle
+from the root `index.md` through directory indexes, concepts and their links. The brief goes before E's
+retrieved evidence and is background only (no `[okf:…]` tags; E's gate is unchanged, ASK_ME O3). The
+navigator is the fixed 7B (O2) and its seeds are lexical search over the hashed bundle files (O4). Each
+task is navigated once, before the first attempt (C45).
+
+Two outcomes are fixed **before any run**. The primary outcome is the project's primary success measure in
+Mode Q, `grounded_success` (decision A2): correct by the M1 correctness measure chosen from the blind human
+ratings (C29), and citing at least one labelled evidence span. The existing `quality_constrained_success`
+(composite quality and correctness both at the task's threshold) is reported next to it. The headline
+efficiency outcome is CO₂e per successful task (`docs/PROJECT_REPORT.md` §9.3). Everything else below is
+secondary.
+
+### Ablation 1: E → E+OKF
+
+- **Data:** Mode Q, the dev/val tasks first. The held-out test split runs **only once, at the end, with
+  everything else** (`docs/PROJECT_REPORT.md` §7.3), and only if RQ9 is accepted (ASK_ME O1 (c)). Nothing
+  about navigation (budget, seeds, prompt) is tuned on test.
+- **Same frozen manifest:** one manifest, frozen with
+  `ExperimentManifest.create_default(okf_bundle="eih", live=True)`, holds both systems, so E and E+OKF share
+  every frozen variable (corpus pins, model digest, seed, temperature, output limit, trials per task,
+  carbon region). The manifest also records the bundle's content hash, its concept count and the
+  navigator's model digest (C45). Its hash differs from the default A–E manifest's, because it carries
+  that OKF identity. So E is run again inside it, paired with E+OKF on the same tasks and trials, and not
+  borrowed from the A–E run. A–E's prompts are byte-identical with or without the OKF code (C45 test), so the
+  rerun of E is the same system; how far it differs from the A–E run's E is run-to-run variation (step 2c).
+- **Preflight:** the run refuses to start unless the bundle on disk, the navigator digest and a committed
+  bundle snapshot all match the manifest (`okf_preflight`, C45 and C47).
+
+### Ablation 2: E+OKF (producer-only bundle) → E+OKF (enriched bundle)
+
+- **Bundles:** *P* is the deterministic producer bundle (`knowledge/okf/producer.py`). *P+E* is *P* plus the
+  enrichment proposals (`knowledge/okf/enrichment.py`, C46) that a person approved. Each has its own snapshot
+  and hash (`python -m scripts.okf_produce snapshot`).
+- **What it measures:** what the enrichment pass adds on top of the same layer and the same navigation.
+- **Review rule for the research bundle (proposed, ASK_ME Q5):** approve or reject only, no reviewer edits.
+  An edited approval makes the reviewer the author (`collaboration.py`), which would mix "enrichment" with
+  "human writing".
+- **Harness gap (not built):** a manifest holds one OKF identity and there is one `system_e_okf`. Ablation 2
+  needs either two manifests (one per bundle) or a second system id (ASK_ME Q2).
+- **Report coverage with the result:** how many thin concepts were enriched, how many failed, and how many
+  were rejected. The effect can only come from the concepts that changed.
+
+### Metrics
+
+| Metric | Kind | Source |
+|---|---|---|
+| `grounded_success` (Mode Q, M1 measure + labelled span) | existing, **primary** | `experiments/m5/metrics.py` |
+| `quality_constrained_success` | existing | `experiments/m5/metrics.py` |
+| CO₂e per successful task | existing, **headline efficiency** | `docs/PROJECT_REPORT.md` §9.3 |
+| Correctness, faithfulness/groundedness, citation accuracy, refusals (scored as refusals) | existing | §9.2; C22 outcome measure |
+| **Navigation precision / recall** against the concepts a person marks as needed for each dev/val task | new | labels: see below |
+| **Invalid-citation rate**: share of an answer's citations that point at nothing it was given | new for this comparison | E's existing citation check; E+OKF has no `[okf:]` tags (O3), so this asks whether the brief makes the model cite things that are not in its evidence |
+| **Prompt tokens** per trial, and navigation tokens on their own | new split of an existing metric | `okf_navigation_input_tokens`, `okf_navigation_output_tokens` |
+| **Navigation share of total energy and latency** | new | `okf_navigation_energy_joules`, `okf_navigation_latency_ms` against the trial totals. Navigation sits inside the whole-trial NVML window (counter read at start and end only). Single calls shorter than a few seconds are below the counter's ~100 ms steps, so the share is reported over batches and labelled with its measurement tier |
+| Navigation fallback rate (`mode = "fallback"`) | new | `okf_navigation_mode` |
+
+**Navigation labels (proposed protocol, ASK_ME Q3).** For each dev/val task, a reviewer marks which
+concepts of the frozen bundle (concept ids, keyed to the bundle hash) are needed to answer it. Labels are
+made blind to any navigation output and before the E+OKF run, and a subset is double-labelled for
+agreement. Precision = |chosen ∩ needed| / |chosen|; recall = |chosen ∩ needed| / |needed|. Tasks with no
+needed concept are reported on their own. The label file lives with the benchmark labels: it never enters
+the bundle, and enrichment never reads it (C46 guard).
+
+**Links to the existing questions.**
+
+- **RQ3:** does E+OKF reduce unsupported answers? Measured with the same outcome measure as RQ3
+  (`answer_supported`: cited spans against the human-checked evidence spans, C22), with refusals counted
+  separately and E's gate unchanged.
+- **RQ5:** does the benefit vary by SDLC stage (and complexity, criticality)? Measured with the same
+  per-stage breakdown and mixed-effects model as RQ5.
+
+**Statistics.** Paired by task and trial. Per-task continuous metrics use the Wilcoxon signed-rank test,
+as in the plan above. Paired success uses McNemar's test (proposed; not yet in `experiments/m5/analysis.py`). Effect sizes are reported with confidence intervals.
+Dev/val results are exploratory. RQ9 is reported as an added question, apart from RQ1–RQ8.
+
+### Freeze procedure before any comparison run
+
+1. Produce the bundle. Check it for benchmark content: no task ids, questions, answers or labels. A text
+   search of the 11 mirrored project documents on 2026-11-29 found none; repeat the check at freeze time.
+2. `snapshot` it and commit the snapshot file.
+3. Freeze the manifest with `okf_bundle=…, live=True` (bundle hash plus the 7B's digest).
+4. Make the navigation labels against that bundle hash.
+5. Run. Any change to the bundle means a new snapshot, a new manifest and a re-check of the labels for
+   the changed concepts.
+
+### Threats to validity
+
+1. **Same corpus, so this is a knowledge-organisation effect, not new information.** The producer bundle is
+   built from the same wave-1 repositories at the same pinned commits as the research corpus (AST facts,
+   docstrings, links), plus EIH's own project documents. Enrichment reads the same repositories at the same
+   SHAs. Any difference between E and E+OKF comes from how the same knowledge is organised, summarised and
+   reached, not from facts the corpus lacks. EIH's project documents describe EIH itself, not the benchmark
+   repositories: for benchmark tasks they are noise, and a possible leakage path that must be checked at
+   every freeze (ASK_ME Q4 asks whether the research bundle should leave them out).
+2. **The enrichment model is the answering model.** Enrichment uses `qwen2.5-coder:7b`, the same model that
+   answers (and, in E+OKF, navigates, O2). The answerer may agree too readily with its own family's
+   summaries. The citation checker verifies that a cited file and line range exist and were shown to the
+   model. It does not verify that the lines support the sentence, so a confident wrong summary can pass
+   and then be repeated. Human approval is the only check on support.
+3. **The bundle hash must be frozen before any comparison run.** A bundle that changes between E+OKF runs,
+   or between labelling and running, makes the comparison meaningless. The preflight enforces it (bundle
+   hash, navigator digest, committed snapshot); it does not stop someone from re-freezing after seeing
+   results, so every freeze is dated and committed.
+4. **Enrichment dry-run findings (2026-11-29, run `54d2c1ab2c4b`, 5 concepts).** This is app output from
+   `enrich --dry-run --limit 5`, not research evidence and not an estimate. It shows problems to fix before
+   a real enrichment run:
+   - **Weak self-citations.** Of the 4 modules that completed, 3 cited only their own source file, each with
+     one span covering lines 1–400 (`#L1-L400`). Pass 2 rarely used the repositories' docs. The checker accepts
+     such a citation because the range exists and was shown. So a "cited" sentence can be supported only by
+     "somewhere in the first 400 lines", which is much weaker than it looks. Before ablation 2, the checker
+     needs a limit on how wide a cited range may be, or the result must report citation width.
+   - **Large modules exceed the context window.** `fastapi/applications.py` failed: its citation prompt
+     (12,087 tokens) plus the 2,048-token output limit is more than `num_ctx` 12,288. The call was refused,
+     not truncated. As it stands, enrichment covers small modules and skips large ones, so ablation 2 would
+     compare bundles that differ mainly on small modules (a size confound). The excerpt budget has to be
+     fixed, and coverage by module size reported.
+   - **GPU thermal throttling.** The GPU reached 85–88 °C, with hardware and software thermal slowdown
+     reported during the run. Latency and energy then depend on thermal state. Enrichment energy is a
+     one-off build cost: it is reported apart from per-task energy and never added to CO₂e per successful
+     task. Long runs follow the existing rule (log temperatures; above 90 °C, cool to 65 °C and repeat).
+5. **The same people review, label and rate.** The navigation labels and the enrichment approvals would be
+   done by the benchmark reviewers, one of whom developed the system and one of whom is the supervisor
+   (ASK_ME R3 disclosure). Mitigations: labelling blind to navigation output, approve/reject only (no edits),
+   and the audit trail recording every reviewer.
+6. **More context, not better knowledge.** E+OKF adds prompt tokens. A quality change may come from more
+   context, not from OKF's structure or navigation. Tokens are reported, but this is not controlled. A
+   control would separate it: E+OKF with navigation switched off, i.e. search plus one link hop, the
+   navigator's fallback path. That control is not built (ASK_ME Q2).
+7. **Navigator fallback.** When the navigator's reply is invalid twice, the brief comes from search plus
+   one hop. Trials in fallback mode are reported, and the analysis is repeated without them.
+8. **Contamination.** Enrichment cannot read `benchmark/` (C46 guard and tests). The navigation labels must
+   never enter the bundle. The mirrored project documents are checked at each freeze (item 1).
