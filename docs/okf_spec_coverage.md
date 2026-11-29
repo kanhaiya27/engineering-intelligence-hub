@@ -16,7 +16,8 @@ it (file `::` test, all under `tests/`). Paths are relative to the repository ro
 is now fixed: §10.3, an agent must not author or edit a computation. Two defects found while
 writing this table are also fixed: `str.splitlines()` rewrote U+2028/U+2029 inside concept text
 (§4.1 round-trip), and directory indexes gave no useful one-line summary (§8). The gaps that
-remain are SHOULD/MAY-level and are listed in [Not implemented](#not-implemented).
+remain are SHOULD/MAY-level. Two are decided and listed in [Known deviations](#known-deviations-decided);
+the rest are listed in [Not implemented](#not-implemented).
 
 ## Requirements
 
@@ -36,7 +37,7 @@ remain are SHOULD/MAY-level and are listed in [Not implemented](#not-implemented
 | 4.1 | Documents with unrecognized fields are not rejected | MUST NOT | `validate` checks `type` only | `test_okf.py::test_unknown_keys_and_timestamps_round_trip_unchanged` |
 | 4.2 | Structural Markdown (headings, lists, tables, code fences) over prose | SHOULD | producer bodies are headings + tables (`# Classes`, `# Functions`, `# Depends on`, `# Responses`) | `test_okf_producer_sync.py::test_producer_extracts_modules_skips_tests_and_unparseable` |
 | 4.2 | Conventional headings `# Schema`, `# Examples`, `# Computation` when applicable | SHOULD | `# Computation` is read and protected (§10.3 row). EIH produces no data assets, so `# Schema` does not apply; `# Examples` is not produced | — |
-| 4.2, 5.1 | Per-claim attribution by footnotes keyed to `sources[].id` | rule | **not implemented**, see below | — |
+| 4.2, 5.1 | Per-claim attribution by footnotes keyed to `sources[].id` | rule | **known deviation (decided)**: inline `[src:…]` tags, see [Known deviations](#known-deviations-decided) | — |
 | 5 | Every timestamp is ISO 8601 with an explicit UTC offset | rule | `utc_now_iso()` writes `…Z`; `stale_after` without an offset is warned about and ignored, not guessed | `test_okf.py::test_staleness_and_lifecycle_defaults` |
 | 5.1 | `sources[].resource` is required within an entry | REQUIRED | producer, enrichment and refresh proposals always write it; `OKFDocument.warnings` flags entries without it | `test_okf_enrichment.py::test_draft_cite_check_propose_approve_and_producer_rerun` |
 | 5.1 | `sources[].id` present when the body cites the source | SHOULD | producer ids `source`/`registry`/`contract`/`file`; enrichment `src-<n>` | `test_okf_enrichment.py::test_draft_cite_check_propose_approve_and_producer_rerun` |
@@ -55,7 +56,7 @@ remain are SHOULD/MAY-level and are listed in [Not implemented](#not-implemented
 | 6.1 | Links are directed, untyped edges | rule | `concept_edges`; Neo4j `OKF_LINKS_TO` (`knowledge/okf/sync.py`); visualizer | `test_okf.py::test_search_neighbours_types_tags` |
 | 6.1 | Broken links are tolerated (not-yet-written knowledge) | MUST | reported in `conformance().broken_links`, never an error | `test_okf.py::test_broken_links_are_reported_not_rejected` |
 | 6.1 | A link escaping the bundle root is never followed | (EIH rule) | `resolve_link` returns `None`; navigator and writers refuse paths outside the root | `test_okf.py::test_link_escaping_bundle_is_broken`, `test_okf_navigator.py` |
-| 6.2 | Path-valued fields accept a URL, `/bundle-path` or a relative path | rule | consumer: shown and kept. Producer: see the `sources` paths gap below | — |
+| 6.2 | Path-valued fields accept a URL, `/bundle-path` or a relative path | rule | consumer: shown and kept. Producer: **known deviation (decided)**, repo-relative `sources` paths, see [Known deviations](#known-deviations-decided) | — |
 | 6.3 | `references/` convention | convention | read like any directory; EIH writes none | `test_okf.py::test_external_google_bundles_are_consumed` (crypto_bitcoin has `references/`) |
 | 7 | Actors: `<producer>/<version>`, `human:<id>`, `process:<id>` | rule | `is_valid_actor`; EIH actors `eih_okf_producer/0.1`, `eih_agent/<model>`, `eih_enrichment/<model>`, `eih_okf_refresh/0.1`, `process:eih-okf-sync` | `test_okf.py::test_actor_convention` |
 | 7 | `human:` prefix for hand-authored or human-confirmed content | MUST | `human_edit` and `approve` require `human:<id>` (API pattern `^human:`); a reviewer's edit makes the reviewer the author | `test_okf.py::test_agent_cannot_approve_and_human_cannot_propose`, `::test_reviewer_edit_makes_reviewer_the_author`, `test_api/test_okf_api.py::test_human_edit_create_conflict_and_actor_validation` |
@@ -131,12 +132,20 @@ report (`stale`, below).
   `test_okf_spec_coverage.py::test_stale_report_*`, `::test_refresh_proposal_is_a_proposal_only`,
   `test_api/test_okf_api.py::test_stale_report_and_refresh_proposal`.)
 
+## Known deviations (decided)
+
+**Decision (Avaneesh, 2026-11-29, WORK_PLAN C48): both stay as they are.** Neither is a MUST. They
+are written down here so that anyone reading an exported EIH bundle knows how to interpret them.
+
+| Deviation | Spec | What EIH does instead | Why it stays |
+|---|---|---|---|
+| **Inline citations, not footnotes** | §4.2, §5.1: per-claim attribution uses a Markdown footnote whose label is a `sources[].id` | Approved enrichment text ends each sentence with an inline tag `[src:<repo>/<path>#L<a>-L<b>]` (C46). The same refs are listed in `sources` (`id: src-<n>`, `resource` = the GitHub URL at the pinned SHA with the line range, `title` = the ref) and in a `# Sources` section. The join key between a sentence and its `sources` entry is the ref text, not a footnote label. Footnotes in imported bundles show as Markdown text but are not resolved to `sources` entries in the UI | The deterministic citation checker verifies exactly this form (the file exists at the pinned SHA; the lines are inside the file and inside an excerpt the model was shown). With one form, the text in the bundle is the text that was checked. A consumer that only knows the spec still finds every source in `sources` and can read the tags as plain text |
+| **Repo-relative `sources` paths** | §6.2: a relative path is relative to the concept's location | `Project Document`, `API Endpoint` and `Repository` concepts name their source relative to the **EIH repository root** (`docs/okf.md`, `docs/api/openapi-v1.json`, `datasets/registry.yaml`). `Python Module` concepts are not affected: their `resource` and `sources` are absolute GitHub URLs at the pinned commit | The repository is private, so a GitHub URL would not resolve for most readers either. Changing the form would rewrite every such concept and change the bundle hash, for no gain. The staleness report (`knowledge/okf/staleness.py`) reads these paths as EIH-root-relative on purpose. A consumer outside EIH should treat them as scope descriptors (§5.1), not as paths to follow |
+
 ## Not implemented
 
 | What | Level | Why |
 |---|---|---|
-| Per-claim footnotes keyed to `sources[].id` (§4.2, §5.1) | rule, not MUST | Enrichment tags each sentence with an inline `[src:<repo>/<path>#L<a>-L<b>]` (C46), because the deterministic checker verifies that exact form, and lists the same refs as `sources` entries (`id: src-<n>`, `title` = the ref). The join key is the ref text, not a footnote label. Converting the checked tags to `[^src-n]` footnotes when the proposal is composed would be spec-exact; it changes the enrichment output format, so it is left for Avaneesh to decide. Footnotes in imported bundles show as Markdown text but are not resolved to `sources` entries in the UI |
-| Producer `sources[].resource` paths such as `docs/okf.md` and `datasets/registry.yaml` (§6.2) | rule, not MUST | These are relative to the **EIH repository root**, while §6.2 reads a relative path as relative to the concept. Code modules are unaffected (their resources are absolute GitHub URLs at the pinned SHA). Fixing it means choosing a URI form for a private repository (a GitHub URL at a commit, or a scope descriptor), which changes every Project Document, API Endpoint and Repository concept and the bundle hash, so it is left for a decision. The staleness report reads these paths as EIH-root-relative on purpose |
 | Executing Attested Computations: execute, attest, gate (§10.5) | informative | Needs each runtime (BigQuery, dbt, …) and the attester's code; §12 defers the receipt/verdict formats and the attester ABI. EIH reads, shows and validates computations, and §10.3 is enforced for its agents (`docs/okf.md` §6) |
 | Legacy `# Citations` parsing (§13.1) | MAY | It stays readable body text; no EIH bundle uses it |
 | Conventional `# Examples` / `# Schema` in produced concepts (§4.2) | SHOULD, "when applicable" | EIH's produced concepts are modules, endpoints and documents, not data assets with columns; examples would need text the producer cannot derive deterministically |

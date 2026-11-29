@@ -8,6 +8,38 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-11-29 (late night) — RQ9 research-plan proposal, docs only (C48) · branch `docs/okf-research-plan`
+
+Part 5 of the OKF task. **Docs only: nothing was run** (no tests, no producer, no model, no experiment), as
+asked. `docs/original_plan.md` is not edited. No numbers are new: the only figures quoted come from the
+2026-11-29 enrichment dry-run already logged below.
+
+**Done**
+- `EXPERIMENT_PLAN.md`: new section "PROPOSED, not approved: RQ9". It covers the question, E → E+OKF on dev/val
+  first in one manifest frozen with the OKF identity (test split once, at the end, only if accepted),
+  producer-only → enriched bundle (harness support not built), primary outcome `grounded_success` plus
+  `quality_constrained_success` and CO₂e per successful task, OKF metrics (navigation precision/recall against
+  human-marked concepts, invalid-citation rate, prompt tokens, navigation share of energy/latency, fallback
+  rate), RQ3 and RQ5 links, statistics, freeze procedure, and threats. The threats include the dry-run
+  findings: 3 of 4 modules cited only their own source (`#L1-L400`), `fastapi/applications.py` exceeded
+  `num_ctx`, and the GPU reached 85–88 °C with thermal slowdown.
+- `ASK_ME.md` Q1–Q6 (RQ9; harness for ablation 2; navigation labels; research bundle without EIH docs;
+  approve/reject-only review; fix the context budget and citation width before a real enrichment run).
+- `docs/okf_spec_coverage.md`: Avaneesh's decision (2026-11-29). Inline `[src:…]` citations and repo-relative
+  `sources` paths stay, recorded as **known deviations** with reasons. They are no longer listed as "not implemented".
+- WORK_PLAN: C48, step 10b, open decision D18; C47's open points marked as decided. `docs/okf.md` §2b pointer.
+- Read-only check: a text search of the 11 project documents the bundle mirrors found no benchmark task ids or
+  split references (one `task_id` field name in `docs/quality_verification.md`).
+
+**Tests**: not run (docs-only change, run nothing as instructed). The last full run was 589 passed, 0 skipped,
+0 failed on `feat/okf-spec-coverage` (C47); this branch changes no code.
+
+**Next**: Avaneesh answers ASK_ME Q1, and takes RQ9 to the guide. Nothing about RQ9 runs before both agree.
+
+**Blocked**: RQ9 awaits Avaneesh's and the guide's decision.
+
+---
+
 ## 2026-11-29 (night) — OKF spec coverage, indexes, visualizer, snapshot, staleness (C47) · branch `feat/okf-spec-coverage`
 
 Part 4 of the OKF task. App feature only: Systems A–E, `system_e_routed` and their prompts are unchanged. The only
