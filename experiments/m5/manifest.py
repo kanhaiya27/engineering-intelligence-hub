@@ -30,6 +30,10 @@ class SystemID(str, Enum):
     # E + task-aware model routing 1.5B -> 3B -> 7B (plan C1 "model tier selected per
     # task", RQ4). One added capability over E, so delta(E -> E_routed) isolates routing.
     SYSTEM_E_ROUTED = "system_e_routed"
+    # E + an OKF navigation brief (index.md -> concept -> link, knowledge/okf/navigator.py)
+    # prepended to the context (WORK_PLAN C45). One added capability over E, so
+    # delta(E -> E+OKF) isolates OKF navigation. Not part of the default run list.
+    SYSTEM_E_OKF = "system_e_okf"
 
 
 class SystemConfig(BaseModel):
@@ -230,6 +234,80 @@ def runtime_mismatches(manifest: "ExperimentManifest", live: bool = False) -> Li
     return out
 
 
+class OKFIdentity(BaseModel):
+    """What System E+OKF navigates, frozen with the manifest (WORK_PLAN C45).
+
+    The bundle is identified by the hash of its concept files (index.md / log.md are derived),
+    the navigator by its model tag and Ollama digest. A run refuses to start when the bundle
+    on disk or the pulled model no longer matches (``okf_mismatches``).
+    """
+    bundle: str
+    bundle_sha256: str
+    concept_count: int
+    navigator_model: str
+    navigator_model_digest: Optional[str] = None  # read from Ollama when frozen with live=True
+    # Seeds come from the bundle files only (lexical), so they depend on nothing outside the
+    # hashed bundle; the app's semantic seeds use the eih_okf Qdrant projection, which is not
+    # part of this identity.
+    seed_search: str = "lexical"
+    max_depth: int = 3
+    max_concepts: int = 8
+    max_open: int = 4
+    seed_k: int = 3
+    max_concept_chars: int = 2500
+
+    model_config = ConfigDict(use_enum_values=True)
+
+    def budget(self):
+        from knowledge.okf.navigator import NavBudget
+
+        return NavBudget(max_depth=self.max_depth, max_concepts=self.max_concepts, max_open=self.max_open,
+                         seed_k=self.seed_k, max_concept_chars=self.max_concept_chars)
+
+
+def okf_bundle_root(bundle: str) -> Path:
+    from core.config import settings
+
+    return Path(settings.okf.root) / bundle
+
+
+def okf_identity(bundle: str, live: bool = False, navigator_model: Optional[str] = None) -> OKFIdentity:
+    """Identity of `bundle` as it is on disk now; the navigator digest only with live=True.
+
+    The research navigator defaults to the fixed answering model (configs/inference.yaml):
+    Systems A-E use one model (C2), and on this 6 GB GPU a second model would be swapped in
+    and out of VRAM on every task.
+    """
+    from core.inference import inference_config
+    from knowledge.okf.bundle import OKFBundle
+
+    b = OKFBundle(okf_bundle_root(bundle))
+    model = navigator_model or inference_config().fixed_model
+    digest = None
+    if live:
+        from generation.providers.factory import build_provider
+
+        digest = build_provider("ollama").model_digest(model)
+        if not digest:
+            raise RuntimeError(f"navigator model '{model}' is not pulled in Ollama; its digest cannot be recorded")
+    return OKFIdentity(bundle=bundle, bundle_sha256=b.content_hash(), concept_count=len(b.concepts),
+                       navigator_model=model, navigator_model_digest=digest)
+
+
+def okf_mismatches(manifest: "ExperimentManifest", live_digest: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Where System E+OKF's frozen identity differs from the bundle on disk / the pulled model."""
+    ident = manifest.okf
+    if ident is None:
+        return [{"field": "okf", "manifest": None, "runtime": "System E+OKF needs a manifest frozen with an OKF bundle"}]
+    now = okf_identity(ident.bundle, navigator_model=ident.navigator_model)
+    out = [{"field": f"okf.{k}", "manifest": getattr(ident, k), "runtime": getattr(now, k)}
+           for k in ("bundle_sha256", "concept_count") if getattr(ident, k) != getattr(now, k)]
+    if live_digest is not None and live_digest != ident.navigator_model_digest:
+        out.append({"field": "okf.navigator_model_digest", "manifest": ident.navigator_model_digest,
+                    "runtime": live_digest})
+    return out
+
+
 class ExperimentManifest(BaseModel):
     """
     Self-describing experiment manifest for Phase-2 M5.
@@ -250,11 +328,18 @@ class ExperimentManifest(BaseModel):
         }
     )
 
+    # Only set when the manifest includes System E+OKF (create_default(okf_bundle=...)).
+    okf: Optional[OKFIdentity] = None
+
     model_config = ConfigDict(use_enum_values=True)
 
     @classmethod
-    def create_default(cls, live: bool = False) -> "ExperimentManifest":
-        """Factory: build default M5 manifest with the 5 standard systems."""
+    def create_default(cls, live: bool = False, okf_bundle: Optional[str] = None) -> "ExperimentManifest":
+        """Factory: build default M5 manifest with the 5 standard systems.
+
+        With `okf_bundle`, System E+OKF is added together with the bundle's frozen identity.
+        Without it the manifest (and its hash) is exactly what it was before E+OKF existed.
+        """
         systems = {
             SystemID.BASELINE_A.value: SystemConfig(
                 system_id=SystemID.BASELINE_A,
@@ -322,9 +407,25 @@ class ExperimentManifest(BaseModel):
                            "(small 1.5B, medium 3B, large 7B; escalation climbs the ladder).",
             "model_routing_enabled": True,
         })
-        return cls(systems=systems, frozen_variables=FrozenVariables.from_runtime(live=live))
+        okf = None
+        if okf_bundle:
+            okf = okf_identity(okf_bundle, live=live)
+            systems[SystemID.SYSTEM_E_OKF.value] = systems[SystemID.SYSTEM_E.value].model_copy(update={
+                "system_id": SystemID.SYSTEM_E_OKF,
+                "system_name": "System E + OKF navigation",
+                "description": "System E with an OKF knowledge brief (navigated index.md -> concept -> link) "
+                               "prepended to the retrieved evidence.",
+            })
+        return cls(systems=systems, frozen_variables=FrozenVariables.from_runtime(live=live), okf=okf)
 
     def compute_hash(self) -> str:
-        """Compute SHA-256 fingerprint of the manifest configuration."""
-        serialized = json.dumps(self.model_dump(), sort_keys=True)
+        """Compute SHA-256 fingerprint of the manifest configuration.
+
+        `okf` is left out while it is unset, so manifests without System E+OKF keep the hash
+        they had before the field existed.
+        """
+        data = self.model_dump()
+        if data.get("okf") is None:
+            data.pop("okf", None)
+        serialized = json.dumps(data, sort_keys=True)
         return hashlib.sha256(serialized.encode("utf-8")).hexdigest()[:16]

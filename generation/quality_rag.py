@@ -20,6 +20,12 @@ the router selects from the task classification, and each escalation also moves
 one tier up the model ladder. Without a router the fixed `model_id` is used for
 every attempt (Systems A-E). The model that answered is logged per attempt.
 
+OKF navigation (optional, System E+OKF, WORK_PLAN C45): with an `okf_navigator`, the
+question is navigated once per task (knowledge/okf/navigator.py) before the first attempt,
+and the resulting knowledge brief is placed before the retrieved evidence in every attempt's
+prompt. Its tokens, time, energy and model loads are added to the task's totals and also
+reported on their own (metadata["okf_navigation"]). Without a navigator nothing changes.
+
 Energy: a provider-MEASURED figure (OllamaProvider) is used when present; the
 TDP estimator runs only otherwise and is labelled ESTIMATED (generation/accounting.py).
 """
@@ -27,6 +33,7 @@ TDP estimator runs only otherwise and is labelled ESTIMATED (generation/accounti
 from __future__ import annotations
 
 import datetime
+import hashlib
 import time
 from typing import Any, Callable, Dict, List, Optional
 
@@ -79,6 +86,8 @@ class QualityAwareRAGPipeline:
         cost_estimator: Optional[CostEstimator] = None,
         exp_logger: Optional[ExperimentLogger] = None,
         model_router: Optional[BaseModelRouter] = None,
+        okf_navigator=None,
+        okf_budget=None,
     ) -> None:
         self.adaptive_pipeline = adaptive_pipeline or AdaptiveRetrievalPipeline()
         self.fallback_retriever = retriever
@@ -99,6 +108,31 @@ class QualityAwareRAGPipeline:
         self.carbon_estimator = carbon_estimator or CarbonEstimator.from_settings()
         self.cost_estimator = cost_estimator or CostEstimator()
         self.exp_logger = exp_logger
+        self.okf_navigator = okf_navigator
+        self.okf_budget = okf_budget
+
+    def _navigate_okf(self, request: EngTaskRequest) -> Dict[str, Any]:
+        """One navigation per task; returns the brief block and its accounting."""
+        t0 = time.perf_counter()
+        nav = self.okf_navigator.navigate(request.query, self.okf_budget)
+        ms = (time.perf_counter() - t0) * 1000.0
+        budget_chars = self.okf_budget.max_concept_chars if self.okf_budget is not None else 2500
+        brief = self.okf_navigator.brief(nav, budget_chars, citable=False)
+        record = nav.to_dict()
+        record["brief_chars"] = len(brief)
+        record["brief_sha256"] = hashlib.sha256(brief.encode("utf-8")).hexdigest()
+        record["ms"] = round(ms, 3)
+        energies = [c.energy_joules for c in nav.calls]
+        return {
+            "block": ("OKF KNOWLEDGE BRIEF (background from the curated knowledge base; it is NOT repository "
+                      "evidence: cite only the evidence chunks below):\n" + brief + "\n\n"),
+            "record": record, "ms": ms,
+            "input_tokens": nav.input_tokens, "output_tokens": nav.output_tokens,
+            "energy_measured_j": sum(e for e in energies if e is not None),
+            "energy_complete": bool(energies) and all(e is not None for e in energies),
+            "cold_starts": [{"attempt": "okf_navigation", "model_id": nav.model_id, **c.cold_start}
+                            for c in nav.calls if c.cold_start],
+        }
 
     def _build_context_prompt(self, chunks: List[RetrievedChunk]) -> str:
         """Format retrieved chunks with clear provenance headers."""
@@ -192,6 +226,14 @@ class QualityAwareRAGPipeline:
         # the caller that classifies): retrieval excl. rerank, rerank, context
         # assembly, generation; 'other' = verification + escalation bookkeeping.
         lat_ms = {"retrieval": 0.0, "rerank": 0.0, "context": 0.0, "generation": 0.0}
+        okf = None
+        if self.okf_navigator is not None:
+            okf = self._navigate_okf(request)
+            lat_ms["okf_navigation"] = okf["ms"]
+            total_input_tokens += okf["input_tokens"]
+            total_output_tokens += okf["output_tokens"]
+            total_energy_joules += okf["energy_measured_j"]
+            total_gen_measured_j += okf["energy_measured_j"]
         finish_reasons: List[Optional[str]] = []
         attempt_history: List[Dict[str, Any]] = []
 
@@ -208,7 +250,7 @@ class QualityAwareRAGPipeline:
         else:
             current_model = self.model_id
         models_called: List[str] = []
-        cold_starts: List[Dict[str, Any]] = []
+        cold_starts: List[Dict[str, Any]] = list(okf["cold_starts"]) if okf else []
         account = None
         final_response: Optional[EngTaskResponse] = None
         final_report: Optional[QualityReport] = None
@@ -287,7 +329,8 @@ class QualityAwareRAGPipeline:
             context_str = self._build_context_prompt(retrieval_result.chunks)
             user_prompt = (
                 f"ENGINEERING QUESTION / TASK:\n{request.query}\n\n"
-                f"RETRIEVED REPOSITORY EVIDENCE:\n{context_str}\n\n"
+                + (okf["block"] if okf else "")
+                + f"RETRIEVED REPOSITORY EVIDENCE:\n{context_str}\n\n"
                 f"Please provide your grounded engineering answer following the rules."
             )
 
@@ -565,6 +608,9 @@ class QualityAwareRAGPipeline:
             # An answer that stopped because it hit max_output_tokens was cut off.
             "output_truncated": any(r == "length" for r in finish_reasons),
         })
+        if okf is not None:
+            final_response.metadata["okf_navigation"] = okf["record"]
+            final_response.metadata["okf_navigation_energy_complete"] = okf["energy_complete"]
 
         # --- G. Experiment Logging ---
         if self.exp_logger and request.experiment_id:

@@ -35,6 +35,9 @@ from apps.api.contract.v1 import (
     GraphExecution,
     MachineInfo,
     Metric,
+    OKFNavigationConcept,
+    OKFNavigationStep,
+    OKFNavigationTrace,
     Outcome,
     ParameterChange,
     PipelineTrace,
@@ -51,7 +54,9 @@ from apps.api.contract.v1 import (
 from core.config import settings
 
 M, E, D = Provenance.MEASURED, Provenance.ESTIMATED, Provenance.DERIVED
-_SYSTEM_IDS = {"A": "baseline_a", "B": "baseline_b", "C": "system_c", "D": "system_d", "E": "system_e"}
+_SYSTEM_IDS = {"A": "baseline_a", "B": "baseline_b", "C": "system_c", "D": "system_d", "E": "system_e",
+               # System E+OKF (WORK_PLAN C45): reported as system E with an okf_navigation block
+               "E+OKF": "system_e_okf"}
 _runner = None
 
 
@@ -202,6 +207,39 @@ def _changes(a, b) -> List[ParameterChange]:
     return out
 
 
+def _okf_pipeline(r, llm):
+    """E+OKF for the Pipeline page: the default bundle as it is on disk now (app trace, not a run)."""
+    from experiments.m5.manifest import SystemID, okf_identity
+
+    if r.manifest.okf is None:
+        r.manifest.okf = okf_identity(settings.okf.default_bundle)
+        r.manifest.systems.setdefault(SystemID.SYSTEM_E_OKF.value, r.manifest.systems[SystemID.SYSTEM_E.value]
+                                      .model_copy(update={"system_id": SystemID.SYSTEM_E_OKF}))
+    return r._get_pipeline_okf(llm)
+
+
+def _okf_trace(nav: Optional[Dict[str, Any]], ident) -> Optional[OKFNavigationTrace]:
+    if not nav:
+        return None
+    energy = nav.get("energy_joules")
+    return OKFNavigationTrace(
+        bundle=ident.bundle, bundle_sha256=ident.bundle_sha256, mode=nav["mode"],
+        fallback_reason=(nav.get("fallback_reason") or None) and str(nav["fallback_reason"])[:500],
+        navigator_model=nav["model_id"], navigator_model_digest=nav.get("model_digest"),
+        steps=[OKFNavigationStep(step=st["step"], action=st["action"], target=st["target"], via=st.get("via"))
+               for st in nav.get("steps") or []],
+        concepts=[OKFNavigationConcept(concept_id=c["concept_id"], title=str(c["title"])[:500],
+                                       trust_tier=c["trust_tier"], status=c["status"], stale=c["stale"],
+                                       reasons=list(c["reasons"]), depth=c["depth"])
+                  for c in nav.get("concepts") or []],
+        input_tokens=_metric(nav["tokens"]["input"], "tokens", M, "provider_usage"),
+        output_tokens=_metric(nav["tokens"]["output"], "tokens", M, "provider_usage"),
+        latency_ms=_metric(nav.get("ms"), "ms", M, "perf_counter"),
+        energy_joules=_metric(energy, "joules", M, "nvml_energy_counter",
+                              note=None if energy is not None else "not reported by every navigator call"),
+    )
+
+
 def runner():
     global _runner
     if _runner is None:
@@ -244,7 +282,7 @@ def run_trace(query: str, system: str, request_id: str, repository: Optional[str
                          task_type_hint=task_type_hint)
     warnings: List[str] = []
     clf, cls_trace = None, None
-    if system in ("C", "D", "E"):
+    if system in ("C", "D", "E", "E+OKF"):
         t0 = time.perf_counter()
         clf = r._classifier.classify(req)
         ms = (time.perf_counter() - t0) * 1000
@@ -260,7 +298,7 @@ def run_trace(query: str, system: str, request_id: str, repository: Optional[str
 
     attempts: List[AttemptTrace] = []
     observed: List[Dict[str, Any]] = []
-    gate = system == "E"
+    gate = system in ("E", "E+OKF")
 
     steps: List[EscalationStep] = []
 
@@ -317,7 +355,7 @@ def run_trace(query: str, system: str, request_id: str, repository: Optional[str
         final_answer = resp.answer
     else:
         mode = ExperimentMode.SYSTEM_C if system == "C" else ExperimentMode.SYSTEM_D
-        pipe = r._get_pipeline_quality(llm)
+        pipe = _okf_pipeline(r, llm) if system == "E+OKF" else r._get_pipeline_quality(llm)
         resp = pipe.execute(request=req, classification=clf, experiment_mode=mode, skip_verification=not gate,
                             on_attempt=on_attempt)
         final_answer = resp.answer
@@ -334,9 +372,11 @@ def run_trace(query: str, system: str, request_id: str, repository: Optional[str
         warnings.append(f"provider '{llm.provider_name}' is not the local research provider")
     return PipelineTrace(
         trace_id=trace_id, request_id=request_id, created_at=datetime.now(timezone.utc), query=query,
-        system=SystemId(system),
+        system=SystemId("E" if system == "E+OKF" else system),
         execution=execution_context(),
         classification=cls_trace, attempts=attempts,
         escalation=EscalationSummary(max_escalations=max_esc, steps=steps,
                                      exhausted=gate and not last.passed and len(steps) >= max_esc),
-        outcome=outcome, totals=_sum_resources([a.resources for a in attempts]), warnings=warnings)
+        outcome=outcome, totals=_sum_resources([a.resources for a in attempts]), warnings=warnings,
+        okf_navigation=_okf_trace((resp.metadata or {}).get("okf_navigation"), r.manifest.okf)
+        if system == "E+OKF" else None)

@@ -13,7 +13,42 @@ const SYSTEMS: [string, string][] = [
   ['C', '+ task-aware adaptive retrieval'],
   ['D', '+ knowledge graph'],
   ['E', '+ quality gate and bounded escalation'],
+  ['E+OKF', 'E + OKF navigation brief (extra system)'],
 ]
+
+/** Contract 1.1.0: E+OKF is requested as system E with okf_navigation, and traced as system E. */
+export const traceRequestBody = (query: string, system: string) =>
+  system === 'E+OKF' ? { query, system: 'E', okf_navigation: true } : { query, system }
+
+interface OKFNav {
+  bundle: string; bundle_sha256: string; mode: string; fallback_reason: string | null
+  navigator_model: string; navigator_model_digest: string | null
+  steps: { step: number; action: string; target: string; via: string | null }[]
+  concepts: { concept_id: string; title: string; trust_tier: string; status: string; stale: boolean; reasons: string[]; depth: number }[]
+  input_tokens: Metric; output_tokens: Metric; latency_ms: Metric; energy_joules: Metric
+}
+
+/** The E+OKF navigation, as plain text only (bundle text is untrusted). */
+export function OKFNavigationBlock({ nav }: { nav: OKFNav }) {
+  return (
+    <section className="card" aria-label="OKF navigation">
+      <h3>OKF navigation <span className="badge">{nav.mode}</span></h3>
+      {nav.mode === 'fallback' && <p className="state error">Navigation failed, search only: {nav.fallback_reason}</p>}
+      <p className="fine">bundle {nav.bundle} ({nav.bundle_sha256.slice(0, 19)}) · navigator {nav.navigator_model}{nav.navigator_model_digest ? ` (${nav.navigator_model_digest.slice(0, 12)})` : ''}</p>
+      <ol className="plain small">
+        {nav.steps.filter((st) => st.action !== 'search').map((st, i) => (
+          <li key={i}>round {st.step} · {st.action} · <code>{st.target === '' ? 'index.md (root)' : st.target}</code>{st.via && st.action === 'link' ? ` ← ${st.via}` : ''}</li>
+        ))}
+      </ol>
+      <ul className="plain small">
+        {nav.concepts.map((c) => (
+          <li key={c.concept_id}><code>{c.concept_id}</code> {c.title} · {c.trust_tier} · {c.status}{c.stale ? ' · STALE' : ''} · via {c.reasons.join('; ')}</li>
+        ))}
+      </ul>
+      <p className="fine">tokens <M m={nav.input_tokens} digits={0} /> in / <M m={nav.output_tokens} digits={0} /> out · <M m={nav.latency_ms} /> · energy <M m={nav.energy_joules} digits={3} /></p>
+    </section>
+  )
+}
 
 function M({ m, digits = 1 }: { m?: Metric; digits?: number }) {
   if (!m) return null
@@ -35,7 +70,7 @@ export default function PipelinePage() {
     abort.current = new AbortController()
     try {
       const res = await fetch(`${API}/v1/trace/stream`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, system }), signal: abort.current.signal,
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(traceRequestBody(query, system)), signal: abort.current.signal,
       })
       if (!res.ok || !res.body) {
         const body = await res.json().catch(() => null)
@@ -136,6 +171,7 @@ export default function PipelinePage() {
           {done.warnings.length > 0 && <p className="state error">{done.warnings.join('; ')}</p>}
         </section>
       )}
+      {done?.okf_navigation && <OKFNavigationBlock nav={done.okf_navigation} />}
     </div>
   )
 }

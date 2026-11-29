@@ -1,0 +1,127 @@
+{
+ "captured_at_commit": "f61a58fa77a14cac24c219aa200061108e71cd39",
+ "default_manifest_hash": "4adaaedb8462b641",
+ "systems": {
+  "baseline_a": [
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 199,
+    "prompt_sha256": "2b28be7cab5e4eca0ecf89afcd7d94b8769e2597201e30bce4ecbc91f249bf58",
+    "system_prompt_sha256": "df36160bef24145912312d963e46de8fbe80661df81ec59eecc32c09c2db71ba",
+    "temperature": 0.0
+   }
+  ],
+  "baseline_b": [
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   }
+  ],
+  "system_c": [
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   }
+  ],
+  "system_d": [
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   }
+  ],
+  "system_e": [
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   },
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   },
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   },
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   }
+  ],
+  "system_e_routed": [
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:3b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   },
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   },
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   },
+   {
+    "max_tokens": 2048,
+    "messages_sha256": null,
+    "model_id": "qwen2.5-coder:7b",
+    "prompt_chars": 627,
+    "prompt_sha256": "d06b689c24d9befaf5140df8357be89ffb38b90bd064f7042ef945fd82a192c0",
+    "system_prompt_sha256": "83317c1a2b242c158d3d2229ad99eb917a811a43036a1ff14a34f2619e7e7724",
+    "temperature": 0.0
+   }
+  ]
+ },
+ "task_id": "eih-phase1-code-014"
+}

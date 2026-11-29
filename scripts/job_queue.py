@@ -49,6 +49,8 @@ from core.config import PROJECT_ROOT, settings
 QUEUE_ROOT = PROJECT_ROOT / "experiments" / "results" / "queue"
 LOCK_PATH = PROJECT_ROOT / "experiments" / "results" / ".gpu_queue.lock"
 ALL_SYSTEMS = ["baseline_a", "baseline_b", "system_c", "system_d", "system_e", "system_e_routed"]
+# Runnable only when named in --systems; never part of the default list (WORK_PLAN C45).
+EXTRA_SYSTEMS = ["system_e_okf"]
 MAX_TEMP_C = 90
 RESUME_TEMP_C = 65
 MAX_THERMAL_RETRIES = 2
@@ -284,7 +286,7 @@ def check_test_split_allowed(split: str, final_test: bool, queue_root: Path, run
 
 # --------------------------------------------------------------------------- M5 binding
 def m5_executor(provider_name: Optional[str], manifest_path: Optional[str], split: str,
-                systems: Optional[List[str]] = None):
+                systems: Optional[List[str]] = None, okf_bundle: Optional[str] = None):
     """Units execute through the existing M5 runner: pipeline per system, then trial evaluation."""
     from experiments.m5.manifest import ExperimentManifest
     from experiments.m5.runner import M5BenchmarkRunner
@@ -293,9 +295,12 @@ def m5_executor(provider_name: Optional[str], manifest_path: Optional[str], spli
     if manifest_path:
         manifest = ExperimentManifest(**json.loads(Path(manifest_path).read_text(encoding="utf-8")))
     real = (provider_name or "").lower() != "mock"
+    uses_okf = "system_e_okf" in (systems or [])
     if manifest is None and real:
-        # Real runs bind the live collection and graph identity into the manifest hash.
-        manifest = ExperimentManifest.create_default(live=True)
+        # Real runs bind the live collection and graph identity into the manifest hash
+        # (and, for System E+OKF, the bundle hash and navigator digest).
+        manifest = ExperimentManifest.create_default(
+            live=True, okf_bundle=(okf_bundle or settings.okf.default_bundle) if uses_okf else None)
     runner = M5BenchmarkRunner(manifest=manifest, provider_name=provider_name)
     # A manifest that differs from what the pipelines actually run with would
     # certify settings that never ran: refuse it (mock runs are tests, not results).
@@ -307,8 +312,9 @@ def m5_executor(provider_name: Optional[str], manifest_path: Optional[str], spli
         if mismatches:
             raise RuntimeError(f"Manifest does not match the runtime settings/data: {mismatches}")
     runner.graph_info = None
-    if set(systems or []) & {"system_d", "system_e", "system_e_routed"} and real:
+    if set(systems or []) & {"system_d", "system_e", "system_e_routed", "system_e_okf"} and real:
         runner.graph_info = runner.graph_preflight()  # raises if the graph is missing/incomplete
+    runner.okf_info = runner.okf_preflight() if uses_okf else None  # raises if bundle/model changed
     # One-time loading (BM25 index, encoders, reranker) happens here, untimed, never
     # inside a measured trial (original plan §10.4).
     runner.warm_up_info = runner.warm_up(systems or []) if real else None
@@ -319,7 +325,9 @@ def m5_executor(provider_name: Optional[str], manifest_path: Optional[str], spli
         resp = runner._execute_system(system_id=unit["system_id"], task=task, llm_provider=runner.llm_provider)
         trial = runner._evaluate_trial(system_id=unit["system_id"], task=task, response=resp,
                                        trial_index=unit["trial_index"], split_name=split)
-        return json.loads(trial.model_dump_json())
+        from experiments.m5.runner import _trial_json
+
+        return json.loads(_trial_json(trial))
 
     return execute, runner
 
@@ -365,6 +373,8 @@ def main(argv: Optional[Iterable[str]] = None) -> None:
     run.add_argument("--max-tasks", type=int, default=None, help="first N tasks of the split (smoke runs)")
     run.add_argument("--seed", type=int, default=42)
     run.add_argument("--manifest", default=None)
+    run.add_argument("--okf-bundle", default=None,
+                     help="OKF bundle for system_e_okf (default: settings.okf.default_bundle)")
     run.add_argument("--provider", default=None, help="ollama (default) | mock (tests only, never results)")
     run.add_argument("--retry-errors", action="store_true")
     run.add_argument("--final-test", action="store_true", help="required for the one held-out test run")
@@ -392,9 +402,9 @@ def main(argv: Optional[Iterable[str]] = None) -> None:
     if root != QUEUE_ROOT:
         check_test_split_allowed(args.split, args.final_test, root, args.run_id)
     systems = [s.strip() for s in args.systems.split(",") if s.strip()]
-    unknown = set(systems) - set(ALL_SYSTEMS)
+    unknown = set(systems) - set(ALL_SYSTEMS) - set(EXTRA_SYSTEMS)
     if unknown:
-        raise SystemExit(f"Unknown systems: {sorted(unknown)}; use {ALL_SYSTEMS}")
+        raise SystemExit(f"Unknown systems: {sorted(unknown)}; use {ALL_SYSTEMS + EXTRA_SYSTEMS}")
     task_ids = [t.task_id for t in load_split_tasks(args.split)]
     if args.max_tasks:
         task_ids = task_ids[:args.max_tasks]
@@ -403,12 +413,14 @@ def main(argv: Optional[Iterable[str]] = None) -> None:
     from experiments.provenance import collect_provenance
 
     with GpuLock(run_id=args.run_id):
-        execute, runner = m5_executor(args.provider, args.manifest, args.split, systems)
+        execute, runner = m5_executor(args.provider, args.manifest, args.split, systems, args.okf_bundle)
         config = {"split": args.split, "systems": systems, "trials": args.trials, "seed": args.seed,
                   "max_tasks": args.max_tasks, "task_ids": task_ids, "manifest": args.manifest,
                   "manifest_hash": runner.manifest.compute_hash(),
                   "frozen_variables": runner.manifest.frozen_variables.model_dump(),
                   "knowledge_graph": runner.graph_info,
+                  "okf": runner.manifest.okf.model_dump() if runner.manifest.okf else None,
+                  "okf_preflight": runner.okf_info,
                   "warm_up": runner.warm_up_info,
                   "provider": args.provider or settings.model.default_provider}
         queue = JobQueue(run_dir, config, plan, execute, ThermalGuard(read_temp=nvml_temp),

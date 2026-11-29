@@ -110,8 +110,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -300,8 +300,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -338,8 +338,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -363,8 +363,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -542,8 +542,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -600,8 +600,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -949,6 +949,195 @@
         "title": "Metric",
         "type": "object"
       },
+      "OKFNavigationConcept": {
+        "additionalProperties": false,
+        "properties": {
+          "concept_id": {
+            "maxLength": 512,
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "depth": {
+            "description": "Navigation round that opened it (0 = search seed).",
+            "minimum": 0.0,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "reasons": {
+            "description": "'index', 'link from <id>', 'search'.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "maxLength": 40,
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "description": "Untrusted bundle text: render as plain text.",
+            "maxLength": 500,
+            "title": "Title",
+            "type": "string"
+          },
+          "trust_tier": {
+            "maxLength": 40,
+            "title": "Trust Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept_id",
+          "title",
+          "trust_tier",
+          "status",
+          "stale",
+          "reasons",
+          "depth"
+        ],
+        "title": "OKFNavigationConcept",
+        "type": "object"
+      },
+      "OKFNavigationStep": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "index | auto | open | link | search | fallback",
+            "maxLength": 20,
+            "title": "Action",
+            "type": "string"
+          },
+          "step": {
+            "minimum": 0.0,
+            "title": "Step",
+            "type": "integer"
+          },
+          "target": {
+            "description": "Directory id ending in '/', '' for the root, or a concept id.",
+            "maxLength": 512,
+            "title": "Target",
+            "type": "string"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via"
+          }
+        },
+        "required": [
+          "step",
+          "action",
+          "target"
+        ],
+        "title": "OKFNavigationStep",
+        "type": "object"
+      },
+      "OKFNavigationTrace": {
+        "additionalProperties": false,
+        "description": "System E+OKF only (contract 1.1.0, WORK_PLAN C45): the knowledge brief's navigation.",
+        "properties": {
+          "bundle": {
+            "maxLength": 64,
+            "title": "Bundle",
+            "type": "string"
+          },
+          "bundle_sha256": {
+            "maxLength": 80,
+            "title": "Bundle Sha256",
+            "type": "string"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/OKFNavigationConcept"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "energy_joules": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "input_tokens": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "latency_ms": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "mode": {
+            "enum": [
+              "navigated",
+              "fallback"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "navigator_model": {
+            "maxLength": 64,
+            "title": "Navigator Model",
+            "type": "string"
+          },
+          "navigator_model_digest": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Navigator Model Digest"
+          },
+          "output_tokens": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/OKFNavigationStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bundle",
+          "bundle_sha256",
+          "mode",
+          "navigator_model",
+          "steps",
+          "concepts",
+          "input_tokens",
+          "output_tokens",
+          "latency_ms",
+          "energy_joules"
+        ],
+        "title": "OKFNavigationTrace",
+        "type": "object"
+      },
       "Outcome": {
         "additionalProperties": false,
         "properties": {
@@ -1065,8 +1254,8 @@
             "description": "null if the system does not classify (A, B)."
           },
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -1080,6 +1269,17 @@
           },
           "execution": {
             "$ref": "#/components/schemas/ExecutionContext"
+          },
+          "okf_navigation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OKFNavigationTrace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set only for System E+OKF (system E with OKF navigation, 1.1.0)."
           },
           "outcome": {
             "$ref": "#/components/schemas/Outcome"
@@ -1267,8 +1467,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -1796,8 +1996,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -1878,6 +2078,12 @@
       "TraceRequest": {
         "additionalProperties": false,
         "properties": {
+          "okf_navigation": {
+            "default": false,
+            "description": "System E+OKF (1.1.0): system E plus an OKF navigation brief. Only valid with system E.",
+            "title": "Okf Navigation",
+            "type": "boolean"
+          },
           "query": {
             "maxLength": 2000,
             "minLength": 3,
@@ -1922,8 +2128,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -1993,8 +2199,8 @@
         "additionalProperties": false,
         "properties": {
           "contract_version": {
-            "const": "1.0.0",
-            "default": "1.0.0",
+            "const": "1.1.0",
+            "default": "1.1.0",
             "title": "Contract Version",
             "type": "string"
           },
@@ -2116,7 +2322,7 @@
   "info": {
     "description": "Frozen v1 contract between the EIH research pipeline and the web platform. See docs/API_CONTRACT.md.",
     "title": "EIH Pipeline Trace API",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "openapi": "3.1.0",
   "paths": {

@@ -162,13 +162,16 @@ def compute_ablation_deltas(
     system_summaries: Dict[str, Dict[str, Any]]
 ) -> List[AblationDelta]:
     """
-    Calculate the 4 sequential transition deltas: A -> B, B -> C, C -> D, D -> E.
+    Calculate the 4 sequential transition deltas A -> B, B -> C, C -> D, D -> E, and E -> E+OKF
+    when System E+OKF was run.
     """
     transitions = [
         ("A -> B (Add Fixed RAG)", "baseline_a", "baseline_b"),
         ("B -> C (Add Task-Aware Adaptive)", "baseline_b", "system_c"),
         ("C -> D (Add Knowledge Graph)", "system_c", "system_d"),
         ("D -> E (Add Quality Gate & Escalation)", "system_d", "system_e"),
+        # Extra system, one capability over E (WORK_PLAN C45); only computed when E+OKF was run.
+        ("E -> E+OKF (Add OKF navigation)", "system_e", "system_e_okf"),
     ]
 
     deltas: List[AblationDelta] = []

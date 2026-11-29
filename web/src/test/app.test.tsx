@@ -122,3 +122,29 @@ describe('knowledge used panel', () => {
     expect(within(container).getByRole('alert').textContent).toContain('invalid navigator reply')
   })
 })
+
+describe('pipeline page: System E+OKF', () => {
+  it('requests E+OKF as system E with okf_navigation (contract 1.1.0)', async () => {
+    const { traceRequestBody } = await import('../pages/PipelinePage')
+    expect(traceRequestBody('q?', 'E+OKF')).toEqual({ query: 'q?', system: 'E', okf_navigation: true })
+    expect(traceRequestBody('q?', 'D')).toEqual({ query: 'q?', system: 'D' })
+  })
+
+  it('renders the navigation block as plain text', async () => {
+    const { OKFNavigationBlock } = await import('../pages/PipelinePage')
+    const metric = (value: number | null, unit: string) => ({ value, unit, provenance: value === null ? null : 'MEASURED', method: value === null ? 'not_available' : 'perf_counter' })
+    const { container } = wrap(<OKFNavigationBlock nav={{
+      bundle: 'eih', bundle_sha256: 'sha256:abcdef0123456789abcdef', mode: 'navigated', fallback_reason: null,
+      navigator_model: 'qwen2.5-coder:7b', navigator_model_digest: 'dae161e27b0e90dd',
+      steps: [{ step: 0, action: 'index', target: '', via: null }, { step: 1, action: 'index', target: 'flask/', via: '/' }, { step: 2, action: 'open', target: 'flask/dispatch', via: 'flask/' }],
+      concepts: [{ concept_id: 'flask/dispatch', title: '<script>alert(1)</script>', trust_tier: 'unverified', status: 'deprecated', stale: true, reasons: ['index'], depth: 2 }],
+      input_tokens: metric(66, 'tokens'), output_tokens: metric(14, 'tokens'), latency_ms: metric(812, 'ms'), energy_joules: metric(null, 'joules'),
+    }} />)
+    const q = within(container)
+    expect(q.getByLabelText('OKF navigation').textContent).toContain('index.md (root)')
+    expect(container.textContent).toContain('STALE')
+    expect(container.textContent).toContain('<script>alert(1)</script>')
+    expect(container.querySelector('script')).toBeNull()
+    expect(q.getByText('n/a')).toBeInTheDocument() // unmeasured energy is not invented
+  })
+})

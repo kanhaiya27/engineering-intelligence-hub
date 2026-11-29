@@ -16,6 +16,29 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 
 - None open (K1, K2 answered 2026-11-28; see Decided).
 
+## System E+OKF (WORK_PLAN C45; built, never run)
+
+- [ ] **O1: Include E+OKF in the dev/val runs?** It is an extra system (E plus an OKF navigation brief),
+  not one of A–E, and OKF is not in the frozen original plan (C33), so measuring it is a plan
+  change. Options: (a) not now: A–E runs as planned, E+OKF stays built but unused; (b) add it to
+  the dev/val runs as an extra system, like `system_e_routed` (reported separately, never in the A–E
+  headline); (c) also on the held-out test split at the end. **Recommended: (a) until the research-plan
+  item (RQ9, Part 5 of the OKF task) has your and the guide's OK, then (b).** (c) only if RQ9 is accepted.
+- [ ] **O2: Navigator model for E+OKF.** Built default: the fixed 7B (`configs/inference.yaml`
+  `fixed_model`). The 1.5B the chat app uses would need a second model on the 6 GB GPU, where the 7B
+  alone peaks at ~5.9 GB, so Ollama would swap models in and out on every task. The model loads
+  are reported separately (plan §10.4) and would hide part of the cost. **Recommended: keep the 7B.**
+- [ ] **O3: Is the brief citable?** Built: the brief is background. Concepts are shown without
+  `[okf:...]` tags, and the prompt says to cite only the evidence chunks. E's gate scores citations
+  against the retrieved chunks, and concept ids such as `code/flask/src/flask/views.py` would read as
+  wrong file citations. A citable brief would need a gate change, i.e. a second change over E.
+  **Recommended: keep it as background.**
+- [ ] **O4: Seeds.** Built: lexical search over the bundle files, so the seeds depend only on the
+  hashed bundle. The chat app seeds from the `eih_okf` Qdrant projection, which is not part of the
+  frozen identity. **Recommended: keep lexical for research.**
+- Before any E+OKF run, the bundle must be frozen: the manifest stores `okf.bundle_sha256`, and the
+  run refuses to start if the bundle changed since then.
+
 ## Plan decisions still open (WORK_PLAN §4)
 
 - [x] **D3: Closed by C31** (no deadlines).

@@ -102,6 +102,36 @@ and STALE flag, and links to the Knowledge page. Bundle text is rendered as plai
 
 This is an application feature. **Systems A–E and the experiment harness do not use it.**
 
+## 2b. Research System E+OKF (built, not run)
+
+`system_e_okf` (WORK_PLAN C45) is **System E plus an OKF navigation brief**. It is an extra system with one
+capability over E, like `system_e_routed`. It is **not** one of A–E, and A–E are unchanged
+(`tests/test_experiments/test_system_e_okf.py` compares their prompts byte for byte with a capture from
+before the change). Whether it is run at all is open (ASK_ME O1).
+
+- **Prompt.** E's prompt, with `OKF KNOWLEDGE BRIEF (background …; cite only the evidence chunks below)`
+  between the question and the retrieved evidence. The brief has the same content as in the app, but
+  without `[okf:…]` tags: E's gate scores citations against the retrieved chunks only (ASK_ME O3).
+- **When.** Navigated once per task, before the first attempt. Every escalation attempt reuses the same brief.
+- **Navigator.** The fixed answering model (`qwen2.5-coder:7b`), so one model stays on the GPU (ASK_ME O2).
+  Seeds come from lexical search over the bundle files (ASK_ME O4).
+- **Frozen identity.** `ExperimentManifest.create_default(okf_bundle="eih", live=True)` stores
+  `okf.bundle`, `okf.bundle_sha256` (`OKFBundle.content_hash()`: sha256 over the sorted concept files;
+  `index.md` and `log.md` are left out because they are derived), `okf.concept_count`,
+  `okf.navigator_model`, `okf.navigator_model_digest` and the navigation budget. `okf_preflight()` refuses
+  to start if the bundle or the pulled model has changed since then. Manifests without E+OKF keep their old hash.
+- **Accounting.** Navigator tokens are in the trial's `input_tokens` / `output_tokens` and also in
+  `okf_navigation_input_tokens` / `okf_navigation_output_tokens`. Navigation energy is inside the
+  whole-trial NVML counter window (read at start and end only), so it counts toward the system's
+  total energy. The provider's per-call counter readings are in `okf_navigation_energy_joules` (None
+  unless every call has one; calls this short are below the counter's resolution). Navigator model
+  loads are counted with the other cold starts.
+- **Running it** (only after ASK_ME O1): `python -m scripts.job_queue run --run-id … --split dev
+  --systems system_e,system_e_okf --okf-bundle eih`. It is never in the default system list. Analysis
+  reports Δ E → E+OKF only when both systems ran.
+- **Pipeline page.** System "E+OKF" sends `system: "E", okf_navigation: true` (contract 1.1.0). The trace
+  is a system-E trace with an `okf_navigation` block.
+
 ## 3. Where it lives in the code
 
 | Module | Role |
@@ -112,6 +142,7 @@ This is an application feature. **Systems A–E and the experiment harness do no
 | `knowledge/okf/producer.py` | deterministic bundle from wave-1 code (AST), the API contract and project docs |
 | `knowledge/okf/sync.py` | Qdrant collection `eih_okf` and Neo4j `:OKFConcept` / `OKF_LINKS_TO` / `OKF_DESCRIBES` |
 | `knowledge/okf/navigator.py` | navigation index → concept → link, knowledge brief, visible fallback (§2a) |
+| `experiments/m5/manifest.py` (`OKFIdentity`), `runner.py`, `generation/quality_rag.py` | research System E+OKF (§2b) |
 | `knowledge/okf/agent.py` | grounded answers, link following, citation check, gap proposals |
 | `apps/api/routers/okf.py`, `chat.py` | HTTP API; `web/src/pages/KnowledgePage.tsx`, `ReviewPage.tsx`, `ChatPage.tsx` |
 

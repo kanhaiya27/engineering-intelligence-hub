@@ -10,6 +10,11 @@ Systems Under Evaluation:
   3. SYSTEM C   : Task-Aware Adaptive RAG (M1 + M3, no graph, no gate)
   4. SYSTEM D   : Task-Aware + Knowledge Graph RAG (M1 + M2 + M3, no gate)
   5. SYSTEM E   : Full Proposed System (M1 + M2 + M3 + M4 Quality Gate & Escalation)
+
+Extra systems, one added capability over E each, not in the default run list:
+  SYSTEM E_ROUTED : E + task-aware model routing (RQ4)
+  SYSTEM E_OKF    : E + an OKF navigation brief before the evidence (WORK_PLAN C45); needs a
+                    manifest frozen with an OKF bundle (ExperimentManifest.create_default(okf_bundle=...))
 """
 
 from __future__ import annotations
@@ -27,7 +32,7 @@ from core.logging import get_logger
 from benchmark.dataset import BenchmarkDataset
 from evaluation.scorers.correctness import CorrectnessEvaluator
 from experiments.m5.manifest import ExperimentManifest, SystemID
-from experiments.m5.metrics import TrialResult, compute_trial_aggregates
+from experiments.m5.metrics import OKF_NAVIGATION_FIELDS, TrialResult, compute_trial_aggregates
 from experiments.m5.splits import load_or_create_splits
 from generation.base import BaseLLMProvider
 from generation.providers.factory import build_provider
@@ -86,6 +91,33 @@ def baseline_b_strategy() -> RetrievalStrategyConfig:
         sparse_weight=0.30,
         include_graph_context=False,
     )
+
+
+def _trial_json(tr: TrialResult) -> str:
+    """Raw JSONL record. Systems without OKF navigation keep exactly the record they had before
+    the okf_navigation_* fields existed (WORK_PLAN C45)."""
+    if tr.okf_navigation_mode is None:
+        return tr.model_dump_json(exclude=set(OKF_NAVIGATION_FIELDS))
+    return tr.model_dump_json()
+
+
+def _okf_navigation_fields(md: Dict[str, Any]) -> Dict[str, Any]:
+    """System E+OKF only: the navigator's own tokens / time / energy (already inside the totals)."""
+    nav = md.get("okf_navigation")
+    if not nav:
+        return {}
+    return {
+        "okf_navigation_mode": nav.get("mode"),
+        "okf_navigation_concepts": len(nav.get("concept_ids") or []),
+        "okf_navigation_calls": len(nav.get("calls") or []),
+        "okf_navigation_input_tokens": (nav.get("tokens") or {}).get("input"),
+        "okf_navigation_output_tokens": (nav.get("tokens") or {}).get("output"),
+        "okf_navigation_latency_ms": nav.get("ms"),
+        # per-call provider counter readings (start/end of each call, never polled); None unless every
+        # call has one. Short calls are below the counter's resolution: see energy_reliability per call.
+        "okf_navigation_energy_joules": nav.get("energy_joules"),
+        "okf_navigation_model_digest": nav.get("model_digest"),
+    }
 
 
 class M5BenchmarkRunner:
@@ -157,6 +189,50 @@ class M5BenchmarkRunner:
             )
         return self._pipe_routed
 
+    def _get_pipeline_okf(self, llm: BaseLLMProvider) -> QualityAwareRAGPipeline:
+        """System E + OKF navigation: E's pipeline and limits, plus a navigator over the frozen bundle."""
+        if getattr(self, "_pipe_okf", None) is None or self._pipe_okf.llm_provider != llm:
+            from types import SimpleNamespace
+
+            from experiments.m5.manifest import okf_bundle_root
+            from knowledge.okf.bundle import OKFBundle
+            from knowledge.okf.navigator import OKFNavigator
+            from retrieval.adaptive import AdaptiveRetrievalPipeline
+
+            ident = self.manifest.okf
+            if ident is None:
+                raise RuntimeError("System E+OKF needs a manifest frozen with an OKF bundle "
+                                   "(ExperimentManifest.create_default(okf_bundle=...)).")
+            # Read-only view of the bundle: no KnowledgeWorkspace, so no proposal state is created.
+            bundle_view = SimpleNamespace(bundle=OKFBundle(okf_bundle_root(ident.bundle)), name=ident.bundle)
+            max_esc = self.manifest.systems[SystemID.SYSTEM_E_OKF.value].max_escalations
+            self._pipe_okf = QualityAwareRAGPipeline(
+                adaptive_pipeline=AdaptiveRetrievalPipeline(graph_store=self.graph_store),
+                llm_provider=llm,
+                verification_config=VerificationConfig(max_escalation_attempts=max_esc),
+                # seed_search "lexical": no vector index, seeds come from the hashed bundle files only
+                okf_navigator=OKFNavigator(bundle_view, llm, ident.navigator_model, vector_index=None),
+                okf_budget=ident.budget(),
+            )
+        return self._pipe_okf
+
+    def okf_preflight(self) -> Dict[str, Any]:
+        """Refuse E+OKF runs unless the bundle and navigator model are the ones the manifest froze."""
+        from experiments.m5.manifest import okf_mismatches
+
+        if self.manifest.okf is None:
+            raise RuntimeError("System E+OKF needs a manifest frozen with an OKF bundle.")
+        digest = None
+        if getattr(self.llm_provider, "provider_name", None) == "ollama":
+            digest = self.llm_provider.model_digest(self.manifest.okf.navigator_model)
+            if not digest:
+                raise RuntimeError(f"navigator model '{self.manifest.okf.navigator_model}' is not pulled in Ollama")
+        bad = okf_mismatches(self.manifest, live_digest=digest)
+        if bad:
+            raise RuntimeError(f"OKF identity differs from the frozen manifest: {bad}")
+        return {"bundle": self.manifest.okf.bundle, "bundle_sha256": self.manifest.okf.bundle_sha256,
+                "navigator_model": self.manifest.okf.navigator_model, "navigator_model_digest": digest}
+
     def _get_pipeline_quality(self, llm: BaseLLMProvider) -> QualityAwareRAGPipeline:
         if self._pipe_quality is None or self._pipe_quality.llm_provider != llm:
             # The manifest's System E escalation limit must reach the pipeline;
@@ -215,6 +291,8 @@ class M5BenchmarkRunner:
             pipes = [self._get_pipeline_quality(self.llm_provider)]
             if SystemID.SYSTEM_E_ROUTED.value in system_ids:
                 pipes.append(self._get_pipeline_routed(self.llm_provider))
+            if SystemID.SYSTEM_E_OKF.value in system_ids:
+                pipes.append(self._get_pipeline_okf(self.llm_provider))
             clf = self._classifier.classify(EngTaskRequest(task_id="warm-up", query=query))
             graph_ok = bool(set(task_aware) - {SystemID.SYSTEM_C.value})
             for pipe in pipes:
@@ -353,6 +431,16 @@ class M5BenchmarkRunner:
 
         elif system_id == SystemID.SYSTEM_E_ROUTED.value:
             return self._get_pipeline_routed(llm_provider).execute(
+                request=req,
+                classification=clf,
+                experiment_mode=ExperimentMode.SYSTEM_D,
+                skip_verification=False,
+            )
+
+        elif system_id == SystemID.SYSTEM_E_OKF.value:
+            # Navigation runs inside this call, so it is inside the whole-trial NVML window
+            # (_execute_system): its energy counts toward the system's total energy.
+            return self._get_pipeline_okf(llm_provider).execute(
                 request=req,
                 classification=clf,
                 experiment_mode=ExperimentMode.SYSTEM_D,
@@ -597,6 +685,7 @@ class M5BenchmarkRunner:
             quality_per_joule=qpj,
             quality_per_dollar=qpd,
             quality_per_second=qps,
+            **_okf_navigation_fields(md),
             generated_answer=response.answer,
             metadata={
                 "classification": md.get("classification"),
@@ -633,6 +722,8 @@ class M5BenchmarkRunner:
         Dict[str, Any]
             Processed results dictionary containing trial records and aggregations.
         """
+        if system_ids and SystemID.SYSTEM_E_OKF.value in system_ids:
+            logger.info(f"OKF preflight: {self.okf_preflight()}")
         target_systems = system_ids or [
             SystemID.BASELINE_A.value,
             SystemID.BASELINE_B.value,
@@ -681,7 +772,7 @@ class M5BenchmarkRunner:
 
                         # Write immediately to raw JSONL
                         with open(raw_file, "a", encoding="utf-8") as f:
-                            f.write(trial_res.model_dump_json() + "\n")
+                            f.write(_trial_json(trial_res) + "\n")
 
                     except Exception as exc:
                         logger.exception(

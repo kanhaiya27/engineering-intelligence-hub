@@ -8,6 +8,51 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-11-29 (later) — System E+OKF built, not run (C45) · branch `feat/system-e-okf`
+
+Part 2 of the OKF task. An extra research system, not a change to A–E. **Not run on any split. No numbers.** No
+experiment, ingestion or GPU job. The held-out split was not used: the prompt-identity test reads the dev list only.
+
+**Done**
+- `SystemID.SYSTEM_E_OKF = "system_e_okf"`: System E's pipeline and limits plus an OKF navigation brief
+  between the question and the retrieved evidence. The task is navigated once, before attempt 0, and the
+  brief is reused on every escalation. The brief is background, without `[okf:…]` tags, because E's gate
+  scores citations against the chunks.
+- **A–E unchanged, proven:** `tests/test_experiments/prompt_capture.py` replays one dev task
+  (`eih-phase1-code-014`) through A–E and `system_e_routed` (stubbed retrieval, recording fake model). The
+  capture taken on master `f61a58f` is committed as `tests/test_experiments/fixtures/prompts_before_c45.json`.
+  All 12 requests on this branch are byte-identical to it. The default manifest hash is unchanged
+  (`4adaaedb8462b641` without `.env` on both commits; with `.env` it is checked against the old formula), and
+  other systems' raw records gain no fields.
+- Manifest `okf` identity (only with `create_default(okf_bundle=...)`): bundle, `bundle_sha256`
+  (`OKFBundle.content_hash()`, sorted concept files), concept count, navigator model (the fixed 7B) and its
+  digest (frozen with `live=True`), budget, seed search (lexical). `okf_preflight()` refuses a changed bundle
+  or model.
+- Trial fields `okf_navigation_*` (mode, concepts, calls, tokens, ms, per-call energy, digest). Navigator
+  tokens are also inside `input_tokens` / `output_tokens`. Its energy is inside the whole-trial NVML
+  window, and its model loads go with the cold starts.
+- Wired into the runner, `scripts/job_queue.py` (`--systems system_e_okf`, `--okf-bundle`; not in the default
+  list), `analysis.py` (`E -> E+OKF`), and the trace adapter (`_SYSTEM_IDS["E+OKF"]`). Pipeline page option
+  "E+OKF". Trace contract **1.1.0**: optional `okf_navigation` in the request (system E only) and in the
+  trace, which is a minor change, whereas a new `SystemId` value would be a major one per `docs/API_CONTRACT.md`
+  §1. OpenAPI export and example regenerated.
+- Docs: `docs/okf.md` §2b, `docs/API_CONTRACT.md`, WORK_PLAN C45 + step 10a, ASK_ME O1–O4.
+
+**Tests**: `python -m pytest` 560 passed, 0 skipped, 0 failed (Qdrant, Neo4j, Ollama up; main checkout's
+`.env` loaded). A first full run had 12 failures in retrieval tests: the prompt harness's retrieval stubs
+leaked into later tests. Fixed (monkeypatch scope, restored after `capture()`) before this count. Web:
+`tsc -b` clean. `npx vitest run --pool=vmThreads`: 10 passed, 1 failed (the existing SSE test,
+`ReadableStream` undefined in the vm pool). `npm test`: 1 of 4 runs collected and passed 11 of 11; 3 collected
+no tests (vitest 5.1.1 / Node 26.13.1, same as before). Live check after the tests: 53,905 points,
+37,066 nodes / 58,982 edges (unchanged).
+
+**Next**: Avaneesh answers ASK_ME O1–O4 (run E+OKF on dev/val or not; navigator model; brief citable; seeds).
+Then Part 3 (`feat/okf-enrichment-agent`).
+
+**Blocked**: running E+OKF waits on O1 (and the RQ9 plan item, Part 5).
+
+---
+
 ## 2026-11-29 — OKF navigator in the chat agent (C44) · branch `feat/okf-navigator`
 
 Part 1 of the OKF navigation task. App feature only: Systems A–E, `system_e_routed` and the experiment harness are
