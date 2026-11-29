@@ -1,11 +1,13 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { parseSSE, streamChat } from '../api/client'
 import { IdentityProvider, Markdown, MeasurementPanel, TrustBadge } from '../components/common'
 import StatusPage from '../pages/StatusPage'
+import { NavigationPanel } from '../components/NavigationPanel'
+import type { OKFNavigation } from '../api/types'
 
 const wrap = (ui: ReactNode) =>
   render(
@@ -74,5 +76,49 @@ describe('status page', () => {
     expect(screen.getByText('DOWN')).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
     expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+})
+
+const NAV: OKFNavigation = {
+  question: 'q', mode: 'navigated', model_id: 'qwen2.5-coder:1.5b', model_digest: 'd7372fd828518a4d', seed_mode: 'semantic',
+  stopped: 'enough', fallback_reason: null, concept_ids: ['auth/login', 'auth/tokens'],
+  concepts: [
+    { concept_id: 'auth/login', title: 'Login', type: 'API Endpoint', trust_tier: 'human-reviewed', status: 'stable', stale: false, reason: 'index', reasons: ['index', 'search'], depth: 2, via: 'auth/', score: null },
+    { concept_id: 'auth/tokens', title: '<img src=x onerror=alert(1)>', type: 'Component', trust_tier: 'unverified', status: 'deprecated', stale: true, reason: 'link from auth/login', reasons: ['link from auth/login'], depth: 3, via: 'auth/login', score: null },
+  ],
+  steps: [
+    { step: 0, action: 'index', target: '', via: null, reason: 'bundle root index.md' },
+    { step: 0, action: 'search', target: 'auth/login', via: null, reason: 'semantic search hit' },
+    { step: 1, action: 'index', target: 'auth/', via: '/', reason: 'index.md opened' },
+    { step: 2, action: 'open', target: 'auth/login', via: 'auth/', reason: 'index' },
+    { step: 3, action: 'link', target: 'auth/tokens', via: 'auth/login', reason: 'link from auth/login' },
+  ],
+  calls: [], rejected: [{ id: '../secret', step: '1', reason: 'path traversal refused' }],
+  tokens: { input: 300, output: 20 }, ms: 812, llm_ms: 790, energy_joules: null,
+}
+
+describe('knowledge used panel', () => {
+  it('shows the walk, trust/status/STALE flags and links to the Knowledge page, with bundle text escaped', () => {
+    const { container } = wrap(<NavigationPanel nav={NAV} cited={['okf:auth/login']} />)
+    const q = within(container)
+    expect(q.getByText('Knowledge used')).toBeInTheDocument()
+    const walk = q.getByLabelText('Navigation path')
+    expect([...walk.querySelectorAll('li')].map((li) => li.getAttribute('data-action'))).toEqual(['index', 'index', 'open', 'link'])
+    expect(walk.textContent).toContain('index.md (bundle root)')
+    expect(walk.textContent).toContain('auth/index.md')
+    expect(walk.textContent).toContain('← auth/login')
+    expect(q.getAllByText('Login')[0].closest('a')?.getAttribute('href')).toBe('/knowledge?concept=auth%2Flogin')
+    expect(q.getByText('STALE')).toBeInTheDocument()
+    expect(q.getByText('deprecated')).toBeInTheDocument()
+    expect(q.getByText('Human-reviewed')).toBeInTheDocument()
+    expect(q.getByText('cited')).toBeInTheDocument()
+    expect(container.querySelector('img')).toBeNull()  // untrusted title rendered as text
+    expect(q.getAllByText('<img src=x onerror=alert(1)>').length).toBeGreaterThan(0)
+    expect(container.textContent).toContain('../secret (path traversal refused)')
+  })
+
+  it('says so visibly when navigation fell back to search', () => {
+    const { container } = wrap(<NavigationPanel nav={{ ...NAV, mode: 'fallback', fallback_reason: 'invalid navigator reply (twice, round 1)' }} />)
+    expect(within(container).getByRole('alert').textContent).toContain('invalid navigator reply')
   })
 })

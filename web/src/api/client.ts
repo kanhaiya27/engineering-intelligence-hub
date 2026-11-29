@@ -4,6 +4,7 @@ import type {
   ConceptDetail,
   ConceptSummary,
   Conversation,
+  OKFNavigation,
   Proposal,
   ProposalDetail,
   ResultFile,
@@ -95,10 +96,12 @@ export interface ChatRequest {
   bundle?: string | null
   use_code?: boolean
   propose_updates?: boolean
+  navigate?: boolean
 }
 
 export type StreamEvent =
   | { event: 'conversation'; data: { conversation_id: string; bundle: string } }
+  | { event: 'navigation'; data: OKFNavigation }
   | { event: 'context'; data: { concepts: ChatAnswer['concepts']; retrieval_mode: string; code_evidence: ChatAnswer['code_evidence']; stage_ms: Record<string, number> } }
   | { event: 'delta'; data: string }
   | { event: 'answer'; data: ChatAnswer }

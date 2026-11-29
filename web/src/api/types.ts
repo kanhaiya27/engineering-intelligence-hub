@@ -127,6 +127,48 @@ export interface Measurements {
   tiers: Record<string, string>
 }
 
+export interface NavConcept {
+  concept_id: string
+  title: string
+  type: string
+  trust_tier: TrustTier
+  status: string
+  stale: boolean
+  reason: string
+  reasons: string[]
+  depth: number
+  via: string | null
+  score: number | null
+}
+
+export interface NavStep {
+  step: number
+  action: 'index' | 'open' | 'link' | 'search' | 'auto' | 'fallback'
+  target: string
+  via: string | null
+  reason: string
+}
+
+/** The OKF navigator's walk (index -> concept -> link), from /chat and the `navigation` stream event. */
+export interface OKFNavigation {
+  question: string
+  mode: 'navigated' | 'fallback'
+  model_id: string
+  model_digest: string | null
+  seed_mode: string
+  stopped: string
+  fallback_reason: string | null
+  concept_ids: string[]
+  concepts: NavConcept[]
+  steps: NavStep[]
+  calls: { step: number; ok: boolean; ms: number; input_tokens: number; output_tokens: number; error: string | null }[]
+  rejected: { id: string; step: string; reason: string }[]
+  tokens: { input: number; output: number }
+  ms: number
+  llm_ms: number
+  energy_joules: number | null
+}
+
 export interface ChatAnswer {
   conversation_id: string
   message_id: string
@@ -142,6 +184,7 @@ export interface ChatAnswer {
   retrieval_mode: string
   model_id: string
   measurements: Measurements
+  okf_navigation?: OKFNavigation | null
 }
 
 export interface Message {

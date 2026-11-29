@@ -138,3 +138,63 @@ def test_chat_refuses_without_llm(client, monkeypatch):
     monkeypatch.setattr(services, "llm", lambda: Down())
     r = client.post("/chat", json={"question": "How does auth work?"})
     assert r.status_code == 503 and "Ollama" in r.json()["detail"]
+
+
+class _NavLLM:
+    """Scripted provider for the chat route (unit test only, not evidence)."""
+
+    def __init__(self, nav_replies):
+        self.nav = list(nav_replies)
+
+    def is_available(self):
+        return True
+
+    def list_available_models(self):
+        return [settings.model.default_model_id, settings.okf.navigator_model]
+
+    def generate(self, request):
+        from generation.base import GenerationResponse
+
+        sp = request.system_prompt or ""
+        if sp.startswith("You navigate"):
+            text = self.nav.pop(0) if self.nav else '{"open": [], "enough": true}'
+        elif "knowledge_gaps" in sp:
+            text = '{"knowledge_gaps": []}'
+        else:
+            text = "Auth handles login [okf:apis/auth]."
+        return GenerationResponse(text=text, model_id=request.model_id, input_tokens=11, output_tokens=3,
+                                  latency_ms=1.0, finish_reason="stop", extra={})
+
+
+def test_chat_returns_the_okf_navigation_path(client, monkeypatch):
+    monkeypatch.setattr(services, "llm", lambda: _NavLLM(['{"open": ["apis/"], "enough": false}',
+                                                         '{"open": ["apis/auth"], "enough": true}']))
+    r = client.post("/chat", json={"question": "How does auth work?", "use_code": False, "propose_updates": False})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    nav = body["okf_navigation"]
+    assert nav["mode"] == "navigated" and nav["model_id"] == settings.okf.navigator_model
+    assert nav["concept_ids"] == ["apis/auth"]
+    assert [(s["action"], s["target"]) for s in nav["steps"] if s["action"] != "search"] == [
+        ("index", ""), ("index", "apis/"), ("open", "apis/auth")]
+    assert nav["concepts"][0]["reasons"][0] == "index" and nav["concepts"][0]["trust_tier"] == "unverified"
+    assert nav["tokens"] == {"input": 22, "output": 6} and nav["ms"] >= 0
+    assert body["citations"] == ["okf:apis/auth"] and body["invalid_citations"] == []
+    assert body["measurements"]["navigation"]["llm_calls"] == 2
+    assert body["measurements"]["navigation"]["gpu_energy_joules"] is None  # not measured -> not invented
+
+    off = client.post("/chat", json={"question": "How does auth work?", "use_code": False,
+                                     "propose_updates": False, "navigate": False}).json()
+    assert off["okf_navigation"] is None and off["retrieval_mode"] == "semantic"
+
+
+def test_chat_stream_emits_navigation_before_generation(client, monkeypatch):
+    monkeypatch.setattr(services, "llm", lambda: _NavLLM(["not json", "still not json"]))
+    with client.stream("POST", "/chat/stream", json={"question": "How does auth work?", "use_code": False,
+                                                     "propose_updates": False}) as r:
+        text = "".join(r.iter_text())
+    events = [ln[7:] for ln in text.splitlines() if ln.startswith("event: ")]
+    assert events[:3] == ["conversation", "navigation", "context"] and events[-1] == "answer"
+    nav_data = text.split("event: navigation\ndata: ", 1)[1].split("\n", 1)[0]
+    import json as _json
+    assert _json.loads(nav_data)["mode"] == "fallback"  # bad JSON twice -> visible fallback

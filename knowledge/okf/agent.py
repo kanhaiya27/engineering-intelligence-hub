@@ -4,8 +4,11 @@ proposes knowledge updates for a human to review.
 
 Flow (human -> interface -> OKF bundle -> agent -> OKF proposals -> human):
 
-1. **Discover**: semantic search over the bundle's Qdrant projection (lexical search over
-   the files when the vector index is unavailable, reported as such, never hidden).
+1. **Discover**: with a navigator (``knowledge/okf/navigator.py``, the chat default), walk the
+   bundle index.md -> concept -> link and hand over a knowledge brief; otherwise (or when
+   navigation fails, reported as ``fallback``) semantic search over the bundle's Qdrant
+   projection (lexical search over the files when the vector index is unavailable, reported as
+   such, never hidden).
 2. **Follow links**: add concepts linked to/from the top hits (OKF §6), labelled with the
    concept they were reached from.
 3. **Ground**: concepts go into the prompt with their trust tier, lifecycle status and
@@ -25,7 +28,7 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.logging import get_logger
 from generation.base import BaseLLMProvider, GenerationRequest
@@ -71,6 +74,28 @@ Output ONLY one fenced json block, nothing else:
 Use {"knowledge_gaps": []} when nothing is missing."""
 
 
+def search_hits(workspace, vector_index, question: str, k: int) -> Tuple[List[Tuple[str, Optional[float]]], str]:
+    """Top-k concept ids for a question: semantic (Qdrant) or lexical, and which was used.
+
+    Lexical search is used when there is no vector index or it fails; the mode says so.
+    Only ids that exist in the bundle are returned.
+    """
+    bundle, mode, hits = workspace.bundle, "semantic", []
+    if vector_index is not None:
+        try:
+            for h in vector_index.search(question, bundle=workspace.name, limit=k * 3):
+                if h["concept_id"] not in [x[0] for x in hits] and bundle.get(h["concept_id"]):
+                    hits.append((h["concept_id"], h.get("score")))
+        except Exception as exc:  # noqa: BLE001 - degrade visibly
+            logger.warning(f"OKF vector search failed, using lexical search: {exc}")
+            mode, hits = "lexical (vector index unavailable)", []
+    else:
+        mode = "lexical"
+    if not hits:
+        hits = [(c.id, s) for c, s in bundle.search(question, limit=k)]
+    return hits[:k], mode
+
+
 @dataclass
 class ContextConcept:
     concept_id: str
@@ -102,6 +127,7 @@ class AgentAnswer:
     generation_extra: Dict[str, Any] = field(default_factory=dict)  # provider-measured energy etc.
     latency_ms: float = 0.0
     stage_ms: Dict[str, float] = field(default_factory=dict)
+    okf_navigation: Optional[Dict[str, Any]] = None  # navigator path, None when not navigated
 
     def to_dict(self) -> Dict[str, Any]:
         d = dict(self.__dict__)
@@ -119,8 +145,13 @@ class OKFAgent:
         code_evidence: Optional[Callable[[str, int], List[Dict[str, Any]]]] = None,
         max_concept_chars: int = 2500,
         max_output_tokens: int = 1024,
+        navigator=None,
+        nav_budget=None,
     ):
+        """`navigator`: an `OKFNavigator` that chooses the concepts (None = search + 1 link hop)."""
         self.ws = workspace
+        self.navigator = navigator
+        self.nav_budget = nav_budget
         self.llm = llm
         self.model_id = model_id
         self.vector_index = vector_index
@@ -137,20 +168,8 @@ class OKFAgent:
     # ------------------------------------------------------------------ retrieval
 
     def discover(self, question: str, k: int = 5, hops: int = 1, max_linked: int = 4):
-        bundle, mode, hits = self.ws.bundle, "semantic", []
-        if self.vector_index is not None:
-            try:
-                for h in self.vector_index.search(question, bundle=self.ws.name, limit=k * 3):
-                    if h["concept_id"] not in [x[0] for x in hits] and bundle.get(h["concept_id"]):
-                        hits.append((h["concept_id"], h.get("score")))
-            except Exception as exc:  # noqa: BLE001 - degrade visibly
-                logger.warning(f"OKF vector search failed, using lexical search: {exc}")
-                mode, hits = "lexical (vector index unavailable)", []
-        else:
-            mode = "lexical"
-        if not hits:
-            hits = [(c.id, s) for c, s in bundle.search(question, limit=k)]
-        hits = hits[:k]
+        bundle = self.ws.bundle
+        hits, mode = search_hits(self.ws, self.vector_index, question, k)
         out = [self._ctx(cid, "search", score) for cid, score in hits]
         seen = {c.concept_id for c in out}
         linked = []
@@ -166,9 +185,10 @@ class OKFAgent:
         return ContextConcept(cid, c.title, c.doc.type, c.doc.trust_tier, c.doc.status, c.doc.is_stale(),
                               reason, score, c.doc.content_hash())
 
-    def _context_text(self, concepts: List[ContextConcept], code: List[Dict[str, Any]]) -> str:
-        blocks = []
-        for cc in concepts:
+    def _context_text(self, concepts: List[ContextConcept], code: List[Dict[str, Any]],
+                      brief: Optional[str] = None) -> str:
+        blocks = [brief] if brief else []
+        for cc in ([] if brief else concepts):
             c = self.ws.bundle.get(cc.concept_id)
             body = c.doc.body
             if len(body) > self.max_concept_chars:
@@ -189,11 +209,15 @@ class OKFAgent:
                 history: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
         """Retrieval + prompt (everything before the model call)."""
         t0 = time.perf_counter()
-        concepts, mode = self.discover(question, k=k, hops=hops)
+        nav = None
+        if self.navigator is not None:
+            concepts, mode, nav = self._navigate(question, k, hops)
+        else:
+            concepts, mode = self.discover(question, k=k, hops=hops)
         t1 = time.perf_counter()
         code = self.code_evidence(question, code_k) if (self.code_evidence and code_k > 0) else []
         t2 = time.perf_counter()
-        context = self._context_text(concepts, code)
+        context = self._context_text(concepts, code, brief=nav.brief if nav else None)
         messages: List[Dict[str, str]] = []  # the provider prepends system_prompt itself
         for turn in (history or [])[-6:]:
             if turn.get("role") in ("user", "assistant") and turn.get("content"):
@@ -203,7 +227,7 @@ class OKFAgent:
                                     system_prompt=SYSTEM_PROMPT, messages=messages,
                                     max_tokens=self.max_output_tokens, temperature=0.0)
         return {"question": question, "concepts": concepts, "mode": mode, "code": code, "request": request,
-                "t0": t0, "stage_ms": {"okf_retrieval": round((t1 - t0) * 1000, 1),
+                "navigation": nav.to_dict() if nav else None, "t0": t0, "stage_ms": {"okf_retrieval": round((t1 - t0) * 1000, 1),
                                        "code_retrieval": round((t2 - t1) * 1000, 1)}, "t_gen": t2}
 
     def finalize(self, prep: Dict[str, Any], text: str, input_tokens: int, output_tokens: int,
@@ -235,7 +259,24 @@ class OKFAgent:
             generation_extra={k: v for k, v in (extra or {}).items()
                               if isinstance(v, (int, float, str, bool, dict, list, type(None)))},
             latency_ms=round((t4 - prep["t0"]) * 1000, 1), stage_ms=stage,
+            okf_navigation=prep.get("navigation"),
         )
+
+    def _navigate(self, question: str, k: int, hops: int):
+        """Concepts chosen by the navigator; its fallback is exactly `discover()`."""
+        from knowledge.okf.navigator import NavBudget
+
+        def fallback():
+            cs, m = self.discover(question, k=k, hops=hops)
+            return [(c.concept_id, c.reason, c.score) for c in cs], m
+
+        budget = self.nav_budget or NavBudget(max_concept_chars=self.max_concept_chars)
+        nav = self.navigator.navigate(question, budget, fallback=fallback)
+        concepts = [ContextConcept(c.concept_id, c.title, c.type, c.trust_tier, c.status, c.stale,
+                                   "; ".join(c.reasons), c.score, c.content_hash) for c in nav.concepts]
+        mode = (f"navigated (seed search: {nav.seed_mode})" if nav.mode == "navigated"
+                else f"fallback: {nav.seed_mode} (navigation failed: {nav.fallback_reason})")
+        return concepts, mode, nav
 
     def answer(self, question: str, k: int = 5, hops: int = 1, code_k: int = 4,
                propose: bool = True, history: Optional[List[Dict[str, str]]] = None) -> AgentAnswer:
@@ -245,8 +286,10 @@ class OKFAgent:
 
     def answer_stream(self, question: str, k: int = 5, hops: int = 1, code_k: int = 4,
                       propose: bool = True, history: Optional[List[Dict[str, str]]] = None):
-        """Yields ("context", {...}), ("delta", text)..., ("answer", AgentAnswer)."""
+        """Yields ("navigation", {...}) when navigated, ("context", {...}), ("delta", text)..., ("answer", ...)."""
         prep = self.prepare(question, k=k, hops=hops, code_k=code_k, history=history)
+        if prep.get("navigation") is not None:
+            yield "navigation", prep["navigation"]
         yield "context", {"concepts": [c.__dict__ for c in prep["concepts"]], "retrieval_mode": prep["mode"],
                           "code_evidence": [{k: v for k, v in c.items() if k != "content"} | {"n": i}
                                             for i, c in enumerate(prep["code"], 1)],

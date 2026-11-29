@@ -8,6 +8,50 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-11-29 — OKF navigator in the chat agent (C44) · branch `feat/okf-navigator`
+
+Part 1 of the OKF navigation task. App feature only: Systems A–E, `system_e_routed` and the experiment harness are
+unchanged. No experiment, research run or ingestion.
+
+**Done**
+- `knowledge/okf/navigator.py` `OKFNavigator.navigate(prompt, NavBudget)`: root `index.md` → directory indexes →
+  concepts → their links, with a strict JSON-only prompt to the navigator model. Seeded by the existing search
+  (`agent.search_hits`, factored out of `discover()` without changing its behaviour). Every returned id is checked
+  against the offered options, `validate_concept_id` and `bundle.get`, and rejected ids are listed with the reason.
+  Result: concepts with reasons and depth, the path walked, per-call tokens and ms, the model digest and a knowledge
+  brief. Invalid JSON twice or a failed call → `discover()` with `mode="fallback"` and the reason.
+- `OKFAgent(navigator=...)`: `prepare()` uses the brief; citations, the citation check and gap proposals are
+  unchanged, and a citation to a concept not in the brief is invalid. `settings.okf.navigator_model` = the small
+  routing tier from `configs/inference.yaml`.
+- `/chat` and `/chat/stream` return `okf_navigation` (stream event `navigation` before `context`) and
+  `measurements.navigation`; `"navigate": false` restores the old path. Chat page: collapsible "Knowledge used" panel
+  (`web/src/components/NavigationPanel.tsx`), bundle text rendered as plain text.
+- Two fixes found in live use on the `eih` bundle: "enough" in the same reply that opens a directory is ignored,
+  because the model has not seen that directory's entries yet; a search hit the model opened listed "search" twice.
+- Docs: `docs/okf.md` §2 diagram and new §2a Navigation; WORK_PLAN C44 and step 24a.
+
+**Measured (app output, not research evidence; laptop-a)**: live chat on the `eih` bundle, navigator
+`qwen2.5-coder:1.5b` (`d7372fd8…0a668`), answer model `qwen2.5-coder:7b` (`dae161e2…f4364`), semantic seeds, no code
+evidence, no proposals.
+- "Which repositories does the knowledge base cover, and what is each one for?": root `index.md` → `repositories/`
+  → `repositories/{fastapi,flask,requests,pylint}`, plus 3 search seeds; 2 navigator calls (8.08 s cold, 0.41 s),
+  927 in / 54 out tokens, 7 valid citations, 0 invalid. `max_open` = 4 left out 2 of the 6 repositories.
+- "How does Flask dispatch a request to a view function?": the 1.5B chose 4 of the 5 offered search hits and said
+  "enough" in round 1, so it never opened an index here. Wall time about 30 s per question; about 22 s of that is
+  the seed search loading the embedding model in a fresh process.
+
+**Tests**: `python -m pytest` 545 passed, 0 skipped, 0 failed (Qdrant, Neo4j, Ollama up; main checkout's `.env`
+loaded, `.corpus_cache` linked, `tools/treesitter` installed). Web: `npm test` (default forks pool) collects **no
+tests** on this machine (Node 26.13.1, vitest 5.1.1), on master too. `npx vitest run --pool=vmThreads`: 8 passed,
+1 failed; the failure is the existing SSE test (`ReadableStream` is undefined in the vm pool). The two new panel
+tests pass. `tsc -b` is clean.
+
+**Next**: Avaneesh reviews and opens the PR; after merge, Part 2 (`feat/system-e-okf`).
+
+**Blocked**: the vitest runner on Node 26 (see Tests); not changed here.
+
+---
+
 ## 2026-11-28 — Local merges, M1 key accepted (C43), D10 branch clean-up · `master` (local only, not pushed)
 
 Working local-first: merged locally into `master`, nothing pushed. No experiment, model call, GPU job or ingestion.
