@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.0.0",
+  "contract_version": "1.1.0",
   "trace_id": "00000000-0000-4000-8000-000000000001",
   "request_id": "00000000-0000-4000-8000-000000000002",
   "created_at": "2026-10-05T00:00:00Z",
@@ -621,5 +621,6 @@
   },
   "warnings": [
     "ILLUSTRATIVE EXAMPLE: hand-written placeholder values, not results of any run."
-  ]
+  ],
+  "okf_navigation": null
 }

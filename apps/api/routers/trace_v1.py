@@ -62,6 +62,11 @@ def _unavailable(rid: str) -> Optional[JSONResponse]:
     return None
 
 
+def _system_key(body: v1.TraceRequest) -> str:
+    """Adapter key: 'A'..'E', or 'E+OKF' for system E with OKF navigation (contract 1.1.0)."""
+    return "E+OKF" if body.okf_navigation else body.system.value
+
+
 @router.post("/trace", response_model=v1.PipelineTrace,
              responses={k: {"model": v1.ErrorResponse} for k in (400, 413, 422, 429, 503)})
 def trace(body: v1.TraceRequest, req: Request):
@@ -73,7 +78,7 @@ def trace(body: v1.TraceRequest, req: Request):
     if not _GPU.acquire(blocking=False):
         return error_response(rid, 429, v1.ErrorCode.RATE_LIMITED, "Another trace is running on the GPU.", RETRY_AFTER_S)
     try:
-        result = run_trace(body.query, body.system.value, rid, body.repository,
+        result = run_trace(body.query, _system_key(body), rid, body.repository,
                            body.task_type_hint.value if body.task_type_hint else None)
     except Exception:  # noqa: BLE001
         logger.exception("trace failed")
@@ -101,7 +106,7 @@ def trace_stream(body: v1.TraceRequest, req: Request):
 
     def work():
         try:
-            result = run_trace(body.query, body.system.value, rid, body.repository,
+            result = run_trace(body.query, _system_key(body), rid, body.repository,
                                body.task_type_hint.value if body.task_type_hint else None,
                                emit=lambda kind, payload: q.put((kind, payload)), trace_id=trace_id)
             q.put(("trace.completed", result))

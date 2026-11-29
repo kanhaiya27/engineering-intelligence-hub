@@ -39,7 +39,7 @@ from knowledge.schemas.tasks import (
 from retrieval.strategies import RerankerType, RetrievalMode
 from verification.signals import SignalStatus, SignalType
 
-CONTRACT_VERSION = "1.0.0"
+CONTRACT_VERSION = "1.1.0"
 
 QUERY_MAX_CHARS = 2000
 CHUNK_CONTENT_MAX_CHARS = 4000
@@ -485,10 +485,44 @@ class Outcome(_ContractModel):
     )
 
 
+class OKFNavigationConcept(_ContractModel):
+    concept_id: str = Field(max_length=512)
+    title: str = Field(max_length=500, description="Untrusted bundle text: render as plain text.")
+    trust_tier: str = Field(max_length=40)
+    status: str = Field(max_length=40)
+    stale: bool
+    reasons: List[str] = Field(description="'index', 'link from <id>', 'search'.")
+    depth: int = Field(ge=0, description="Navigation round that opened it (0 = search seed).")
+
+
+class OKFNavigationStep(_ContractModel):
+    step: int = Field(ge=0)
+    action: str = Field(max_length=20, description="index | auto | open | link | search | fallback")
+    target: str = Field(max_length=512, description="Directory id ending in '/', '' for the root, or a concept id.")
+    via: Optional[str] = Field(default=None, max_length=512)
+
+
+class OKFNavigationTrace(_ContractModel):
+    """System E+OKF only (contract 1.1.0, WORK_PLAN C45): the knowledge brief's navigation."""
+
+    bundle: str = Field(max_length=64)
+    bundle_sha256: str = Field(max_length=80)
+    mode: Literal["navigated", "fallback"]
+    fallback_reason: Optional[str] = Field(default=None, max_length=500)
+    navigator_model: str = Field(max_length=64)
+    navigator_model_digest: Optional[str] = Field(default=None, max_length=80)
+    steps: List[OKFNavigationStep]
+    concepts: List[OKFNavigationConcept]
+    input_tokens: Metric
+    output_tokens: Metric
+    latency_ms: Metric
+    energy_joules: Metric
+
+
 class PipelineTrace(_ContractModel):
     """The full trace of one query through the EIH pipeline."""
 
-    contract_version: Literal["1.0.0"] = CONTRACT_VERSION
+    contract_version: Literal["1.1.0"] = CONTRACT_VERSION
     trace_id: str = Field(max_length=64)
     request_id: str = Field(max_length=64)
     created_at: datetime
@@ -503,9 +537,14 @@ class PipelineTrace(_ContractModel):
     outcome: Outcome
     totals: ResourceMetrics
     warnings: List[str] = Field(default_factory=list)
+    okf_navigation: Optional[OKFNavigationTrace] = Field(
+        default=None, description="Set only for System E+OKF (system E with OKF navigation, 1.1.0)."
+    )
 
     @model_validator(mode="after")
     def _trace_consistent(self) -> "PipelineTrace":
+        if self.okf_navigation is not None and self.system != SystemId.E:
+            raise ValueError("OKF navigation is only defined for system E (System E+OKF)")
         n = len(self.attempts)
         if [a.attempt_index for a in self.attempts] != list(range(n)):
             raise ValueError("attempt indices must be 0..n-1 in order")
@@ -550,6 +589,16 @@ class TraceRequest(_ContractModel):
     )
     system: SystemId = SystemId.E
     task_type_hint: Optional[TaskType] = None
+    okf_navigation: bool = Field(
+        default=False,
+        description="System E+OKF (1.1.0): system E plus an OKF navigation brief. Only valid with system E.",
+    )
+
+    @model_validator(mode="after")
+    def _okf_only_with_e(self) -> "TraceRequest":
+        if self.okf_navigation and self.system != SystemId.E:
+            raise ValueError("okf_navigation is only valid with system E")
+        return self
 
 
 class ErrorCode(str, Enum):
@@ -570,7 +619,7 @@ class ErrorBody(_ContractModel):
 
 
 class ErrorResponse(_ContractModel):
-    contract_version: Literal["1.0.0"] = CONTRACT_VERSION
+    contract_version: Literal["1.1.0"] = CONTRACT_VERSION
     request_id: str = Field(max_length=64)
     error: ErrorBody
 
@@ -581,7 +630,7 @@ class ErrorResponse(_ContractModel):
 
 
 class _EventBase(_ContractModel):
-    contract_version: Literal["1.0.0"] = CONTRACT_VERSION
+    contract_version: Literal["1.1.0"] = CONTRACT_VERSION
     trace_id: str = Field(max_length=64)
     seq: int = Field(ge=0, description="0, 1, 2, … within one stream.")
 

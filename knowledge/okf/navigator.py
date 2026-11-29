@@ -106,6 +106,7 @@ class NavCall:
     error: Optional[str] = None
     energy_joules: Optional[float] = None
     energy_reliability: Optional[str] = None
+    cold_start: Optional[Dict[str, Any]] = None  # provider's model-load record, if this call loaded the model
 
 
 @dataclass
@@ -299,7 +300,8 @@ class OKFNavigator:
             extra = resp.extra or {}
             call = NavCall(depth, True, _ms(t), resp.input_tokens or 0, resp.output_tokens or 0,
                            energy_joules=extra.get("energy_joules"),
-                           energy_reliability=extra.get("energy_reliability"))
+                           energy_reliability=extra.get("energy_reliability"),
+                           cold_start=extra.get("cold_start"))
             calls.append(call)
             if extra.get("model_digest"):
                 self._digest = extra["model_digest"]
@@ -478,8 +480,14 @@ class OKFNavigator:
         res.total_ms = _ms(t0)
         return res
 
-    def brief(self, res: NavigationResult, max_chars: int = 2500) -> str:
-        """Instructions derived from the selected concepts, then one block per concept."""
+    def brief(self, res: NavigationResult, max_chars: int = 2500, citable: bool = True) -> str:
+        """Instructions derived from the selected concepts, then one block per concept.
+
+        ``citable=False`` (research System E+OKF) renders the same content without ``[okf:...]``
+        tags: there the brief is background, and System E's gate scores citations against the
+        retrieved repository evidence only.
+        """
+        tag = (lambda c: f"[okf:{c}]") if citable else (lambda c: f"`{c}`")
         cs = res.concepts
         auth = [c.concept_id for c in cs if c.trust_tier == "human-reviewed" and c.status != "deprecated" and not c.stale]
         dep = [c.concept_id for c in cs if c.status == "deprecated"]
@@ -493,13 +501,13 @@ class OKFNavigator:
             lines.append("- MISSING: no concept in the bundle was found for this question; rely on code evidence or "
                          "answer INSUFFICIENT EVIDENCE.")
         if auth:
-            lines.append("- Authoritative (human-reviewed, current): " + ", ".join(f"[okf:{c}]" for c in auth))
+            lines.append("- Authoritative (human-reviewed, current): " + ", ".join(tag(c) for c in auth))
         if dep:
-            lines.append("- DEPRECATED, do not rely on them as current: " + ", ".join(f"[okf:{c}]" for c in dep))
+            lines.append("- DEPRECATED, do not rely on them as current: " + ", ".join(tag(c) for c in dep))
         if stale:
-            lines.append("- STALE (past stale_after), may be outdated: " + ", ".join(f"[okf:{c}]" for c in stale))
+            lines.append("- STALE (past stale_after), may be outdated: " + ", ".join(tag(c) for c in stale))
         if weak:
-            lines.append("- Unverified or draft, say so if you rely on them: " + ", ".join(f"[okf:{c}]" for c in weak))
+            lines.append("- Unverified or draft, say so if you rely on them: " + ", ".join(tag(c) for c in weak))
         if cs and not auth:
             lines.append("- No human-reviewed concept was found; check claims against the code evidence.")
         blocks = ["\n".join(lines)]
@@ -509,7 +517,7 @@ class OKFNavigator:
             if len(body) > max_chars:
                 body = body[:max_chars] + "\n[... truncated]"
             flags = [nc.trust_tier, f"status={nc.status}"] + (["STALE"] if nc.stale else [])
-            blocks.append(f"### [okf:{nc.concept_id}] {nc.title} ({nc.type}; {', '.join(flags)}; via {'; '.join(nc.reasons)})\n"
+            blocks.append(f"### {tag(nc.concept_id)} {nc.title} ({nc.type}; {', '.join(flags)}; via {'; '.join(nc.reasons)})\n"
                           f"{c.doc.description}\n\n{body}")
         return "\n\n".join(blocks)
 

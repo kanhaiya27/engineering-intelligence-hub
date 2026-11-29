@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **FROZEN** at `1.0.0` (approved 2026-10; since C11 one machine and one person own both sides) |
+| **Status** | **FROZEN** at `1.0.0` (approved 2026-10; since C11 one machine and one person own both sides). `1.1.0` (2026-11-29, WORK_PLAN C45): minor, additive only, optional `okf_navigation` in the trace request and the trace (System E+OKF) |
 | **Models** | `apps/api/contract/v1.py` (Pydantic v2) |
 | **Export** | `docs/api/openapi-v1.json` (OpenAPI 3.1, generated, do not hand-edit) |
 | **Example** | `docs/api/examples/trace-v1-system-e.json` (placeholder values, mock source) |
@@ -47,7 +47,7 @@ its output for the UI. Both sides talk only through these models.
 | `POST /v1/trace/stream` | `TraceRequest` | `200` `text/event-stream` of `TraceEvent` | same, before the stream starts |
 
 **`TraceRequest`**: `query` (3–2000 chars), optional `repository` (`owner/name`),
-`system` (`A`–`E`, default `E`), optional `task_type_hint`. Unknown fields are
+`system` (`A`–`E`, default `E`), optional `task_type_hint`, optional `okf_navigation` (1.1.0; `true` = System E+OKF, valid only with system `E`). Unknown fields are
 rejected. Ablation knobs (`skip_verification`, `override_strategy`, threshold
 overrides) are **not** public. The research harness calls the pipeline
 directly, not through this API.
@@ -70,7 +70,7 @@ discriminator, and `data:` holds one JSON `TraceEvent`:
 
 ```
 event: retrieval
-data: {"contract_version":"1.0.0","trace_id":"…","seq":2,"event":"retrieval","payload":{…RetrievalTrace…}}
+data: {"contract_version":"1.1.0","trace_id":"…","seq":2,"event":"retrieval","payload":{…RetrievalTrace…}}
 ```
 
 Every event carries `contract_version`, `trace_id` and `seq` (0, 1, 2, … without
@@ -97,6 +97,7 @@ client that only needs the final result can wait for that one event.
 ```
 PipelineTrace
 ├─ contract_version, trace_id, request_id, created_at, query, system (A–E)
+├─ okf_navigation?: OKFNavigationTrace  (1.1.0; System E+OKF only, system = E)
 ├─ execution: ExecutionContext
 │   ├─ producer: MachineInfo  (machine_id, gpu_name, torch_version, cuda_version,
 │   │                          git_sha, carbon_region, carbon_intensity_gco2_per_kwh)
@@ -203,6 +204,7 @@ Rules:
 | `perf_counter` | MEASURED | latencies (`time.perf_counter`) |
 | `provider_usage` | MEASURED | token counts reported by the provider/tokenizer |
 | `nvml_power_sample` | MEASURED | GPU energy from an NVML power reading over the call |
+| `nvml_energy_counter` | MEASURED | GPU energy from the NVML energy counter, read at the start and end of the call |
 | `tdp_proxy` | ESTIMATED | CPU or GPU energy = TDP × utilisation × time |
 | `pricing_table` | ESTIMATED | `cost_usd` from the per-model price table |
 | `local_zero_marginal` | ESTIMATED | `cost_usd = 0` for local models (hardware cost excluded) |

@@ -16,6 +16,7 @@ any path that would escape the bundle root.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from collections import defaultdict
@@ -165,6 +166,18 @@ class OKFBundle:
             return None
         v = doc.frontmatter.get("okf_version")
         return str(v) if v is not None else None
+
+    def content_hash(self) -> str:
+        """sha256 over every concept file, sorted by concept id: id, NUL, file bytes, NUL.
+
+        Identifies the exact knowledge a run used (index.md / log.md are derived, so they are
+        not part of it). Read from disk, so an unsaved in-memory change is not counted.
+        """
+        h = hashlib.sha256()
+        for cid in sorted(self.concepts):
+            h.update(cid.encode("utf-8") + b"\0")
+            h.update(self.concepts[cid].path.read_bytes() + b"\0")
+        return "sha256:" + h.hexdigest()
 
     def get(self, concept_id: str) -> Optional[Concept]:
         return self.concepts.get(concept_id.strip("/").removesuffix(".md"))
