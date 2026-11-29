@@ -3,6 +3,7 @@
   "created_at": "2026-10-06T01:19:36.446961+00:00",
   "purpose": "M1 correctness-measure selection (dev/val answers; blind)",
   "key_sha256": "sha256:bde0ce13646f868c2bf24461ab8101ede1b72ac0f4d79466efbd065609003e00",
+  "key_verified_at": "2026-11-29T07:19:09.977481+00:00",
   "excluded_tasks": [
     "eih-phase1-code-015",
     "eih-phase1-code-016",
