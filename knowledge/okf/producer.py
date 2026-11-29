@@ -20,7 +20,9 @@ Layout of the produced bundle::
     eih/docs/<name>.md                           type: Project Document
 
 A re-run rewrites only concepts it owns (``generated.by`` starting with the producer
-name) and never touches a concept a person or an approved proposal wrote.
+name) and never touches a concept a person or an approved proposal wrote (including approved
+enrichment, ``generated.by: eih_enrichment/<model>``), or any concept with a ``verified`` entry.
+LLM enrichment lives in ``enrichment.py`` and only files proposals.
 """
 
 from __future__ import annotations
@@ -247,15 +249,25 @@ def _comparable(fm: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in fm.items() if k != "generated"}
 
 
+def producer_may_rewrite(doc: OKFDocument) -> bool:
+    """The producer only rewrites what it wrote and nobody has reviewed since.
+
+    Not its own: a person's text (``human:``), an agent's or the enrichment agent's approved text
+    (``eih_agent/…``, ``eih_enrichment/…``). Also never a concept with a ``verified`` entry: a
+    review applies to the text that was reviewed, and rewriting it would silently discard it.
+    """
+    owner = doc.generated_by or ""
+    return owner.startswith(PRODUCER + "/") and not doc.frontmatter.get("verified")
+
+
 def write_produced(bundle: OKFBundle, concepts: List[ProducedConcept]) -> ProduceReport:
     """Write produced concepts; keep untouched concepts' `generated.at` when nothing changed;
-    never overwrite a concept that the producer does not own."""
+    never overwrite a concept that the producer does not own (`producer_may_rewrite`)."""
     rep = ProduceReport()
     for pc in concepts:
         cur = bundle.get(pc.concept_id)
         if cur is not None:
-            owner = cur.doc.generated_by or ""
-            if not owner.startswith(PRODUCER + "/"):
+            if not producer_may_rewrite(cur.doc):
                 rep.skipped_not_owned.append(pc.concept_id)
                 continue
             if _comparable(cur.doc.frontmatter) == _comparable(pc.frontmatter) and cur.doc.body == pc.body:

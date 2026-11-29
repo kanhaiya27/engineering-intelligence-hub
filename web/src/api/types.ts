@@ -84,6 +84,12 @@ export interface Proposal {
   review_note: string | null
 }
 
+export interface BatchReviewResult {
+  action: 'approve' | 'reject'
+  results: { id: string; status: string; reason?: string | null }[]
+  counts: Record<string, number>
+}
+
 export interface ProposalDetail {
   proposal: Proposal
   current: { frontmatter: Record<string, unknown>; body: string; content_hash: string } | null

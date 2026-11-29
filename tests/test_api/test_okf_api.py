@@ -198,3 +198,27 @@ def test_chat_stream_emits_navigation_before_generation(client, monkeypatch):
     nav_data = text.split("event: navigation\ndata: ", 1)[1].split("\n", 1)[0]
     import json as _json
     assert _json.loads(nav_data)["mode"] == "fallback"  # bad JSON twice -> visible fallback
+
+
+def test_batch_review_records_each_proposal_separately(client):
+    ws = services.workspace("kb")
+    enr = "eih_enrichment/qwen2.5-coder-7b"
+    ps = [ws.propose(kind="create", concept_id=f"infra/c{i}", frontmatter={"type": "Component", "title": f"C{i}"},
+                     body="Text.\n", rationale="Batch.", actor=enr) for i in range(3)]
+    ids = [p.id for p in ps]
+    # Agents cannot review, rejection needs a reason.
+    assert client.post("/okf/bundles/kb/proposals/batch",
+                       json={"reviewer": AGENT, "action": "approve", "ids": ids}).status_code == 422
+    assert client.post("/okf/bundles/kb/proposals/batch",
+                       json={"reviewer": "human:ava", "action": "reject", "ids": ids}).status_code == 400
+    r = client.post("/okf/bundles/kb/proposals/batch",
+                    json={"reviewer": "human:ava", "action": "approve", "ids": ids[:2] + ["missing0"]}).json()
+    assert r["counts"] == {"approved": 2, "error": 1}
+    r = client.post("/okf/bundles/kb/proposals/batch",
+                    json={"reviewer": "human:ava", "action": "reject", "ids": ids, "note": "not needed"}).json()
+    assert [x["status"] for x in r["results"]] == ["error", "error", "rejected"]  # already approved: refused
+    audit = ws.audit_trail()
+    assert sorted(a["proposal_id"] for a in audit if a["action"] == "approve") == sorted(ids[:2])
+    assert [a["proposal_id"] for a in audit if a["action"] == "reject"] == [ids[2]]
+    c = client.get("/okf/bundles/kb/concept/infra/c0").json()
+    assert c["generated_by"] == enr and c["trust_tier"] == "human-reviewed"

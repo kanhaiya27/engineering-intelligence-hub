@@ -8,6 +8,49 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-11-29 (evening) — OKF enrichment agent, proposals only (C46) · branch `feat/okf-enrichment-agent`
+
+Part 3 of the OKF task. App feature only: Systems A–E, `system_e_routed`, `system_e_okf` and the experiment harness
+are unchanged. **Enrichment was not run on the real `eih` bundle**: no proposals exist and there are no numbers. No
+experiment, ingestion or GPU job.
+
+**Done**
+- ASK_ME O1–O4 moved to Decided (Avaneesh accepted the recommendations): O1 = (a), E+OKF is not in the dev/val runs
+  until RQ9 is accepted; O2 keep the 7B; O3 the brief stays background; O4 lexical seeds. WORK_PLAN step 10a updated.
+- `knowledge/okf/enrichment.py` `OKFEnricher` + `python -m scripts.okf_produce enrich --bundle eih [--types "Python Module"]
+  [--limit N] [--concept ID] [--batch-size N] [--dry-run]`. It selects thin producer `Python Module` concepts (fallback
+  description or body < 300 chars; skips human/approved/verified text and concepts with a pending enrichment proposal).
+  Pass 1 drafts from the concept, its AST facts and the numbered source at the pinned SHA (`git show`). Pass 2 cites
+  from the repository's own docs, docstrings and changelog at the same SHA (`git grep`). `CitationChecker` drops every
+  sentence without a citation, with a file or range that does not exist at the pinned SHA, outside the excerpts shown, or
+  with a link that does not resolve in the bundle. `Sources` and `sources:` are built from the surviving citations only.
+- Proposals only: `propose()` as `eih_enrichment/<model>`, checker report and sources as evidence; the bundle is not
+  written. After approval the concept has `generated.by: eih_enrichment/…` and `verified` by the human.
+  `producer_may_rewrite` (producer.py): the producer rewrites only its own text and never a concept with a `verified`
+  entry.
+- Model and options from `configs/inference.yaml` (fixed 7B). Tokens and latency per concept and pass. NVML energy per
+  batch (counter at start and end only; default batch = 1 concept). Run report in
+  `okf_bundles/.eih_state/<bundle>/enrichment_runs/` plus an audit record.
+- Contamination guard: tests fail if `enrichment.py` imports or names `benchmark/`, if importing it loads a `benchmark`
+  module, or if a run opens a path under it. `PinnedSource` refuses that directory.
+- Review page: filter by actor and type, select, batch approve or reject (`POST /okf/bundles/{bundle}/proposals/batch`).
+  Each proposal is still conflict-checked and audited on its own. `src` evidence is shown as links.
+- Docs: `docs/okf.md` §2c and commands; WORK_PLAN C46 and step 24a.
+
+**Tests**: `python -m pytest` **570 passed, 0 skipped, 0 failed** (20 min; Qdrant, Neo4j, Ollama up; main checkout's `.env`
+loaded via python-dotenv). New: 9 in `tests/test_knowledge/test_okf_enrichment.py` (scripted fake model, unit tests only)
+and 1 API batch test. Web: `tsc -b` clean. `npx vitest run --pool=vmThreads`: 11 passed, 1 failed (the existing SSE test,
+`ReadableStream` undefined in the vm pool). The new batch-review test passes. `npm test` collected no tests (same as before,
+vitest 5.1.1 / Node 26). Live check afterwards: `eih_knowledge_v2` 53,905 points, graph 37,066 nodes / 58,982 edges
+(unchanged).
+
+**Next**: Avaneesh reviews and opens the PR. Then a first real enrichment run (`--dry-run --limit 5`) only with his OK.
+Then Part 4 (`feat/okf-spec-coverage`).
+
+**Blocked**: the vitest runner on Node 26 (unchanged).
+
+---
+
 ## 2026-11-29 (later) — System E+OKF built, not run (C45) · branch `feat/system-e-okf`
 
 Part 2 of the OKF task. An extra research system, not a change to A–E. **Not run on any split. No numbers.** No

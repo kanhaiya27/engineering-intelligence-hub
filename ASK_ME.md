@@ -18,24 +18,7 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 
 ## System E+OKF (WORK_PLAN C45; built, never run)
 
-- [ ] **O1: Include E+OKF in the dev/val runs?** It is an extra system (E plus an OKF navigation brief),
-  not one of A–E, and OKF is not in the frozen original plan (C33), so measuring it is a plan
-  change. Options: (a) not now: A–E runs as planned, E+OKF stays built but unused; (b) add it to
-  the dev/val runs as an extra system, like `system_e_routed` (reported separately, never in the A–E
-  headline); (c) also on the held-out test split at the end. **Recommended: (a) until the research-plan
-  item (RQ9, Part 5 of the OKF task) has your and the guide's OK, then (b).** (c) only if RQ9 is accepted.
-- [ ] **O2: Navigator model for E+OKF.** Built default: the fixed 7B (`configs/inference.yaml`
-  `fixed_model`). The 1.5B the chat app uses would need a second model on the 6 GB GPU, where the 7B
-  alone peaks at ~5.9 GB, so Ollama would swap models in and out on every task. The model loads
-  are reported separately (plan §10.4) and would hide part of the cost. **Recommended: keep the 7B.**
-- [ ] **O3: Is the brief citable?** Built: the brief is background. Concepts are shown without
-  `[okf:...]` tags, and the prompt says to cite only the evidence chunks. E's gate scores citations
-  against the retrieved chunks, and concept ids such as `code/flask/src/flask/views.py` would read as
-  wrong file citations. A citable brief would need a gate change, i.e. a second change over E.
-  **Recommended: keep it as background.**
-- [ ] **O4: Seeds.** Built: lexical search over the bundle files, so the seeds depend only on the
-  hashed bundle. The chat app seeds from the `eih_okf` Qdrant projection, which is not part of the
-  frozen identity. **Recommended: keep lexical for research.**
+- None open (O1–O4 answered 2026-11-29; see Decided).
 - Before any E+OKF run, the bundle must be frozen: the manifest stores `okf.bundle_sha256`, and the
   run refuses to start if the bundle changed since then.
 
@@ -61,6 +44,15 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 - Step 1c installs `statsmodels` (mixed-effects models for RQ5) and adds it to the requirements.
 
 ## Decided
+
+- 2026-11-29 (System E+OKF, WORK_PLAN C45): Avaneesh accepted the recommended defaults.
+  - [x] **O1 = (a)**: E+OKF is not in the dev/val runs for now. A–E run as planned; E+OKF stays built but
+    unused until the research-plan item (RQ9, Part 5 of the OKF task) has Avaneesh's and the guide's OK.
+    Then (b): an extra system on dev/val, reported separately, never in the A–E headline. (c), the held-out
+    test split, only if RQ9 is accepted.
+  - [x] **O2**: the navigator for E+OKF stays the fixed 7B (one model on the 6 GB GPU).
+  - [x] **O3**: the brief stays background (no `[okf:…]` tags; E's gate is unchanged).
+  - [x] **O4**: seeds stay lexical search over the hashed bundle files.
 
 - 2026-11-28 (blind-rating key, WORK_PLAN C43):
   - [x] **K1 = (b)**: accept method A's recovered key for `m1-rating-01`. Re-sampling with seed 42 rebuilt

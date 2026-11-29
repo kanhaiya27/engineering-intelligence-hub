@@ -148,3 +148,37 @@ describe('pipeline page: System E+OKF', () => {
     expect(q.getByText('n/a')).toBeInTheDocument() // unmeasured energy is not invented
   })
 })
+
+describe('review page: batch review', () => {
+  const prop = (id: string, by: string, type: string) => ({
+    id, bundle: 'eih', kind: 'update', concept_id: `code/demo/${id}.py`, proposed_frontmatter: { type }, proposed_body: 'x',
+    rationale: 'r', proposed_by: by, created_at: '2026-11-29T00:00:00Z', base_hash: 'h', evidence: [], conflicts_with: [],
+    status: 'pending', reviewed_by: null, reviewed_at: null, review_note: null,
+  })
+
+  it('filters by actor and sends the selected ids in one batch request', async () => {
+    localStorage.setItem('eih.reviewer', 'ava')
+    const calls: { url: string; body?: string }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      calls.push({ url, body: init?.body as string | undefined })
+      if (url.endsWith('/okf/bundles')) return new Response(JSON.stringify([{ name: 'eih', default: true }]))
+      if (url.includes('/proposals/batch')) return new Response(JSON.stringify({ action: 'approve', results: [{ id: 'a1', status: 'approved' }], counts: { approved: 1 } }))
+      if (url.includes('/proposals')) return new Response(JSON.stringify([
+        prop('a1', 'eih_enrichment/qwen2.5-coder-7b', 'Python Module'), prop('b2', 'eih_agent/qwen2.5-coder-7b', 'How-To')]))
+      return new Response('{}')
+    })
+    const ReviewPage = (await import('../pages/ReviewPage')).default
+    wrap(<ReviewPage />)
+    await screen.findByLabelText('select code/demo/a1.py')
+    fireEvent.change(screen.getByLabelText('Proposed by'), { target: { value: 'eih_enrichment/qwen2.5-coder-7b' } })
+    expect(screen.queryByLabelText('select code/demo/b2.py')).toBeNull()
+    fireEvent.click(screen.getByLabelText('select all shown'))
+    expect(screen.getByText('Reject selected (1)')).toBeDisabled() // a rejection needs a note
+    fireEvent.click(screen.getByText('Approve selected (1)'))
+    await waitFor(() => expect(calls.some((c) => c.url.includes('/proposals/batch'))).toBe(true))
+    const sent = JSON.parse(calls.find((c) => c.url.includes('/proposals/batch'))!.body!)
+    expect(sent).toEqual({ reviewer: 'human:ava', action: 'approve', ids: ['a1'], note: '' })
+    expect(await screen.findByRole('status')).toHaveTextContent('1 approved')
+  })
+})
