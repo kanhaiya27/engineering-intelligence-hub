@@ -286,6 +286,13 @@ class OKFSettings(BaseSettings):
     collection_name: str = Field(default="eih_okf", description="Qdrant collection for OKF concepts")
     default_bundle: str = Field(default="eih", description="Bundle the agent and UI use by default")
     agent_actor_prefix: str = Field(default="eih_agent", description="OKF §7 actor prefix for the EIH agent")
+    # Model the OKF navigator (knowledge/okf/navigator.py) uses to choose which index entries
+    # and links to open. Defaults to the routing ladder's small tier in configs/inference.yaml;
+    # all call options (temperature, seed, num_ctx, ...) still come from that file only.
+    navigator_model: str = Field(
+        default_factory=lambda: inference_config().routing_ladder["small"],
+        description="Model for OKF navigation (default: the small routing tier)",
+    )
 
     model_config = SettingsConfigDict(
         env_prefix="EIH_OKF_", env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore"

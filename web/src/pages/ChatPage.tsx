@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, streamChat, type StreamEvent } from '../api/client'
-import type { ChatAnswer, Message } from '../api/types'
+import type { ChatAnswer, Message, OKFNavigation } from '../api/types'
+import { NavigationPanel } from '../components/NavigationPanel'
 import { Empty, ErrorBox, Markdown, MeasurementPanel, StatusBadge, TrustBadge } from '../components/common'
 
 interface Turn {
@@ -12,6 +13,7 @@ interface Turn {
   meta?: Partial<ChatAnswer> & { error?: string }
   pending?: boolean
   context?: Extract<StreamEvent, { event: 'context' }>['data']
+  navigation?: OKFNavigation
 }
 
 const toTurn = (m: Message): Turn => ({ id: m.id, role: m.role, content: m.content, meta: m.meta ?? undefined })
@@ -60,6 +62,7 @@ export default function ChatPage() {
         { question: q, conversation_id: conversationId ?? null, use_code: useCode, propose_updates: propose },
         (ev) => {
           if (ev.event === 'conversation') newConv = ev.data.conversation_id
+          else if (ev.event === 'navigation') update((t) => ({ ...t, navigation: ev.data }))
           else if (ev.event === 'context') update((t) => ({ ...t, context: ev.data }))
           else if (ev.event === 'delta') update((t) => ({ ...t, content: t.content + ev.data }))
           else if (ev.event === 'answer') {
@@ -84,6 +87,7 @@ export default function ChatPage() {
   }
 
   const detail = turns.find((t) => t.id === selected) ?? [...turns].reverse().find((t) => t.role === 'assistant' && t.meta)
+  const navigation = detail?.meta?.okf_navigation ?? detail?.navigation
 
   return (
     <div className="chat-layout">
@@ -115,7 +119,7 @@ export default function ChatPage() {
                  onClick={() => t.role === 'assistant' && setSelected(t.id)}>
               {t.role === 'assistant' ? (
                 <>
-                  {t.pending && !t.content && <div className="fine">{t.context ? 'Generating…' : 'Retrieving knowledge…'}</div>}
+                  {t.pending && !t.content && <div className="fine">{t.context ? 'Generating…' : t.navigation ? 'Retrieving code evidence…' : 'Navigating knowledge…'}</div>}
                   <Markdown text={t.content} />
                   {t.meta?.insufficient_evidence && <div className="badge status-deprecated">Insufficient evidence</div>}
                   {t.meta?.error && <ErrorBox error={t.meta.error} />}
@@ -142,8 +146,9 @@ export default function ChatPage() {
 
       <aside className="trace">
         <h3>Trace</h3>
-        {!detail?.meta && !detail?.context && <Empty>Select an answer to see its sources and measurements.</Empty>}
-        {(detail?.meta?.concepts ?? detail?.context?.concepts) && (
+        {!detail?.meta && !detail?.context && !navigation && <Empty>Select an answer to see its sources and measurements.</Empty>}
+        {navigation && <NavigationPanel nav={navigation} cited={detail?.meta?.citations ?? []} />}
+        {!navigation && (detail?.meta?.concepts ?? detail?.context?.concepts) && (
           <>
             <h4>Knowledge used <span className="fine">({detail?.meta?.retrieval_mode ?? detail?.context?.retrieval_mode})</span></h4>
             <ul className="plain">

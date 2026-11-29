@@ -28,18 +28,22 @@ code to read: `cat` or any Markdown viewer works.
 ## 2. Human ↔ agent workflow
 
 ```
-person (UI) ──edit──────────────► bundle files ◄──approve── person (Review page)
-     │                                │  ▲                          ▲
-     └─ask──► EIH agent ──reads───────┘  │                          │
-                 │                       └── nothing written ───────┘
-                 └─files proposals (pending) ─────────────────────► Review queue
+person (UI) ──edit──────────────────────────► bundle files ◄──approve── person (Review page)
+     │                                           │  ▲                          ▲
+     └─ask──► OKF navigator ──walks index.md ────┤  │                          │
+                 │  (small model, JSON only)     │  │                          │
+                 └─knowledge brief──► EIH agent ─┘  └── nothing written ───────┘
+                                        │ (+ code evidence)
+                                        └─files proposals (pending) ───────────► Review queue
 ```
 
-1. A person asks a question in **Chat**. The agent searches the bundle (semantic via Qdrant;
-   lexical if Qdrant is down, and says so), follows links one hop, adds code evidence from the
-   research corpus (System B's fixed hybrid retrieval, read-only), and answers with
-   `[okf:<id>]` / `[code:n]` citations. Citations to anything it was not given are reported
-   as **invalid**.
+1. A person asks a question in **Chat**. The **navigator** (§2a) walks the bundle from the root
+   `index.md` through directory indexes, concepts and their links to choose the concepts the
+   question needs, seeded by the bundle search (semantic via Qdrant; lexical if Qdrant is down,
+   and says so). It hands the agent a knowledge brief. The agent adds code evidence from the
+   research corpus (System B's fixed hybrid retrieval, read-only) and answers with
+   `[okf:<id>]` / `[code:n]` citations. Citations to anything it was not given (including a concept
+   that exists but was not in the brief) are reported as **invalid**.
 2. If the agent finds missing, outdated or conflicting knowledge, it files a **proposal**
    (create / update / deprecate) with its rationale, the evidence it used and the content hash
    of the concept it read. Proposals are stored outside the bundle
@@ -56,6 +60,48 @@ person (UI) ──edit──────────────► bundle files
 People can also browse, search, create and edit concepts directly on the **Knowledge** page,
 and import or export whole bundles as a zip.
 
+## 2a. Navigation (index → concept → link)
+
+`knowledge/okf/navigator.py` (`OKFNavigator.navigate(prompt, NavBudget)`, WORK_PLAN C44) puts OKF's
+progressive disclosure between the question and the answering model:
+
+1. **Root.** Read the bundle root `index.md`. A directory without an index is listed from its files
+   (indexes are optional in the spec). A directory whose index lists exactly one sub-directory is
+   descended automatically, without a model call (`auto` in the path).
+2. **Choose.** Ask the navigator model, with a strict JSON-only prompt, which listed entries to
+   open: `{"open": ["<id>", ...], "enough": true|false}`. The first round also offers the top bundle
+   search hits, so a wrong first choice cannot strand the walk.
+3. **Validate.** Every returned id must be one of the offered options, pass `validate_concept_id`
+   and exist in the bundle (`bundle.get`). Anything else (`../` paths, backslashes, invented ids,
+   concepts that exist but were not offered) is dropped and listed in `rejected` with the reason.
+   Nothing outside the bundle root is read.
+4. **Open and repeat.** Opened directories add their index entries to the next round; opened
+   concepts are selected and add their outgoing links. This repeats until `max_depth` rounds
+   (default 3), `max_concepts` (default 8, search seeds included) or `"enough": true`.
+5. **Seeds.** The top `seed_k` (default 3) search hits are always kept. A concept found both ways
+   keeps both reasons (`index`, `link from <id>`, `search`).
+6. **Brief.** The agent gets a knowledge brief: short instructions (which concepts are
+   human-reviewed and current, which are deprecated, stale, unverified or draft, what is missing),
+   then one `[okf:<id>]` block per concept (description and body, trimmed to 2,500 characters).
+7. **Fallback.** If a model call fails or the reply is invalid JSON twice in a row, the navigator
+   stops and uses the old `discover()` (search + one link hop) with `mode="fallback"` and
+   `fallback_reason`. The Chat page shows this as an error banner. It never falls back silently.
+
+**Model.** `settings.okf.navigator_model` (`EIH_OKF_NAVIGATOR_MODEL`), by default the small routing
+tier in `configs/inference.yaml` (`qwen2.5-coder:1.5b`). Temperature, seed, context size and output
+limit come from that file only. If the model is not pulled, its call fails and the navigator falls
+back, visibly.
+
+**API and UI.** `/chat` returns `okf_navigation` (mode, steps, concepts with reason and depth,
+rejected ids, per-call tokens and ms, model digest, and energy only if every call reported a
+measured value). `measurements.navigation` reports the navigator's tokens and time separately from
+the answer's, because it runs on a different model. `/chat/stream` sends a `navigation` event
+before `context` and generation. `"navigate": false` in the request restores the old behaviour. The
+Chat page's collapsible **Knowledge used** panel shows the walk, each concept's trust tier, status
+and STALE flag, and links to the Knowledge page. Bundle text is rendered as plain text.
+
+This is an application feature. **Systems A–E and the experiment harness do not use it.**
+
 ## 3. Where it lives in the code
 
 | Module | Role |
@@ -65,6 +111,7 @@ and import or export whole bundles as a zip.
 | `knowledge/okf/collaboration.py` | proposals, approve/reject/edit, optimistic concurrency, audit, change listeners |
 | `knowledge/okf/producer.py` | deterministic bundle from wave-1 code (AST), the API contract and project docs |
 | `knowledge/okf/sync.py` | Qdrant collection `eih_okf` and Neo4j `:OKFConcept` / `OKF_LINKS_TO` / `OKF_DESCRIBES` |
+| `knowledge/okf/navigator.py` | navigation index → concept → link, knowledge brief, visible fallback (§2a) |
 | `knowledge/okf/agent.py` | grounded answers, link following, citation check, gap proposals |
 | `apps/api/routers/okf.py`, `chat.py` | HTTP API; `web/src/pages/KnowledgePage.tsx`, `ReviewPage.tsx`, `ChatPage.tsx` |
 
@@ -96,7 +143,9 @@ Two of Google's own sample bundles (`acme_retail`, `crypto_bitcoin`, vendored un
 `tests/test_knowledge/fixtures/okf_external/` with their licence) are consumed as external
 bundles. All four upstream samples (53 concepts) were also checked on 2026-11-22: all
 conformant, 0 broken links, round-trip stable. The collaboration rules, producer, sync (one
-live integration test against Qdrant and Neo4j), agent and HTTP API have their own tests.
+live integration test against Qdrant and Neo4j), agent, navigator
+(`tests/test_knowledge/test_okf_navigator.py`, a scripted fake model, also on both Google samples) and HTTP API
+have their own tests.
 
 ## 6. Limits
 
