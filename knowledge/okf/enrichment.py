@@ -78,7 +78,9 @@ SECTIONS = ("Purpose", "Key behaviour", "Inputs and outputs", "Gotchas", "Relate
 _SRC_RX = re.compile(r"\[src:([A-Za-z0-9_.\-]+)/([^\]#\s]+)#L(\d+)-L(\d+)\]")
 _LINK_RX = re.compile(r"(?<!!)\[([^\]]*)\]\(\s*<?([^)\s>]+)>?\s*\)")
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+")
-_FALLBACK_DESC = re.compile(r"^Python module \S+ of \S+/\S+\.$")
+# The producer's fallback for a module without a docstring, optionally followed by the AST
+# summary it adds for index.md ("Defines 2 classes (A, B) and 3 functions (f, g, h).").
+_FALLBACK_DESC = re.compile(r"^Python module \S+ of \S+/\S+\.(?: Defines .+\.)?$")
 
 DRAFT_SYSTEM = """You document one Python module for an engineering knowledge base.
 Write ONLY these Markdown sections, in this order, each starting with its heading line:

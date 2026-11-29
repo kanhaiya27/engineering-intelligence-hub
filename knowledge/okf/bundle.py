@@ -89,6 +89,9 @@ class ConformanceReport:
     warnings: List[Issue] = field(default_factory=list)
     broken_links: List[Link] = field(default_factory=list)
     declared_version: Optional[str] = None
+    # Directories whose index.md is missing or does not list every child (§8 progressive
+    # disclosure). Soft guidance: never makes a bundle non-conformant (§11).
+    index_gaps: List[Dict[str, object]] = field(default_factory=list)
 
     @property
     def conformant(self) -> bool:
@@ -106,6 +109,7 @@ class ConformanceReport:
             "broken_links": [
                 {"source": l.source, "target": l.target_raw, "text": l.text} for l in self.broken_links
             ],
+            "index_gaps": self.index_gaps,
         }
 
 
@@ -305,6 +309,7 @@ class OKFBundle:
         for log in self.log_files:
             rep.errors.extend(self._check_log(log))
         rep.broken_links = [l for l in self.links() if l.broken]
+        rep.index_gaps = self.index_gaps()
         if rep.declared_version and rep.declared_version.split(".")[0] != OKF_VERSION.split(".")[0]:
             rep.warnings.append(Issue("index.md", "warning",
                                       f"declares okf_version {rep.declared_version}; read best-effort (§12)"))
@@ -335,6 +340,49 @@ class OKFBundle:
                 if not _LOG_DATE_RX.match(heading):
                     out.append(Issue(rel, "error", f"log date heading '{heading}' is not YYYY-MM-DD (§9)"))
         return out
+
+    def _concept_dirs(self) -> Set[Path]:
+        """Every directory that holds a concept, directly or below it (the bundle root included)."""
+        dirs: Set[Path] = {self.root}
+        for c in self.concepts.values():
+            p = c.path.parent
+            while p != self.root and self.root in p.parents:
+                dirs.add(p)
+                p = p.parent
+        return dirs
+
+    def index_gaps(self) -> List[Dict[str, object]]:
+        """Directories whose index.md is missing or leaves out a child concept or subdirectory.
+
+        A child counts as listed when the index links to it (§8 entries are markdown links,
+        relative to the index's directory). Only directories holding concepts are checked.
+        """
+        dirs = self._concept_dirs()
+        gaps: List[Dict[str, object]] = []
+        for d in sorted(dirs, key=lambda p: p.relative_to(self.root).as_posix()):
+            rel = d.relative_to(self.root).as_posix()
+            name = "/" if rel == "." else rel + "/"
+            children = sorted([c.path.name for c in self.concepts.values() if c.path.parent == d]
+                              + [s.name + "/" for s in dirs if s.parent == d and s != d])
+            idx = d / "index.md"
+            if not idx.exists():
+                gaps.append({"directory": name, "index": False, "missing": children})
+                continue
+            listed: Set[str] = set()
+            for m in _LINK_RX.finditer(idx.read_text(encoding="utf-8")):
+                target = m.group(2).split("#", 1)[0]
+                if not target or _SCHEME_RX.match(target) or target.startswith("//"):
+                    continue
+                path = (self.root / target.lstrip("/")) if target.startswith("/") else (d / target)
+                path = path.resolve()
+                if path.name == "index.md" and path.parent.parent == d:
+                    path = path.parent  # `[tables](tables/index.md)` lists the directory (Google's samples)
+                if path.parent == d:
+                    listed.add(path.name + ("/" if path.is_dir() else ""))
+            missing = [c for c in children if c not in listed]
+            if missing:
+                gaps.append({"directory": name, "index": True, "missing": missing})
+        return gaps
 
     # ------------------------------------------------------------------ search
 
@@ -427,33 +475,30 @@ class OKFBundle:
     def regenerate_indexes(self, declare_version: bool = True) -> List[Path]:
         """Write deterministic index.md files (§8) for every directory holding concepts.
 
-        Sections group entries by concept type; each entry carries the concept's
-        description. Subdirectories are listed with their concept count. No LLM is used.
+        Progressive disclosure: an agent (the navigator) or a person decides what to open from
+        the index alone, so every child gets one line. Sections group concepts by type; each
+        entry carries the concept's description, or the first sentence of its body when it has
+        none. The `Directories` section gives each subdirectory's concept count, its types and
+        a few of its entries. No LLM is used.
         """
-        dirs: Set[Path] = {self.root}
-        for c in self.concepts.values():
-            p = c.path.parent
-            while p != self.root and self.root in p.parents:
-                dirs.add(p)
-                p = p.parent
+        dirs = self._concept_dirs()
         written = []
         for d in sorted(dirs, key=lambda p: (-len(p.parts), str(p))):
             grouped: Dict[str, List[Tuple[str, str, str]]] = defaultdict(list)
             for c in self.concepts.values():
                 if c.path.parent == d:
-                    grouped[c.doc.type or "Other"].append((c.title, c.path.name, c.doc.description))
-            subdirs = sorted(s for s in dirs if s.parent == d)
+                    grouped[c.doc.type or "Other"].append((c.title, c.path.name, _index_summary(c)))
+            subdirs = sorted(s for s in dirs if s.parent == d and s != d)
             sections = []
             for typ in sorted(grouped):
                 lines = [f"# {typ}", ""]
                 for title, link, desc in sorted(grouped[typ], key=lambda e: e[0].lower()):
-                    lines.append(f"* [{title}]({link})" + (f" - {desc}" if desc else ""))
+                    lines.append(f"* [{_one_line(title)}]({link})" + (f" - {desc}" if desc else ""))
                 sections.append("\n".join(lines))
             if subdirs:
                 lines = ["# Directories", ""]
                 for s in subdirs:
-                    n = sum(1 for c in self.concepts.values() if s == c.path.parent or s in c.path.parents)
-                    lines.append(f"* [{s.name}]({s.name}/) - {n} concept{'s' if n != 1 else ''}")
+                    lines.append(f"* [{s.name}]({s.name}/) - {self._directory_summary(s, dirs)}")
                 sections.append("\n".join(lines))
             text = "\n\n".join(sections) + "\n"
             if d == self.root and declare_version:
@@ -463,3 +508,47 @@ class OKFBundle:
             written.append(path)
         self.index_files = sorted(set(self.index_files) | set(written))
         return written
+
+    def _directory_summary(self, d: Path, dirs: Set[Path], shown: int = 3) -> str:
+        """'42 concepts (40 Python Module, 2 Project Document); includes a, b, c and 4 more'."""
+        below = [c for c in self.concepts.values() if d == c.path.parent or d in c.path.parents]
+        types: Dict[str, int] = defaultdict(int)
+        for c in below:
+            types[c.doc.type or "Other"] += 1
+        breakdown = ", ".join(f"{n} {t}" for t, n in sorted(types.items(), key=lambda kv: (-kv[1], kv[0])))
+        n = len(below)
+        out = f"{n} concept{'s' if n != 1 else ''}" + (f" ({breakdown})" if breakdown else "")
+        children = sorted({c.title for c in below if c.path.parent == d}, key=str.lower)
+        children += sorted(s.name + "/" for s in dirs if s.parent == d and s != d)
+        if children:
+            more = len(children) - shown
+            out += "; includes " + ", ".join(_one_line(x) for x in children[:shown]) + (
+                f" and {more} more" if more > 0 else "")
+        return out
+
+
+_FIRST_SENTENCE_RX = re.compile(r"^(.+?[.!?])(?:\s|$)")
+
+
+def _one_line(text: str, limit: int = 200) -> str:
+    t = " ".join(str(text).split())
+    return t if len(t) <= limit else t[: limit - 1].rstrip() + "…"
+
+
+def _index_summary(c: Concept) -> str:
+    """The concept's description (§8 SHOULD), else the first sentence of body prose."""
+    if c.doc.description.strip():
+        return _one_line(c.doc.description)
+    in_fence = False
+    for line in c.doc.body.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if (in_fence or not stripped or line.startswith("    ")
+                or stripped.startswith(("#", "|", ">", "<", "---", "[^"))):
+            continue
+        stripped = re.sub(r"^([*+-]|\d+\.)\s+", "", stripped)
+        m = _FIRST_SENTENCE_RX.match(stripped)
+        return _one_line(m.group(1) if m else stripped)
+    return ""

@@ -182,6 +182,33 @@ rejection needs a note; edits are only possible one proposal at a time.
 
 Not run on the real `eih` bundle yet: no enrichment proposal exists, and nothing here is a measured result.
 
+## 2d. Spec coverage, indexes, visualizer, snapshot, staleness (C47)
+
+`docs/okf_spec_coverage.md` maps every section, MUST and SHOULD of the OKF v0.2 spec to the code and
+the test that implements it, and lists what is not implemented and why.
+
+- **Progressive disclosure.** `regenerate_indexes` writes an `index.md` in every directory that holds
+  concepts, with one line per child grouped by type: the concept's description, else the first sentence
+  of its body. A module without a docstring gets an AST summary from the producer ("Defines 2 classes
+  (A, B) and 1 function (f)."). A subdirectory gets its concept count, its types and a few entries. The
+  navigator (§2a) decides what to open from these lines. `conformance()` reports `index_gaps`
+  (a missing index, or an index that leaves out a child) as soft guidance (§11).
+- **log.md.** Every producer run (also one that changed nothing), every approval and every direct human
+  edit appends a dated entry. **Enrichment runs do not write log.md** (Avaneesh, 2026-11-29): an enriched
+  concept reaches it only through its approval entry.
+- **§10.3.** Agent proposals cannot create an Attested Computation or change its contract keys or its
+  `# Computation` section. People write computations directly.
+- **Visualizer.** `visualize` writes one self-contained HTML file: the concept graph (coloured by type,
+  sized by links), search, click to read. No backend, no network (CSP `default-src 'none'`). Bundle text
+  is escaped JSON and set with `textContent` only.
+- **Bundle as code.** `snapshot` records the content hash and concept count in
+  `experiments/results/okf/<date>/bundle_snapshot.json` (versioned; the bundle stays gitignored). A
+  System E+OKF run refuses to start unless a snapshot with its manifest's bundle hash exists, and cites it.
+- **Staleness.** `stale` (CLI, `GET /okf/bundles/{bundle}/stale`, Knowledge page overview) lists concepts
+  past `stale_after`, or whose source changed after `generated.at`, with the next step for each. For a
+  Project Document copied from one file, **Propose refresh** files an `update` proposal
+  (`eih_okf_refresh/0.1`, no model) with the file's current text, which a person then reviews.
+
 ## 3. Where it lives in the code
 
 | Module | Role |
@@ -193,6 +220,7 @@ Not run on the real `eih` bundle yet: no enrichment proposal exists, and nothing
 | `knowledge/okf/enrichment.py` | two-pass LLM enrichment of thin producer concepts, citation checker, proposals only (§2c) |
 | `knowledge/okf/sync.py` | Qdrant collection `eih_okf` and Neo4j `:OKFConcept` / `OKF_LINKS_TO` / `OKF_DESCRIBES` |
 | `knowledge/okf/navigator.py` | navigation index → concept → link, knowledge brief, visible fallback (§2a) |
+| `knowledge/okf/visualize.py`, `snapshot.py`, `staleness.py` | static HTML visualizer, bundle snapshot, staleness report and refresh proposals (§2d) |
 | `experiments/m5/manifest.py` (`OKFIdentity`), `runner.py`, `generation/quality_rag.py` | research System E+OKF (§2b) |
 | `knowledge/okf/agent.py` | grounded answers, link following, citation check, gap proposals |
 | `apps/api/routers/okf.py`, `chat.py` | HTTP API; `web/src/pages/KnowledgePage.tsx`, `ReviewPage.tsx`, `ChatPage.tsx` |
@@ -212,6 +240,9 @@ python -m scripts.okf_produce import path\to\bundle --name other
 python -m scripts.okf_produce sync --bundle eih       # full re-projection into Qdrant + Neo4j
 python -m scripts.okf_produce enrich --bundle eih [--types "Python Module"] [--limit N] [--concept ID] [--dry-run]
                                                       # two-pass enrichment -> proposals only (§2c)
+python -m scripts.okf_produce visualize --bundle eih --out okf_eih.html   # self-contained HTML graph (§2d)
+python -m scripts.okf_produce snapshot --bundle eih   # hash -> experiments/results/okf/<date>/bundle_snapshot.json
+python -m scripts.okf_produce stale --bundle eih      # stale concepts and the next step for each
 ```
 
 The producer only rewrites concepts it wrote itself (`generated.by` = `eih_okf_producer/…`) and that
@@ -219,6 +250,8 @@ nobody has verified. It never overwrites a concept a person wrote or approved, i
 enrichment (`eih_enrichment/…`). `enrich --dry-run` runs both passes and the checker but files nothing.
 
 ## 5. Conformance and tests
+
+The full requirement-by-requirement table is `docs/okf_spec_coverage.md`.
 
 `tests/test_knowledge/test_okf.py` checks the spec section by section: required `type`,
 optional and unknown fields, round-trip stability, trust tiers including the bare `verified`
@@ -230,7 +263,8 @@ bundles. All four upstream samples (53 concepts) were also checked on 2026-11-22
 conformant, 0 broken links, round-trip stable. The collaboration rules, producer, sync (one
 live integration test against Qdrant and Neo4j), agent, navigator
 (`tests/test_knowledge/test_okf_navigator.py`, a scripted fake model, also on both Google samples) and HTTP API
-have their own tests.
+have their own tests. `tests/test_knowledge/test_okf_spec_coverage.py` covers the C47 items: complete indexes
+at every level, log entries for every write path, §10.3, the visualizer, the snapshot and the staleness report.
 
 ## 6. Limits
 
@@ -239,4 +273,5 @@ have their own tests.
 - Bundles are data under `okf_bundles/` (gitignored). Keep a hand-edited bundle in its own git
   repository; OKF §3 recommends git for history and diffs.
 - Attested Computation concepts (§10) are read, shown and validated, but EIH does not execute
-  their executors or attesters. Running attesters needs their runtimes, such as BigQuery.
+  their executors or attesters. Running attesters needs their runtimes, such as BigQuery. EIH's
+  agents cannot author or edit a computation (§10.3); only people can.

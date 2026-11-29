@@ -33,6 +33,7 @@ TRUST_MACHINE = "machine-confirmed"
 TRUST_HUMAN = "human-reviewed"
 
 STATUSES = ("draft", "stable", "deprecated")
+_LINE_END_RX = re.compile(r"\r\n|\r|\n")
 
 
 class _StringTimestampLoader(yaml.SafeLoader):
@@ -70,7 +71,11 @@ class OKFDocument:
         here; `validate()` reports it, because §11 requires frontmatter on concepts)."""
         if text.startswith("﻿"):
             text = text[1:]
-        lines = text.splitlines()
+        # Split on real line ends only: str.splitlines() also splits on U+2028/U+2029, \x0b, \x0c,
+        # \x1c-\x1e and \x85, which would silently rewrite those characters in someone's text.
+        lines = _LINE_END_RX.split(text)
+        if lines and lines[-1] == "":
+            lines.pop()
         if not lines or lines[0].strip() != FRONTMATTER_DELIM:
             return cls(frontmatter={}, body=text, has_frontmatter=False)
         end = next((i for i in range(1, len(lines)) if lines[i].strip() == FRONTMATTER_DELIM), None)

@@ -200,6 +200,52 @@ def bundle_log(bundle: str) -> Dict[str, Any]:
     return {"log": p.read_text(encoding="utf-8") if p.exists() else "", "audit": ws.audit_trail(limit=200)}
 
 
+# ---------------------------------------------------------------------- staleness (C47)
+
+
+def _project_root() -> Path:
+    from core.config import PROJECT_ROOT
+
+    return PROJECT_ROOT
+
+
+def _stale_items(ws):
+    from knowledge.okf.staleness import repo_checkouts, stale_report
+
+    root = _project_root()
+    return stale_report(ws.bundle, root, repo_checkouts(root / "datasets" / "registry.yaml", root / ".corpus_cache"))
+
+
+@router.get("/bundles/{bundle}/stale")
+def stale(bundle: str) -> Dict[str, Any]:
+    """Concepts past `stale_after` (§5.5) or whose source changed after `generated.at`."""
+    ws = services.workspace(bundle)
+    items = _stale_items(ws)
+    pending = {p.concept_id for p in ws.list_proposals(status="pending")}
+    return {"bundle": bundle, "count": len(items),
+            "items": [i.to_dict() | {"pending_proposal": i.concept_id in pending} for i in items]}
+
+
+class RefreshRequest(BaseModel):
+    requested_by: str = Field(pattern=_ACTOR)
+
+
+@router.post("/bundles/{bundle}/stale/{concept_id:path}/refresh")
+def propose_refresh(bundle: str, concept_id: str, req: RefreshRequest) -> Dict[str, Any]:
+    """File an update proposal (never a write) for a stale Project Document from its source file."""
+    from knowledge.okf.staleness import refresh_proposal
+
+    ws = services.workspace(bundle)
+    item = next((i for i in _stale_items(ws) if i.concept_id == concept_id), None)
+    if item is None or item.action != "refresh_proposal":
+        raise HTTPException(409, "this concept is not stale in a way a refresh proposal can fix")
+    try:
+        p = refresh_proposal(ws, concept_id, _project_root(), item, requested_by=req.requested_by)
+    except CollaborationError as exc:
+        raise HTTPException(409, str(exc))
+    return p.to_dict()
+
+
 # ---------------------------------------------------------------------- proposals
 
 

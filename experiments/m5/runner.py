@@ -230,8 +230,22 @@ class M5BenchmarkRunner:
         bad = okf_mismatches(self.manifest, live_digest=digest)
         if bad:
             raise RuntimeError(f"OKF identity differs from the frozen manifest: {bad}")
+        # Bundle as code (C47): the run must cite a committed snapshot of exactly this bundle.
+        from core.config import PROJECT_ROOT
+        from knowledge.okf.snapshot import find_snapshot
+
+        snap = find_snapshot(self.manifest.okf.bundle_sha256, getattr(self, "okf_snapshot_root", None))
+        if snap is None:
+            raise RuntimeError(f"no bundle snapshot records {self.manifest.okf.bundle_sha256}; run "
+                               f"`python -m scripts.okf_produce snapshot --bundle {self.manifest.okf.bundle}` "
+                               f"and commit the file before an E+OKF run")
+        try:
+            snap_ref = snap.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+        except ValueError:
+            snap_ref = str(snap)
         return {"bundle": self.manifest.okf.bundle, "bundle_sha256": self.manifest.okf.bundle_sha256,
-                "navigator_model": self.manifest.okf.navigator_model, "navigator_model_digest": digest}
+                "navigator_model": self.manifest.okf.navigator_model, "navigator_model_digest": digest,
+                "bundle_snapshot": snap_ref}
 
     def _get_pipeline_quality(self, llm: BaseLLMProvider) -> QualityAwareRAGPipeline:
         if self._pipe_quality is None or self._pipe_quality.llm_provider != llm:

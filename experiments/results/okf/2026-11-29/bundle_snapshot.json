@@ -1,0 +1,23 @@
+{
+  "bundle": "eih",
+  "content_hash": "sha256:dc60304189b4fc01acfa22513def2f2734b07254506a697fdf04bfac519108c0",
+  "hash_method": "sha256 over concept files sorted by id: id NUL bytes NUL (index.md/log.md excluded)",
+  "concept_count": 555,
+  "declared_okf_version": "0.2",
+  "okf_version_written": "0.2",
+  "types": {
+    "API Endpoint": 2,
+    "Project Document": 11,
+    "Python Module": 536,
+    "Repository": 6
+  },
+  "generated_by": {
+    "eih_okf_producer": 555
+  },
+  "trust_tiers": {
+    "unverified": 555
+  },
+  "created_at": "2026-11-29T14:08:51Z",
+  "machine_id": "laptop-a",
+  "eih_commit": "630c5c58c2dee67fd8fb671b100756b3d6728d6a"
+}

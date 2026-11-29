@@ -215,7 +215,15 @@ def test_preflight_refuses_a_changed_bundle_or_model(okf_root, tmp_path, monkeyp
     m.okf.navigator_model_digest = "digest-at-freeze"
     llm = pc.recording_llm()
     r = M5BenchmarkRunner(manifest=m, llm_provider=llm, raw_output_dir=tmp_path / "r", processed_output_dir=tmp_path / "p")
-    assert r.okf_preflight()["bundle_sha256"] == m.okf.bundle_sha256
+    r.okf_snapshot_root = tmp_path / "snapshots"
+    with pytest.raises(RuntimeError, match="no bundle snapshot records"):
+        r.okf_preflight()  # C47: an E+OKF run must cite a committed snapshot of this bundle
+    from knowledge.okf.snapshot import write_snapshot
+
+    snap = write_snapshot(OKFBundle(okf_root), "kb", root=tmp_path / "snapshots")
+    pre = r.okf_preflight()
+    assert pre["bundle_sha256"] == m.okf.bundle_sha256 == snap["content_hash"]
+    assert pre["bundle_snapshot"].endswith("bundle_snapshot_kb.json")
     assert [d["field"] for d in okf_mismatches(m, live_digest="another-digest")] == ["okf.navigator_model_digest"]
     _w(okf_root / "flask" / "new.md", "---\ntype: Note\n---\n\nnew\n")
     with pytest.raises(RuntimeError, match="okf.bundle_sha256"):

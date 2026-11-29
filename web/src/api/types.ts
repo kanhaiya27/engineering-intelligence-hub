@@ -231,3 +231,22 @@ export interface ResultFile {
     git_dirty: boolean | null
   }
 }
+
+// GET /okf/bundles/{bundle}/stale (knowledge/okf/staleness.py, WORK_PLAN C47)
+export interface StaleItem {
+  concept_id: string
+  title: string
+  type: string
+  generated_by: string | null
+  generated_at: string | null
+  stale_after: string | null
+  reasons: { kind: 'stale_after' | 'source_changed' | 'source_missing'; detail: string }[]
+  action: 'review' | 'producer' | 'refresh_proposal'
+  pending_proposal: boolean
+}
+
+export interface StaleReport {
+  bundle: string
+  count: number
+  items: StaleItem[]
+}
