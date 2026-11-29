@@ -81,6 +81,53 @@ def _require_agent(actor: str) -> None:
         raise CollaborationError(f"proposals must come from an agent actor '<producer>/<version>', got {actor!r}")
 
 
+ATTESTED = "Attested Computation"
+# The contract of an Attested Computation (§10.2) and the computation itself (§10.3).
+COMPUTATION_KEYS = ("runtime", "parameters", "computation", "executor", "attester")
+
+
+def _computation_section(body: str) -> str:
+    """The body's `# Computation` section (heading to the next level-1 heading), or ''."""
+    out, inside, fence = [], False, False
+    for line in body.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fence = not fence
+        if not fence and line.startswith("# "):
+            inside = line[2:].strip().lower() == "computation"
+            if not inside and out:
+                break
+        if inside:
+            out.append(line)
+    return "\n".join(out).strip()
+
+
+def _refuse_computation_edit(kind: str, current: Optional[OKFDocument], fm: Dict[str, Any], body: str) -> None:
+    """OKF §10.3: an agent MAY only supply parameter values; it MUST NOT author or edit the computation.
+
+    Agents propose and humans approve, so an approved agent edit would still be agent-authored
+    computation. Refused for agent proposals: creating an Attested Computation, changing any
+    contract key or the `# Computation` section of one, or turning a concept into one.
+    Deprecation (status only) stays allowed. People can still write computations directly.
+    """
+    if kind == "deprecate":
+        return
+    proposed_type = str(fm.get("type") or "")
+    if current is None:
+        if proposed_type == ATTESTED:
+            raise CollaborationError("agents must not author an Attested Computation (OKF §10.3); a person writes it")
+        return
+    if current.type != ATTESTED and proposed_type != ATTESTED:
+        return
+    if proposed_type != current.type:
+        raise CollaborationError("agents must not change whether a concept is an Attested Computation (OKF §10.3)")
+    changed = [k for k in COMPUTATION_KEYS if fm.get(k) != current.frontmatter.get(k)]
+    if _computation_section(body) != _computation_section(current.body):
+        changed.append("# Computation")
+    if changed:
+        raise CollaborationError(f"agents must not edit the computation of an Attested Computation "
+                                 f"(OKF §10.3); changed: {changed}")
+
+
 class KnowledgeWorkspace:
     """One bundle plus its proposal store, audit trail and change listeners."""
 
@@ -188,6 +235,7 @@ class KnowledgeWorkspace:
         fm = dict(frontmatter or {})
         for k in ("generated", "verified"):  # trust fields are set by the workflow, not the proposer
             fm.pop(k, None)
+        _refuse_computation_edit(kind, current.doc if current is not None else None, fm, body or "")
         doc = OKFDocument(frontmatter=fm, body=body or "")
         errors = doc.validate()
         if errors:

@@ -354,3 +354,16 @@ def test_enrichment_run_reads_nothing_under_benchmark(env, monkeypatch):
 def test_pinned_source_refuses_the_benchmark_directory():
     with pytest.raises(ContaminationError):
         PinnedSource("x", PROJECT_ROOT / "benchmark" / "data", "0" * 40, project_root=PROJECT_ROOT)
+
+
+def test_enrichment_run_never_writes_log_md(env):
+    """Decision 2026-11-29 (docs/okf_spec_coverage.md §log.md): an enrichment run does not write log.md;
+    an enriched concept reaches log.md only through the normal approval entry."""
+    log = env["bundle_dir"] / "log.md"
+    assert not log.exists()
+    run = _enricher(env).run(limit=None)
+    assert any(c.status == "proposed" for c in run.concepts) and not log.exists()
+    pid = next(c.proposal_id for c in run.concepts if c.concept_id == UTIL_ID)
+    env["ws"].approve(pid, "human:ava")
+    text = log.read_text(encoding="utf-8")
+    assert text.count("\n* ") == 1 and f"proposed by `{ACTOR}`, approved by `human:ava`" in text

@@ -7,6 +7,9 @@ Produce, validate and sync OKF bundles (WORK_PLAN step 24a, change C33).
     python -m scripts.okf_produce import PATH [--name NAME]  # copy an external bundle in, validate, sync
     python -m scripts.okf_produce enrich --bundle eih [--types "Python Module"] [--limit N] [--dry-run]
         # two-pass LLM enrichment of thin producer concepts -> proposals only (knowledge/okf/enrichment.py)
+    python -m scripts.okf_produce visualize --bundle eih --out okf_eih.html   # one self-contained HTML graph
+    python -m scripts.okf_produce snapshot --bundle eih   # content hash -> experiments/results/okf/<date>/
+    python -m scripts.okf_produce stale --bundle eih      # concepts past stale_after or with changed sources
 
 The research collection and the engineering graph are never written (see knowledge/okf/sync.py).
 """
@@ -60,6 +63,46 @@ def _enrich(args) -> int:
     return 0
 
 
+def _bundle(name: str) -> OKFBundle:
+    root = settings.okf.root / name
+    if not root.is_dir():
+        raise SystemExit(f"no bundle '{name}' at {root}")
+    return OKFBundle(root)
+
+
+def _visualize(args) -> int:
+    from knowledge.okf.visualize import render_html
+
+    bundle = _bundle(args.bundle)
+    out = Path(args.out)
+    out.write_text(render_html(bundle, args.bundle), encoding="utf-8", newline="\n")
+    print(json.dumps({"out": str(out.resolve()), "concepts": len(bundle.concepts),
+                      "links": len(bundle.concept_edges()), "bytes": out.stat().st_size}, indent=2))
+    return 0
+
+
+def _snapshot(args) -> int:
+    from knowledge.okf.snapshot import SnapshotExists, write_snapshot
+
+    try:
+        snap = write_snapshot(_bundle(args.bundle), args.bundle, root=Path(args.out) if args.out else None,
+                              machine_id=settings.machine_id, code_root=PROJECT_ROOT)
+    except SnapshotExists as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(json.dumps(snap, indent=2))
+    return 0
+
+
+def _stale(args) -> int:
+    from knowledge.okf.staleness import repo_checkouts, stale_report
+
+    items = stale_report(_bundle(args.bundle), PROJECT_ROOT,
+                         repo_checkouts(PROJECT_ROOT / "datasets" / "registry.yaml", PROJECT_ROOT / ".corpus_cache"))
+    print(json.dumps({"bundle": args.bundle, "stale": len(items), "items": [i.to_dict() for i in items]}, indent=2))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -83,10 +126,24 @@ def main() -> int:
     e.add_argument("--wave", type=int, default=1)
     e.add_argument("--concept", action="append", default=None, help="only this concept id (repeatable)")
     e.add_argument("--dry-run", action="store_true", help="run both passes and the checker, file nothing")
+    vz = sub.add_parser("visualize", help="write one self-contained HTML graph of the bundle (no backend)")
+    vz.add_argument("--bundle", default=settings.okf.default_bundle)
+    vz.add_argument("--out", default="okf_eih.html")
+    sn = sub.add_parser("snapshot", help="record the bundle's content hash in experiments/results/okf/<date>/")
+    sn.add_argument("--bundle", default=settings.okf.default_bundle)
+    sn.add_argument("--out", default=None, help="directory instead of experiments/results/okf")
+    st = sub.add_parser("stale", help="concepts past stale_after or whose source changed since generated.at")
+    st.add_argument("--bundle", default=settings.okf.default_bundle)
     args = ap.parse_args()
 
     if args.cmd == "enrich":
         return _enrich(args)
+    if args.cmd == "visualize":
+        return _visualize(args)
+    if args.cmd == "snapshot":
+        return _snapshot(args)
+    if args.cmd == "stale":
+        return _stale(args)
 
     if args.cmd == "validate":
         rep = OKFBundle(args.path).conformance().to_dict()

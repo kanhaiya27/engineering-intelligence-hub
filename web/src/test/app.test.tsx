@@ -7,7 +7,8 @@ import { parseSSE, streamChat } from '../api/client'
 import { IdentityProvider, Markdown, MeasurementPanel, TrustBadge } from '../components/common'
 import StatusPage from '../pages/StatusPage'
 import { NavigationPanel } from '../components/NavigationPanel'
-import type { OKFNavigation } from '../api/types'
+import { StalePanel } from '../components/StalePanel'
+import type { OKFNavigation, StaleItem } from '../api/types'
 
 const wrap = (ui: ReactNode) =>
   render(
@@ -180,5 +181,37 @@ describe('review page: batch review', () => {
     const sent = JSON.parse(calls.find((c) => c.url.includes('/proposals/batch'))!.body!)
     expect(sent).toEqual({ reviewer: 'human:ava', action: 'approve', ids: ['a1'], note: '' })
     expect(await screen.findByRole('status')).toHaveTextContent('1 approved')
+  })
+})
+
+describe('knowledge page: stale concepts', () => {
+  const ITEMS: StaleItem[] = [
+    { concept_id: 'eih/docs/okf', title: '<img src=x onerror=alert(1)>', type: 'Project Document', generated_by: 'human:ava',
+      generated_at: '2026-11-01T00:00:00Z', stale_after: null, action: 'refresh_proposal', pending_proposal: false,
+      reasons: [{ kind: 'source_changed', detail: 'docs/okf.md changed at 2026-11-29T10:00:00+05:30' }] },
+    { concept_id: 'notes/old', title: 'Old note', type: 'Note', generated_by: 'human:ava', generated_at: null,
+      stale_after: '2026-01-01T00:00:00Z', action: 'review', pending_proposal: false,
+      reasons: [{ kind: 'stale_after', detail: 'stale since 2026-01-01T00:00:00Z (§5.5)' }] },
+  ]
+
+  it('lists reasons as plain text and files a refresh proposal for the reviewer', async () => {
+    localStorage.setItem('eih.reviewer', 'ava')
+    const calls: { url: string; body?: string }[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      calls.push({ url: String(input), body: init?.body as string | undefined })
+      return new Response(JSON.stringify({ id: 'p1' }))
+    })
+    const { container } = wrap(<StalePanel bundle="eih" items={ITEMS} onOpen={() => {}} />)
+    expect(container.querySelector('img')).toBeNull() // bundle text is never HTML
+    const ui = within(container)
+    expect(ui.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument()
+    expect(ui.getByText('STALE')).toBeInTheDocument()
+    expect(ui.getByText('SOURCE CHANGED')).toBeInTheDocument()
+    expect(ui.getAllByText('Propose refresh')).toHaveLength(1) // only the refreshable one
+    fireEvent.click(ui.getByText('Propose refresh'))
+    await waitFor(() => expect(calls.length).toBe(1))
+    expect(calls[0].url).toContain('/okf/bundles/eih/stale/eih/docs/okf/refresh')
+    expect(JSON.parse(calls[0].body!)).toEqual({ requested_by: 'human:ava' })
+    expect(await ui.findByText('review it')).toBeInTheDocument()
   })
 })

@@ -10,6 +10,7 @@ import type {
   ProposalDetail,
   ResultFile,
   ServiceStatus,
+  StaleReport,
   TreeNode,
 } from './types'
 
@@ -80,6 +81,9 @@ export const api = {
   batchReview: (b: string, payload: { reviewer: string; action: 'approve' | 'reject'; ids: string[]; note: string }) =>
     request<BatchReviewResult>(`/okf/bundles/${enc(b)}/proposals/batch`, { method: 'POST', body: JSON.stringify(payload) }),
   sync: (b: string) => request<Record<string, unknown>>(`/okf/bundles/${enc(b)}/sync`, { method: 'POST' }),
+  stale: (b: string) => request<StaleReport>(`/okf/bundles/${enc(b)}/stale`),
+  proposeRefresh: (b: string, id: string, requestedBy: string) =>
+    request<Proposal>(`/okf/bundles/${enc(b)}/stale/${cpath(id)}/refresh`, { method: 'POST', body: JSON.stringify({ requested_by: requestedBy }) }),
   importBundle: (name: string, file: File) => {
     const fd = new FormData()
     fd.append('file', file)

@@ -222,3 +222,27 @@ def test_batch_review_records_each_proposal_separately(client):
     assert [a["proposal_id"] for a in audit if a["action"] == "reject"] == [ids[2]]
     c = client.get("/okf/bundles/kb/concept/infra/c0").json()
     assert c["generated_by"] == enr and c["trust_tier"] == "human-reviewed"
+
+
+def test_stale_report_and_refresh_proposal(client, tmp_path: Path, monkeypatch):
+    from apps.api.routers import okf as okf_router
+
+    proj = tmp_path / "proj"
+    (proj / "docs").mkdir(parents=True)
+    (proj / "docs" / "guide.md").write_text("# Guide\n\nNew.\n", encoding="utf-8")
+    monkeypatch.setattr(okf_router, "_project_root", lambda: proj)
+    root = settings.okf.root / "kb"
+    (root / "docs").mkdir()
+    (root / "docs" / "guide.md").write_text(
+        "---\ntype: Project Document\nresource: docs/guide.md\ngenerated: {by: 'human:ava', at: '2026-01-01T00:00:00Z'}\n"
+        "sources: [{id: file, resource: docs/guide.md}]\n---\n\nOld.\n", encoding="utf-8")
+    services._workspaces.clear()
+    r = client.get("/okf/bundles/kb/stale").json()
+    assert r["count"] == 1 and r["items"][0]["concept_id"] == "docs/guide"
+    assert r["items"][0]["action"] == "refresh_proposal" and r["items"][0]["pending_proposal"] is False
+    assert client.post("/okf/bundles/kb/stale/docs/guide/refresh", json={"requested_by": "eih_agent/x"}).status_code == 422
+    p = client.post("/okf/bundles/kb/stale/docs/guide/refresh", json={"requested_by": "human:ava"}).json()
+    assert p["proposed_by"] == "eih_okf_refresh/0.1" and p["status"] == "pending" and p["proposed_body"] == "# Guide\n\nNew.\n"
+    assert (root / "docs" / "guide.md").read_text(encoding="utf-8").endswith("Old.\n")  # proposal only
+    assert client.get("/okf/bundles/kb/stale").json()["items"][0]["pending_proposal"] is True
+    assert client.post("/okf/bundles/kb/stale/apis/auth/refresh", json={"requested_by": "human:ava"}).status_code == 409

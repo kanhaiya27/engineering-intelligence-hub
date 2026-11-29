@@ -8,6 +8,62 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-11-29 (night) — OKF spec coverage, indexes, visualizer, snapshot, staleness (C47) · branch `feat/okf-spec-coverage`
+
+Part 4 of the OKF task. App feature only: Systems A–E, `system_e_routed` and their prompts are unchanged. The only
+harness change is an extra E+OKF preflight check (below). No experiment, ingestion or research run.
+
+**Enrichment dry-run first (Avaneesh's OK, app output, not research evidence, nothing filed)**:
+`python -m scripts.okf_produce enrich --bundle eih --dry-run --limit 5`, run `54d2c1ab2c4b`, `qwen2.5-coder:7b`
+digest `dae161e2…`, laptop-a, 3 min 24 s. Checker, kept / dropped sentences per module:
+fastapi `.github/actions/comment-docs-preview-in-pr/app/main.py` 9 / 10, `.github/actions/notify-translations/app/main.py`
+10 / 6, `.github/actions/people/app/main.py` 11 / 3, `fastapi/_compat.py` 10 / 1; `fastapi/applications.py` **failed**
+(cite prompt 12,087 tokens + 2,048 output > num_ctx 12,288, refused before the call, not truncated). Every dropped
+sentence was "no citation" (many are bare labels such as `**Inputs:**`). Most kept sentences cite the module's own source
+(three of four cite only `#L1-L400`) rather than the repository's docs. GPU reached 85–88 °C with thermal slowdown. Run
+report: `okf_bundles/.eih_state/eih/enrichment_runs/2026-11-29_54d2c1ab2c4b.json`. No proposals (`proposal_id` null for all).
+
+**Done**
+- `docs/okf_spec_coverage.md`: every OKF v0.2 section / MUST / SHOULD (spec re-read at source, upstream `okf/SPEC.md`
+  commit `62432a0`) → file + test, or "not implemented" and why. 48 cited test names, all checked to exist.
+- Missing MUST fixed, §10.3: agent proposals cannot create an Attested Computation or change its contract keys
+  (`runtime`, `parameters`, `computation`, `executor`, `attester`) or its `# Computation` section (`collaboration.py`).
+- Defect fixed: `OKFDocument.parse` used `str.splitlines()`, which rewrote U+2028/U+2029, NEL and form feed inside concept
+  text into line breaks; it now splits on `\r\n`/`\r`/`\n` only.
+- Progressive disclosure: index lines are the description, else the body's first sentence. The producer's fallback for
+  a module without a docstring now names what it defines (`… Defines 2 classes (A, B) and 1 function (f).`), and the
+  enrichment selector still treats it as "no description". Directory lines give count, types and a few entries.
+  `conformance()` reports `index_gaps`, soft guidance only. Google's samples link directories as `tables/index.md`, and the check accepts that.
+- log.md: every producer run is now logged, also a no-op run (`**Check**: … wrote 0 concepts`). Approvals and human
+  edits already were. **Enrichment runs do not write log.md** (Avaneesh's decision, 2026-11-29, recorded in the coverage doc), tested.
+- `python -m scripts.okf_produce visualize` (one self-contained HTML file, CSP `default-src 'none'`, escaped JSON,
+  `textContent` only), `snapshot` (→ `experiments/results/okf/<date>/bundle_snapshot.json`, versioned, never overwrites
+  another hash), `stale` (+ `GET /okf/bundles/{bundle}/stale`, Knowledge page overview, `POST …/stale/{id}/refresh` filing
+  a proposal as `eih_okf_refresh/0.1`, no model, only for Project Documents copied from one file).
+- E+OKF preflight now refuses a run unless a snapshot with the manifest's bundle hash exists, and names that snapshot file.
+- Docs: `docs/okf.md` §2d, commands, conformance; WORK_PLAN C47 and step 24a.
+
+**Measured / live checks (app, not research)**: producer re-run on `eih`: 555 concepts (319 written, 236 unchanged, 0
+skipped), conformant, 0 index gaps in 90 directories, 7 unresolved links (6 in README's repo-relative links + the
+`/tables/orders.md` example in `docs/okf.md`, which is now mirrored), 3,435 edges; `eih_okf` re-synced (2,807 points, 555
+`:OKFConcept`). Snapshot committed: `sha256:dc60304189b4fc01acfa22513def2f2734b07254506a697fdf04bfac519108c0`, 555 concepts.
+Visualizer on `eih`: 1,538,087 bytes, run in jsdom (search, click, detail) with no script errors and no requests. Stale
+report: 0 (just produced). `eih_knowledge_v2` 53,905 points; graph 37,066 nodes / 58,982 edges, before and after (unchanged).
+
+**Tests**: `python -m pytest` **589 passed, 0 skipped, 0 failed** (19 min 47 s; Qdrant, Neo4j, Ollama up; main checkout's
+`.env` loaded via python-dotenv). New: 17 in `tests/test_knowledge/test_okf_spec_coverage.py`, 1 enrichment log test, 1 API
+stale test; the E+OKF preflight test now also checks the snapshot requirement. Web: `tsc -b` clean;
+`npx vitest run --pool=vmThreads` 12 passed, 1 failed (the existing SSE test, `ReadableStream` undefined in the vm pool);
+the new stale-panel test passes. `npm test` collects no tests on Node 26.13.1 (unchanged).
+
+**Next**: Avaneesh reviews and opens the PR. Open decisions in `docs/okf_spec_coverage.md` "Not implemented": footnote-style
+per-claim attribution (§5.1) and the EIH-root-relative `sources` paths (§6.2). Then Part 5 (docs only, needs Avaneesh's and
+the guide's OK). Enrichment's num_ctx overflow on large modules (applications.py) needs a smaller excerpt budget before a real run.
+
+**Blocked**: the vitest runner on Node 26 (unchanged).
+
+---
+
 ## 2026-11-29 (evening) — OKF enrichment agent, proposals only (C46) · branch `feat/okf-enrichment-agent`
 
 Part 3 of the OKF task. App feature only: Systems A–E, `system_e_routed`, `system_e_okf` and the experiment harness

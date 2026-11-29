@@ -5,6 +5,7 @@ import YAML from 'yaml'
 import { api, ApiError } from '../api/client'
 import type { ConceptDetail, TreeNode } from '../api/types'
 import ConceptGraph from '../components/ConceptGraph'
+import { StalePanel } from '../components/StalePanel'
 import { Empty, ErrorBox, Loading, Markdown, StatusBadge, TrustBadge, useIdentity } from '../components/common'
 
 function Tree({ node, onOpen, current, depth = 0 }: { node: TreeNode; onOpen: (id: string) => void; current?: string; depth?: number }) {
@@ -167,6 +168,7 @@ export default function KnowledgePage() {
   })
   const conformance = useQuery({ queryKey: ['okf', bundle, 'conformance'], queryFn: () => api.conformance(bundle!), enabled: !!bundle && view === 'overview' })
   const log = useQuery({ queryKey: ['okf', bundle, 'log'], queryFn: () => api.log(bundle!), enabled: !!bundle && view === 'overview' })
+  const stale = useQuery({ queryKey: ['okf', bundle, 'stale'], queryFn: () => api.stale(bundle!), enabled: !!bundle && view === 'overview' })
   const overviewGraph = useQuery({ queryKey: ['okf', bundle, 'graph', '*'], queryFn: () => api.graph(bundle!), enabled: !!bundle && view === 'overview' })
   const sync = useMutation({ mutationFn: () => api.sync(bundle!), onSuccess: () => qc.invalidateQueries({ queryKey: ['okf'] }) })
   const [importErr, setImportErr] = useState<string | null>(null)
@@ -241,6 +243,8 @@ export default function KnowledgePage() {
             <div className="row">{Object.entries(b.types).map(([t, n]) => <span key={t} className="badge">{t}: {n}</span>)}</div>
             <h3>Most-linked concepts</h3>
             {overviewGraph.isLoading ? <Loading /> : overviewGraph.data && <ConceptGraph nodes={overviewGraph.data.nodes} edges={overviewGraph.data.edges} onSelect={open} />}
+            <h3>Stale concepts{stale.data ? ` (${stale.data.count})` : ''}</h3>
+            {stale.isLoading ? <Loading what="Checking sources" /> : stale.isError ? <ErrorBox error={stale.error} /> : stale.data && <StalePanel bundle={bundle} items={stale.data.items} onOpen={open} />}
             <h3>Conformance report</h3>
             {conformance.data && <details><summary>{(conformance.data.errors as unknown[]).length} errors, {(conformance.data.warnings as unknown[]).length} warnings, {(conformance.data.broken_links as unknown[]).length} unresolved links</summary><pre className="small">{JSON.stringify(conformance.data, null, 2)}</pre></details>}
             <h3>log.md</h3>

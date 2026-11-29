@@ -62,6 +62,28 @@ def _first_paragraph(doc: Optional[str], limit: int = 240) -> str:
     return para if len(para) <= limit else para[: limit - 1].rstrip() + "…"
 
 
+def _names(items: List[Dict[str, Any]], shown: int = 4) -> str:
+    names = [i["name"] for i in items]
+    more = len(names) - shown
+    return ", ".join(names[:shown]) + (f" and {more} more" if more > 0 else "")
+
+
+def _fallback_description(dotted: str, owner: str, name: str, classes: List[Dict[str, Any]],
+                          functions: List[Dict[str, Any]]) -> str:
+    """One line for a module without a docstring, from its AST only (used by index.md, §8).
+
+    Starts with ``Python module X of owner/name.`` so enrichment still treats it as "no
+    description" (``enrichment._FALLBACK_DESC``); the rest names what the module defines.
+    """
+    base = f"Python module {dotted} of {owner}/{name}."
+    parts = []
+    if classes:
+        parts.append(f"{len(classes)} class{'es' if len(classes) != 1 else ''} ({_names(classes)})")
+    if functions:
+        parts.append(f"{len(functions)} function{'s' if len(functions) != 1 else ''} ({_names(functions)})")
+    return base + (" Defines " + " and ".join(parts) + "." if parts else "")
+
+
 @dataclass
 class ProducedConcept:
     concept_id: str
@@ -162,7 +184,7 @@ def produce_repository(entry: Dict[str, Any], repo_dir: Path, now: str) -> List[
         fm = {
             "type": "Python Module",
             "title": dotted,
-            "description": doc or f"Python module {dotted} of {owner}/{name}.",
+            "description": doc or _fallback_description(dotted, owner, name, classes, functions),
             "resource": f"{blob}/{f}",
             "tags": [repo_id, "python", "module"],
             "generated": {"by": ACTOR, "at": now},
@@ -296,10 +318,13 @@ def produce_eih_bundle(bundle_dir: Path, project_root: Path, registry_path: Path
         concepts += produce_api_contract(contract, now)
     concepts += produce_project_docs(docs or [], project_root, now)
     rep = write_produced(bundle, concepts)
-    if rep.written:
-        bundle.append_log([f"**Update**: `{ACTOR}` wrote {len(rep.written)} concepts "
-                           f"({len(rep.unchanged)} unchanged) from wave-{wave} repositories, the API contract "
-                           f"and {len(docs or [])} project documents."])
+    # Every run is logged (§9), also one that changed nothing, so log.md shows when the bundle
+    # was last checked against its sources and not only when it last changed.
+    skipped = f", {len(rep.skipped_not_owned)} skipped (not the producer's)" if rep.skipped_not_owned else ""
+    errors = f", {len(rep.errors)} failed" if rep.errors else ""
+    bundle.append_log([f"**{'Update' if rep.written else 'Check'}**: `{ACTOR}` wrote {len(rep.written)} concepts "
+                       f"({len(rep.unchanged)} unchanged{skipped}{errors}) from wave-{wave} repositories, "
+                       f"the API contract and {len(docs or [])} project documents."])
     bundle.regenerate_indexes()
     bundle.reload()
     return bundle, rep
