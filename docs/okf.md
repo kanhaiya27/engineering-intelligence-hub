@@ -19,7 +19,7 @@ code to read: `cat` or any Markdown viewer works.
 |---|---|
 | `type` | required; e.g. `Python Module`, `Repository`, `API Endpoint`, `Project Document`, `Playbook` |
 | `title`, `description`, `resource`, `tags` | optional, shown in the explorer and search |
-| `generated: {by, at}` | who wrote the current text: `human:<id>`, `eih_agent/<model>`, `eih_okf_producer/0.1` |
+| `generated: {by, at}` | who wrote the current text: `human:<id>`, `eih_agent/<model>`, `eih_enrichment/<model>`, `eih_okf_producer/0.1` |
 | `verified: [{by, at}]` | who confirmed it; gives the trust tier (unverified / machine-confirmed / human-reviewed) |
 | `status` | `draft` / `stable` / `deprecated` |
 | `stale_after`, `sources` | freshness and provenance, used as-is |
@@ -132,6 +132,56 @@ before the change). Whether it is run at all is open (ASK_ME O1).
 - **Pipeline page.** System "E+OKF" sends `system: "E", okf_navigation: true` (contract 1.1.0). The trace
   is a system-E trace with an `okf_navigation` block.
 
+## 2c. Enrichment agent (two passes, proposals only)
+
+`knowledge/okf/enrichment.py` (`OKFEnricher`, WORK_PLAN C46) follows Google's reference producer:
+a deterministic draft for every entity, then LLM passes over the authoritative sources. EIH's
+`producer.py` stays deterministic; enrichment sits on top of it and **only files proposals**.
+
+1. **Select.** Producer-owned `Python Module` concepts with a thin body: no real description (the
+   producer's fallback `Python module X of owner/name.`) or a body under 300 characters. Concepts a
+   person or an approved proposal wrote, concepts with a `verified` entry and concepts with a pending
+   enrichment proposal are skipped. Other types are refused (not supported yet).
+2. **Pass 1, draft.** The model gets the concept, its AST facts (top-level signatures and line
+   ranges) and the module's numbered source lines (up to 400), read with `git show <pinned sha>:<path>`
+   from the wave-1 checkout (`.corpus_cache/`, read-only; the SHA is the registry's `selected_commit`
+   and must equal the concept's `eih.commit`). It drafts Purpose, Key behaviour, Inputs and outputs,
+   Gotchas and Related concepts (links only to listed bundle concepts).
+3. **Pass 2, cite.** `git grep` at the same SHA finds the repository's own Markdown/RST/text docs
+   (README, `docs/`, CHANGELOG/CHANGES/HISTORY; tests excluded) that mention the module or its public
+   names; the top 4 excerpts (up to 60 lines each), the module's docstrings and the code are offered
+   as sources with headers `[src:<repo>/<path>#L<a>-L<b>]`. The model rewrites the draft so every
+   sentence ends with such a tag.
+4. **Deterministic check** (`CitationChecker`). A sentence is kept only if it has at least one
+   citation; every cited file exists at the pinned SHA; the cited range is inside the file **and**
+   inside an excerpt the model was shown; and every Markdown link resolves to a concept in the bundle
+   (external links are refused). A related-concept item without a tag is kept only if it points at a
+   link the producer already derived from the code. Failing sentences are **dropped, never kept**, and
+   listed with the reason. The `# Sources` section and the `sources:` frontmatter are built from the
+   surviving citations; the model's own "Sources" text is discarded. The producer's text is kept as is.
+5. **Propose.** One `update` proposal per concept through `KnowledgeWorkspace.propose()`, actor
+   `eih_enrichment/<model>` (e.g. `eih_enrichment/qwen2.5-coder-7b`), with the checker report and every
+   cited source as evidence. The bundle is not written. Approval on the Review page sets
+   `generated.by: eih_enrichment/<model>` and `verified: [{by: human:<id>, at}]` (if the reviewer edits
+   first, the reviewer becomes the author, as for every proposal). The producer never rewrites such a
+   concept (`producer_may_rewrite`: only its own text, and never one with a `verified` entry).
+6. **Model and measurement.** The fixed model in `configs/inference.yaml` (the 7B), with that file's
+   temperature and output limit. Tokens and latency per concept and pass; GPU energy per batch with
+   `NvmlEnergyMeter` (counter at batch start and end only, never polled); default batch = 1 concept.
+   Each run writes a report outside the bundle (`okf_bundles/.eih_state/<bundle>/enrichment_runs/`,
+   with `machine_id` and the model digest) and one `enrichment_run` audit record.
+7. **Contamination guard.** Enrichment reads only the bundle and the pinned repository checkouts. It
+   never imports or reads `benchmark/` (questions, answers, retrieval labels, splits): `PinnedSource`
+   refuses any path inside it, and `tests/test_knowledge/test_okf_enrichment.py` fails if the module
+   imports or names it, if importing it loads a `benchmark` module, or if a run opens any path under it.
+
+**Batch review.** The Review page filters proposals by actor (`proposed_by`) and type, and approves or
+rejects several pending ones at once (`POST /okf/bundles/{bundle}/proposals/batch`). Each proposal still
+goes through the single-proposal path: its own conflict check and its own audit record. A batch
+rejection needs a note; edits are only possible one proposal at a time.
+
+Not run on the real `eih` bundle yet: no enrichment proposal exists, and nothing here is a measured result.
+
 ## 3. Where it lives in the code
 
 | Module | Role |
@@ -140,6 +190,7 @@ before the change). Whether it is run at all is open (ASK_ME O1).
 | `knowledge/okf/bundle.py` | discovery, link resolution, conformance report, search, `index.md` and `log.md` |
 | `knowledge/okf/collaboration.py` | proposals, approve/reject/edit, optimistic concurrency, audit, change listeners |
 | `knowledge/okf/producer.py` | deterministic bundle from wave-1 code (AST), the API contract and project docs |
+| `knowledge/okf/enrichment.py` | two-pass LLM enrichment of thin producer concepts, citation checker, proposals only (§2c) |
 | `knowledge/okf/sync.py` | Qdrant collection `eih_okf` and Neo4j `:OKFConcept` / `OKF_LINKS_TO` / `OKF_DESCRIBES` |
 | `knowledge/okf/navigator.py` | navigation index → concept → link, knowledge brief, visible fallback (§2a) |
 | `experiments/m5/manifest.py` (`OKFIdentity`), `runner.py`, `generation/quality_rag.py` | research System E+OKF (§2b) |
@@ -159,10 +210,13 @@ python -m scripts.okf_produce produce                 # build/refresh okf_bundle
 python -m scripts.okf_produce validate path\to\bundle # conformance report for any bundle
 python -m scripts.okf_produce import path\to\bundle --name other
 python -m scripts.okf_produce sync --bundle eih       # full re-projection into Qdrant + Neo4j
+python -m scripts.okf_produce enrich --bundle eih [--types "Python Module"] [--limit N] [--concept ID] [--dry-run]
+                                                      # two-pass enrichment -> proposals only (§2c)
 ```
 
-The producer only rewrites concepts it wrote itself (`generated.by` = `eih_okf_producer/…`).
-It never overwrites a concept a person wrote or approved.
+The producer only rewrites concepts it wrote itself (`generated.by` = `eih_okf_producer/…`) and that
+nobody has verified. It never overwrites a concept a person wrote or approved, including approved
+enrichment (`eih_enrichment/…`). `enrich --dry-run` runs both passes and the checker but files nothing.
 
 ## 5. Conformance and tests
 

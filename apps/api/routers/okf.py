@@ -223,6 +223,40 @@ def get_proposal(bundle: str, pid: str) -> Dict[str, Any]:
             "stale": cur is not None and p.base_hash is not None and cur.doc.content_hash() != p.base_hash}
 
 
+class BatchReviewRequest(BaseModel):
+    reviewer: str = Field(pattern=_ACTOR)
+    action: str = Field(pattern=r"^(approve|reject)$")
+    ids: List[str] = Field(min_length=1, max_length=200)
+    note: str = Field(default="", max_length=2000)
+
+
+@router.post("/bundles/{bundle}/proposals/batch")
+def batch_review(bundle: str, req: BatchReviewRequest) -> Dict[str, Any]:
+    """Approve or reject several proposals as-is. Each one goes through the same single-proposal
+    path (`approve` / `reject`), so each gets its own conflict check and its own audit record.
+    Edits are not possible in a batch."""
+    if req.action == "reject" and not req.note.strip():
+        raise HTTPException(400, "a rejection needs a reason")
+    ws = services.workspace(bundle)
+    results = []
+    for pid in dict.fromkeys(req.ids):  # de-duplicated, order kept
+        try:
+            if req.action == "approve":
+                r = ws.approve(pid, req.reviewer, req.note)
+                results.append({"id": pid, "status": r["status"], "reason": r.get("reason"),
+                                "sync_failures": r.get("sync_failures", [])})
+            else:
+                results.append({"id": pid, "status": ws.reject(pid, req.reviewer, req.note).status})
+        except KeyError:
+            results.append({"id": pid, "status": "error", "reason": "proposal not found"})
+        except (CollaborationError, ValueError) as exc:
+            results.append({"id": pid, "status": "error", "reason": str(exc)})
+    counts: Dict[str, int] = {}
+    for r in results:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    return {"action": req.action, "results": results, "counts": counts}
+
+
 @router.post("/bundles/{bundle}/proposals/{pid}/approve")
 def approve(bundle: str, pid: str, req: ReviewRequest) -> Dict[str, Any]:
     ws = services.workspace(bundle)

@@ -1,4 +1,5 @@
 import type {
+  BatchReviewResult,
   Bundle,
   ChatAnswer,
   ConceptDetail,
@@ -76,6 +77,8 @@ export const api = {
     }),
   reject: (b: string, id: string, payload: { reviewer: string; note: string }) =>
     request<Proposal>(`/okf/bundles/${enc(b)}/proposals/${enc(id)}/reject`, { method: 'POST', body: JSON.stringify(payload) }),
+  batchReview: (b: string, payload: { reviewer: string; action: 'approve' | 'reject'; ids: string[]; note: string }) =>
+    request<BatchReviewResult>(`/okf/bundles/${enc(b)}/proposals/batch`, { method: 'POST', body: JSON.stringify(payload) }),
   sync: (b: string) => request<Record<string, unknown>>(`/okf/bundles/${enc(b)}/sync`, { method: 'POST' }),
   importBundle: (name: string, file: File) => {
     const fd = new FormData()

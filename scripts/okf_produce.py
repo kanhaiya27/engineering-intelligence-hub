@@ -5,6 +5,8 @@ Produce, validate and sync OKF bundles (WORK_PLAN step 24a, change C33).
     python -m scripts.okf_produce validate PATH      # conformance report for any bundle (external ones too)
     python -m scripts.okf_produce sync [--bundle eih]   # full re-projection into Qdrant (eih_okf) and Neo4j
     python -m scripts.okf_produce import PATH [--name NAME]  # copy an external bundle in, validate, sync
+    python -m scripts.okf_produce enrich --bundle eih [--types "Python Module"] [--limit N] [--dry-run]
+        # two-pass LLM enrichment of thin producer concepts -> proposals only (knowledge/okf/enrichment.py)
 
 The research collection and the engineering graph are never written (see knowledge/okf/sync.py).
 """
@@ -34,6 +36,30 @@ def _sync(bundle: OKFBundle, name: str) -> dict:
     return out
 
 
+def _enrich(args) -> int:
+    from generation.providers.factory import build_provider
+    from knowledge.okf.collaboration import KnowledgeWorkspace
+    from knowledge.okf.enrichment import OKFEnricher, pinned_sources
+    from sustainability.energy.nvml_meter import NvmlEnergyMeter
+
+    root = settings.okf.root / args.bundle
+    if not root.is_dir():
+        print(f"no bundle '{args.bundle}' at {root}", file=sys.stderr)
+        return 2
+    ws = KnowledgeWorkspace(OKFBundle(root), settings.okf.state_dir, args.bundle)
+    sources = pinned_sources(PROJECT_ROOT / "datasets" / "registry.yaml", PROJECT_ROOT / ".corpus_cache",
+                             args.wave, PROJECT_ROOT)
+    enricher = OKFEnricher(ws, build_provider(), sources, project_root=PROJECT_ROOT,
+                           meter_factory=NvmlEnergyMeter, machine_id=settings.machine_id)
+    types = [t.strip() for t in args.types.split(",") if t.strip()]
+    run = enricher.run(types=types, limit=args.limit, dry_run=args.dry_run, batch_size=args.batch_size,
+                       concept_ids=args.concept)
+    d = run.to_dict()
+    print(json.dumps({k: d[k] for k in ("run_id", "bundle", "model", "model_digest", "machine_id", "dry_run",
+                                        "summary")} | {"batches": len(run.batches)}, indent=2))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -49,7 +75,18 @@ def main() -> int:
     i.add_argument("path")
     i.add_argument("--name")
     i.add_argument("--no-sync", action="store_true")
+    e = sub.add_parser("enrich", help="draft + cite thin producer concepts; files proposals only")
+    e.add_argument("--bundle", default=settings.okf.default_bundle)
+    e.add_argument("--types", default="Python Module", help="comma-separated concept types")
+    e.add_argument("--limit", type=int, default=None)
+    e.add_argument("--batch-size", type=int, default=1, help="concepts per NVML energy window")
+    e.add_argument("--wave", type=int, default=1)
+    e.add_argument("--concept", action="append", default=None, help="only this concept id (repeatable)")
+    e.add_argument("--dry-run", action="store_true", help="run both passes and the checker, file nothing")
     args = ap.parse_args()
+
+    if args.cmd == "enrich":
+        return _enrich(args)
 
     if args.cmd == "validate":
         rep = OKFBundle(args.path).conformance().to_dict()
