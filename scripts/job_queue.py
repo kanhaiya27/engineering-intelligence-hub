@@ -296,6 +296,11 @@ def m5_executor(provider_name: Optional[str], manifest_path: Optional[str], spli
         manifest = ExperimentManifest(**json.loads(Path(manifest_path).read_text(encoding="utf-8")))
     real = (provider_name or "").lower() != "mock"
     uses_okf = "system_e_okf" in (systems or [])
+    if uses_okf and real and (manifest is None or manifest.okf is None or manifest.okf.arm is None):
+        # RQ9 (C51): a measured E+OKF run uses a manifest frozen over a code-only research bundle
+        # (producer-only or enriched arm, navigation on or off), never one frozen on the fly.
+        raise RuntimeError("a real system_e_okf run needs --manifest with an RQ9 manifest frozen by "
+                           "`python -m scripts.okf_manifest freeze --arm producer_only|enriched ...`")
     if manifest is None and real:
         # Real runs bind the live collection and graph identity into the manifest hash
         # (and, for System E+OKF, the bundle hash and navigator digest).
@@ -322,7 +327,8 @@ def m5_executor(provider_name: Optional[str], manifest_path: Optional[str], spli
 
     def execute(unit: Dict[str, Any]) -> Dict[str, Any]:
         task = tasks[unit["task_id"]]
-        resp = runner._execute_system(system_id=unit["system_id"], task=task, llm_provider=runner.llm_provider)
+        resp = runner._execute_system(system_id=unit["system_id"], task=task, llm_provider=runner.llm_provider,
+                                      trial_index=unit["trial_index"])
         trial = runner._evaluate_trial(system_id=unit["system_id"], task=task, response=resp,
                                        trial_index=unit["trial_index"], split_name=split)
         from experiments.m5.runner import _trial_json
@@ -414,6 +420,10 @@ def main(argv: Optional[Iterable[str]] = None) -> None:
 
     with GpuLock(run_id=args.run_id):
         execute, runner = m5_executor(args.provider, args.manifest, args.split, systems, args.okf_bundle)
+        missing_k = runner.okf_control_missing_k(plan)
+        if missing_k:  # RQ9 control (C51): every unit needs the navigated run's k; navigated runs come first
+            raise SystemExit(f"navigation-off control: no navigated k for {len(missing_k)} planned unit(s), "
+                             f"e.g. {missing_k[:3]}; run the navigated arm on these tasks and trials first")
         config = {"split": args.split, "systems": systems, "trials": args.trials, "seed": args.seed,
                   "max_tasks": args.max_tasks, "task_ids": task_ids, "manifest": args.manifest,
                   "manifest_hash": runner.manifest.compute_hash(),

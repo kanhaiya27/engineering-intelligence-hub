@@ -11,7 +11,16 @@
 
 - Machine: `laptop-a`
 - `python -m pytest` result: `___ passed, ___ skipped, ___ failed`
+- `npm test` in `web/` result: `___ passed, ___ failed`
 - Docker (Qdrant/Neo4j) running during tests: yes / no
+- Research data unchanged before and after the suite: `eih_knowledge_v2` ___ points (expect 53,905);
+  `:Entity` graph ___ nodes / ___ edges (expect 37,066 / 58,982)
+
+## Systems and RQ9 (if this PR touches experiments or OKF)
+
+- [ ] Systems A–E unchanged (prompt fixture test `test_a_to_e_and_routed_prompts_are_byte_identical_to_before_c45` passes)
+- [ ] No new system id; E+OKF configurations are manifest settings (`okf.arm`, `okf.navigation`)
+- [ ] No real experiment or enrichment run in this PR, or the run is listed with its manifest hash and bundle hash
 
 ## Results & research integrity (if this PR reports numbers)
 

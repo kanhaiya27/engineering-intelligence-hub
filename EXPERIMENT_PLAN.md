@@ -244,7 +244,10 @@ secondary.
   "human writing".
 - **Harness (decided 2026-12-01, ASK_ME Q2 = (a); built in C51):** two manifests that share `system_e_okf`,
   one per bundle (producer-only and enriched). Each stores its own `okf.bundle_sha256`, and a run refuses to
-  start if its bundle changed. No new system id; A–E are untouched.
+  start if its bundle changed. No new system id; A–E are untouched. **Built (C51):** `python -m scripts.okf_manifest
+  freeze --arm producer_only|enriched [--navigation off]`; both arms use the code-only research bundle (the enriched
+  one in its own directory, checked at freeze time to be the producer-only bundle plus approved, unedited enrichment
+  only). See `docs/okf.md` §2f.
 - **Before any real enrichment run (ASK_ME Q6, C50):** the citation prompt gets a token budget (excerpts plus
   the 2,048-token output limit must fit in `num_ctx` 12,288, counted with the real tokenizer), and a cited range
   gets a configurable maximum width in lines; wider citations are rejected or split, and each rejection is
@@ -255,10 +258,19 @@ secondary.
 ### Control: navigation off (decided 2026-12-01, ASK_ME Q2)
 
 The "navigation off" control **is run** (this changes the 2026-11-29 recommendation to skip it). It is
-`system_e_okf` with the same frozen bundle, selected by a manifest flag, not a new system id (C51). The
+`system_e_okf` with the same frozen bundle, selected by a manifest flag, not a new system id (C51). It runs on
+**both arms**: producer-only and enriched each get their own control over their own bundle. The
 only difference from E+OKF is navigation: the control gets OKF bundle text without the index → concept →
-link walk. Exactly which bundle text it receives is defined and documented with the harness (C51), so that
-navigation is the only thing that differs. Comparing E+OKF with the control separates the effect of
+link walk. **Defined in C51 (`docs/okf.md` §2f):** for each task and trial the control gets the top *k* hits of the
+same lexical search over the same frozen bundle that seeds navigation, where *k* is the number of concepts the
+navigated run of the same arm used for that task and trial (**matched k**, decided 2026-12-01). *k* is read from the
+navigated run's frozen trial records when the control is frozen (stored in its manifest with the sha256 of those
+records); the control refuses to run if they are missing or changed, so navigated runs come first. The concepts are
+rendered by the same brief renderer with the same per-concept limit, in the same block before E's evidence; no
+`index.md`, no navigator call, no link following. Remaining differences are the brief's first line and each concept's
+`via` label (both name the selection method) and which *k* concepts were chosen (the effect being measured). Every
+E+OKF trial records `okf_k`, `okf_k_mode`, `okf_k_target`, `okf_brief_chars` and `okf_brief_sha256`. A top-8
+(`max_concepts`) mode exists only as a documented fallback outside RQ9 and is not used for RQ9. Comparing E+OKF with the control separates the effect of
 navigation from the effect of extra OKF text in the prompt. A–E are untouched.
 
 ### Metrics
@@ -274,6 +286,9 @@ navigation from the effect of extra OKF text in the prompt. A–E are untouched.
 | **Prompt tokens** per trial, and navigation tokens on their own | new split of an existing metric | `okf_navigation_input_tokens`, `okf_navigation_output_tokens` |
 | **Navigation share of total energy and latency** | new | `okf_navigation_energy_joules`, `okf_navigation_latency_ms` against the trial totals. Navigation sits inside the whole-trial NVML window (counter read at start and end only). Single calls shorter than a few seconds are below the counter's ~100 ms steps, so the share is reported over batches and labelled with its measurement tier |
 | Navigation fallback rate (`mode = "fallback"`) | new | `okf_navigation_mode` |
+| Brief size per trial: concepts *k* and characters | new, describes the control comparison (k is matched by design; characters are not) | `okf_k`, `okf_k_target`, `okf_brief_chars` (C51) |
+| **Cited-range widths** of the enriched bundle: distribution (min, quartiles, max) of accepted citation widths in lines | new, ablation 2 (decided 2026-12-01) | enrichment run report `citation_widths` (min, q1, median, q3, max, counts per width; computed by `citation_width_metrics`, C51) |
+| **Share of whole-block citations**: accepted citations equal to a whole ≤40-line block as shown (38 of 71 in the C50a 20-concept dry run) | new, ablation 2 (decided 2026-12-01) | computed automatically (C51): every citation tag record carries `whole_block` (equals one block/excerpt exactly as shown) and `sentence_kept`; the run report's `citation_widths.whole_block_share`. Unit = distinct accepted citations per concept, the unit of the dry-run README (the function reproduces 38 of 71 and 33/15, 60/30, 20/1 from the 2026-12-01 dry-run reports). A citation often means "somewhere in this block", and human approve/reject is the check that the block supports the sentence |
 
 **Navigation labels (decided 2026-12-01, ASK_ME Q3).** **All** dev/val tasks are labelled (no subset). Two
 of the three reviewers label each task: they mark which concepts of the frozen research bundle (concept ids,

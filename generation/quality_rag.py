@@ -88,6 +88,7 @@ class QualityAwareRAGPipeline:
         model_router: Optional[BaseModelRouter] = None,
         okf_navigator=None,
         okf_budget=None,
+        okf_navigation: bool = True,
     ) -> None:
         self.adaptive_pipeline = adaptive_pipeline or AdaptiveRetrievalPipeline()
         self.fallback_retriever = retriever
@@ -110,16 +111,29 @@ class QualityAwareRAGPipeline:
         self.exp_logger = exp_logger
         self.okf_navigator = okf_navigator
         self.okf_budget = okf_budget
+        # False = RQ9 navigation-off control (C51): the brief's concepts come from search only.
+        self.okf_navigation = okf_navigation
+        # Control only: k for the next task (the navigated run's concept count for this task and trial),
+        # set by the runner before each execute(); None = the max_concepts fallback (not used for RQ9).
+        self.okf_control_k: Optional[int] = None
 
     def _navigate_okf(self, request: EngTaskRequest) -> Dict[str, Any]:
         """One navigation per task; returns the brief block and its accounting."""
         t0 = time.perf_counter()
-        nav = self.okf_navigator.navigate(request.query, self.okf_budget)
+        if self.okf_navigation:
+            nav = self.okf_navigator.navigate(request.query, self.okf_budget)
+            k_mode, k_target = "navigated", None
+        else:
+            k_target = self.okf_control_k
+            k_mode = "max_concepts" if k_target is None else "matched"
+            nav = self.okf_navigator.search_only(request.query, self.okf_budget, k=k_target)
         ms = (time.perf_counter() - t0) * 1000.0
         budget_chars = self.okf_budget.max_concept_chars if self.okf_budget is not None else 2500
         brief = self.okf_navigator.brief(nav, budget_chars, citable=False)
         record = nav.to_dict()
         record["brief_chars"] = len(brief)
+        # k = concepts in the brief, recorded in every E+OKF trial (C51); the control's target k too.
+        record["k"], record["k_mode"], record["k_target"] = len(nav.concept_ids), k_mode, k_target
         record["brief_sha256"] = hashlib.sha256(brief.encode("utf-8")).hexdigest()
         record["ms"] = round(ms, 3)
         energies = [c.energy_joules for c in nav.calls]
