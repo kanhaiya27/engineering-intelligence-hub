@@ -1,6 +1,17 @@
 [
   {
     "label": "before_ungated",
+    "bundle": "eih",
+    "code": null,
+    "status": {
+      "dry_run": 4,
+      "failed": 1
+    },
+    "too_wide_by_kind": {
+      "module_source": 0,
+      "doc_file": 0
+    },
+    "by_stratum": {},
     "model_digests": [
       "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
     ],
@@ -218,6 +229,17 @@
   },
   {
     "label": "before",
+    "bundle": "eih",
+    "code": null,
+    "status": {
+      "dry_run": 4,
+      "failed": 1
+    },
+    "too_wide_by_kind": {
+      "module_source": 0,
+      "doc_file": 0
+    },
+    "by_stratum": {},
     "model_digests": [
       "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
     ],
@@ -431,6 +453,17 @@
   },
   {
     "label": "after",
+    "bundle": "eih",
+    "code": null,
+    "status": {
+      "dry_run": 3,
+      "nothing_kept": 2
+    },
+    "too_wide_by_kind": {
+      "module_source": 19,
+      "doc_file": 0
+    },
+    "by_stratum": {},
     "model_digests": [
       "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
     ],
@@ -650,5 +683,1985 @@
       "thermal_slowdown_samples": 11
     },
     "events": []
+  },
+  {
+    "label": "c50_20",
+    "bundle": "eih_research",
+    "code": {
+      "git_head": "7b221ee9bb23290c7f3192268de8c6bf6be39668",
+      "uncommitted_in_okf_generation_configs": []
+    },
+    "status": {
+      "failed": 1,
+      "dry_run": 17,
+      "nothing_kept": 2
+    },
+    "too_wide_by_kind": {
+      "module_source": 16,
+      "doc_file": 0
+    },
+    "by_stratum": {
+      "1": {
+        "concepts": 5,
+        "kept": 14,
+        "checked": 25,
+        "too_wide": 0,
+        "status": {
+          "failed": 1,
+          "dry_run": 4
+        }
+      },
+      "2": {
+        "concepts": 5,
+        "kept": 42,
+        "checked": 76,
+        "too_wide": 0,
+        "status": {
+          "dry_run": 5
+        }
+      },
+      "3": {
+        "concepts": 5,
+        "kept": 42,
+        "checked": 81,
+        "too_wide": 6,
+        "status": {
+          "dry_run": 4,
+          "nothing_kept": 1
+        }
+      },
+      "4": {
+        "concepts": 5,
+        "kept": 35,
+        "checked": 65,
+        "too_wide": 10,
+        "status": {
+          "dry_run": 4,
+          "nothing_kept": 1
+        }
+      }
+    },
+    "model_digests": [
+      "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+    ],
+    "concepts": [
+      {
+        "concept": "fastapi/openapi/__init__.py",
+        "attempt": 0,
+        "status": "failed",
+        "reason": "model call failed: list index out of range",
+        "draft_prompt_tokens_ollama": 0,
+        "cite_prompt_tokens_ollama": 0,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 0,
+        "dropped": 0,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 0
+        },
+        "accepted_citation_widths": [],
+        "peak_temp_c": 43.21,
+        "thermal_slowdown": [],
+        "draft_ms": 0.0,
+        "cite_ms": 0.0
+      },
+      {
+        "concept": "fastapi/middleware/gzip.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 790,
+        "cite_prompt_tokens_ollama": 1064,
+        "cite_prompt_tokens_counted": 1064,
+        "cite_prompt_tokens_full": 1064,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 1,
+        "dropped": 5,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 1,
+          "min": 1,
+          "median": 1,
+          "max": 1,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          1
+        ],
+        "peak_temp_c": 82.83,
+        "thermal_slowdown": [],
+        "draft_ms": 9250.8,
+        "cite_ms": 12066.5
+      },
+      {
+        "concept": "fastapi/middleware/httpsredirect.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 806,
+        "cite_prompt_tokens_ollama": 957,
+        "cite_prompt_tokens_counted": 957,
+        "cite_prompt_tokens_full": 957,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 2,
+        "dropped": 1,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 1,
+          "min": 3,
+          "median": 3,
+          "max": 3,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          3
+        ],
+        "peak_temp_c": 82.69,
+        "thermal_slowdown": [],
+        "draft_ms": 5422.5,
+        "cite_ms": 3755.6
+      },
+      {
+        "concept": "code/pytest/src/py.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 996,
+        "cite_prompt_tokens_ollama": 621,
+        "cite_prompt_tokens_counted": 621,
+        "cite_prompt_tokens_full": 621,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 5,
+        "dropped": 3,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 3,
+          "min": 2,
+          "median": 3,
+          "max": 15,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          15,
+          3,
+          2
+        ],
+        "peak_temp_c": 83.48,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 8739.6,
+        "cite_ms": 7236.0
+      },
+      {
+        "concept": "code/pylint/pylint/extensions/__init__.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1234,
+        "cite_prompt_tokens_ollama": 4009,
+        "cite_prompt_tokens_counted": 4009,
+        "cite_prompt_tokens_full": 4009,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 6,
+        "dropped": 2,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 4,
+          "min": 1,
+          "median": 1.0,
+          "max": 20,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          20,
+          1,
+          1,
+          1
+        ],
+        "peak_temp_c": 84.98,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 7714.1,
+        "cite_ms": 9430.8
+      },
+      {
+        "concept": "code/pylint/pylint/checkers/base/pass_checker.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1406,
+        "cite_prompt_tokens_ollama": 1001,
+        "cite_prompt_tokens_counted": 1001,
+        "cite_prompt_tokens_full": 1001,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 5,
+        "dropped": 9,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 2,
+          "min": 1,
+          "median": 3.0,
+          "max": 5,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          1,
+          5
+        ],
+        "peak_temp_c": 86.14,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 11954.0,
+        "cite_ms": 10567.3
+      },
+      {
+        "concept": "fastapi/exception_handlers.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1599,
+        "cite_prompt_tokens_ollama": 2344,
+        "cite_prompt_tokens_counted": 2344,
+        "cite_prompt_tokens_full": 2344,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 9,
+        "dropped": 10,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 5,
+          "min": 2,
+          "median": 6,
+          "max": 34,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          34,
+          6,
+          6,
+          6,
+          2
+        ],
+        "peak_temp_c": 86.0,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 13699.9,
+        "cite_ms": 15433.4
+      },
+      {
+        "concept": "code/pylint/pylint/testutils/_primer/primer_command.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1565,
+        "cite_prompt_tokens_ollama": 998,
+        "cite_prompt_tokens_counted": 998,
+        "cite_prompt_tokens_full": 998,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 5,
+        "dropped": 9,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 3,
+          "min": 3,
+          "median": 9,
+          "max": 15,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          15,
+          9,
+          3
+        ],
+        "peak_temp_c": 85.63,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 10653.0,
+        "cite_ms": 12306.9
+      },
+      {
+        "concept": "code/pytest/src/_pytest/setupplan.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1612,
+        "cite_prompt_tokens_ollama": 2572,
+        "cite_prompt_tokens_counted": 2572,
+        "cite_prompt_tokens_full": 2572,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 11,
+        "dropped": 1,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 11,
+          "min": 6,
+          "median": 7,
+          "max": 39,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          39,
+          7,
+          6,
+          7,
+          22
+        ],
+        "peak_temp_c": 86.71,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 11804.8,
+        "cite_ms": 15740.1
+      },
+      {
+        "concept": "code/pylint/pylint/testutils/checker_test_case.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 2287,
+        "cite_prompt_tokens_ollama": 2531,
+        "cite_prompt_tokens_counted": 2531,
+        "cite_prompt_tokens_full": 2531,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 12,
+        "dropped": 5,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 7,
+          "min": 1,
+          "median": 5,
+          "max": 38,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          1,
+          7,
+          12,
+          5,
+          2,
+          38
+        ],
+        "peak_temp_c": 86.46,
+        "thermal_slowdown": [
+          "hw",
+          "sw"
+        ],
+        "draft_ms": 15613.5,
+        "cite_ms": 19171.2
+      },
+      {
+        "concept": "code/pylint/pylint/utils/ast_walker.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 2453,
+        "cite_prompt_tokens_ollama": 2728,
+        "cite_prompt_tokens_counted": 2728,
+        "cite_prompt_tokens_full": 2728,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 9,
+        "dropped": 7,
+        "dropped_invalid_citation": 3,
+        "dropped_too_wide": 1,
+        "raw_tag_widths": {
+          "n": 12,
+          "min": 2,
+          "median": 9.0,
+          "max": 106,
+          "over_40": 1,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [
+          6,
+          12,
+          34,
+          2
+        ],
+        "peak_temp_c": 86.82,
+        "thermal_slowdown": [
+          "hw",
+          "sw"
+        ],
+        "draft_ms": 14515.4,
+        "cite_ms": 19268.1
+      },
+      {
+        "concept": "code/pytest/src/_pytest/warning_types.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 4499,
+        "cite_prompt_tokens_ollama": 5045,
+        "cite_prompt_tokens_counted": 5045,
+        "cite_prompt_tokens_full": 5045,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 6,
+        "dropped": 4,
+        "dropped_invalid_citation": 1,
+        "dropped_too_wide": 1,
+        "raw_tag_widths": {
+          "n": 7,
+          "min": 1,
+          "median": 2,
+          "max": 166,
+          "over_40": 1,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [
+          1,
+          6,
+          1,
+          2
+        ],
+        "peak_temp_c": 85.97,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 10037.7,
+        "cite_ms": 14338.3
+      },
+      {
+        "concept": "code/pylint/pylint/lint/parallel.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 3794,
+        "cite_prompt_tokens_ollama": 3237,
+        "cite_prompt_tokens_counted": 3237,
+        "cite_prompt_tokens_full": 3237,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 16,
+        "dropped": 4,
+        "dropped_invalid_citation": 1,
+        "dropped_too_wide": 1,
+        "raw_tag_widths": {
+          "n": 12,
+          "min": 1,
+          "median": 5.0,
+          "max": 173,
+          "over_40": 1,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [
+          5,
+          5,
+          1,
+          8
+        ],
+        "peak_temp_c": 84.33,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 15390.1,
+        "cite_ms": 19564.4
+      },
+      {
+        "concept": "code/pylint/pylint/checkers/base/name_checker/naming_style.py",
+        "attempt": 0,
+        "status": "nothing_kept",
+        "reason": "no sentence passed the citation check",
+        "draft_prompt_tokens_ollama": 4282,
+        "cite_prompt_tokens_ollama": 3392,
+        "cite_prompt_tokens_counted": 3392,
+        "cite_prompt_tokens_full": 3392,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 3,
+        "dropped": 12,
+        "dropped_invalid_citation": 1,
+        "dropped_too_wide": 1,
+        "raw_tag_widths": {
+          "n": 1,
+          "min": 185,
+          "median": 185,
+          "max": 185,
+          "over_40": 1,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [],
+        "peak_temp_c": 85.27,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 13550.5,
+        "cite_ms": 12890.5
+      },
+      {
+        "concept": "code/pylint/pylint/config/config_initialization.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 3878,
+        "cite_prompt_tokens_ollama": 3489,
+        "cite_prompt_tokens_counted": 3489,
+        "cite_prompt_tokens_full": 3489,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 8,
+        "dropped": 12,
+        "dropped_invalid_citation": 2,
+        "dropped_too_wide": 2,
+        "raw_tag_widths": {
+          "n": 5,
+          "min": 2,
+          "median": 4,
+          "max": 115,
+          "over_40": 2,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [
+          3,
+          2,
+          4
+        ],
+        "peak_temp_c": 84.42,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 15800.4,
+        "cite_ms": 16223.2
+      },
+      {
+        "concept": "code/pylint/pylint/lint/run.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 4731,
+        "cite_prompt_tokens_ollama": 4829,
+        "cite_prompt_tokens_counted": 4829,
+        "cite_prompt_tokens_full": 4829,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 12,
+        "dropped": 5,
+        "dropped_invalid_citation": 1,
+        "dropped_too_wide": 1,
+        "raw_tag_widths": {
+          "n": 8,
+          "min": 1,
+          "median": 3.0,
+          "max": 242,
+          "over_40": 1,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [
+          1,
+          1,
+          5,
+          3,
+          3
+        ],
+        "peak_temp_c": 85.52,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 18708.7,
+        "cite_ms": 21143.8
+      },
+      {
+        "concept": "code/pylint/pylint/checkers/base_checker.py",
+        "attempt": 0,
+        "status": "nothing_kept",
+        "reason": "no sentence passed the citation check",
+        "draft_prompt_tokens_ollama": 4691,
+        "cite_prompt_tokens_ollama": 6444,
+        "cite_prompt_tokens_counted": 6444,
+        "cite_prompt_tokens_full": 6444,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 7,
+        "dropped": 8,
+        "dropped_invalid_citation": 5,
+        "dropped_too_wide": 5,
+        "raw_tag_widths": {
+          "n": 5,
+          "min": 49,
+          "median": 49,
+          "max": 248,
+          "over_40": 5,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [],
+        "peak_temp_c": 85.15,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 17150.4,
+        "cite_ms": 21830.9
+      },
+      {
+        "concept": "code/flask/src/flask/testing.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 5104,
+        "cite_prompt_tokens_ollama": 6374,
+        "cite_prompt_tokens_counted": 6374,
+        "cite_prompt_tokens_full": 6374,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 7,
+        "dropped": 6,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 7,
+          "min": 4,
+          "median": 12,
+          "max": 32,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          32,
+          20,
+          12,
+          4
+        ],
+        "peak_temp_c": 84.53,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 13044.1,
+        "cite_ms": 15501.2
+      },
+      {
+        "concept": "code/pylint/pylint/utils/utils.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 8020,
+        "cite_prompt_tokens_ollama": 6528,
+        "cite_prompt_tokens_counted": 6528,
+        "cite_prompt_tokens_full": 6528,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 6,
+        "dropped": 6,
+        "dropped_invalid_citation": 1,
+        "dropped_too_wide": 1,
+        "raw_tag_widths": {
+          "n": 4,
+          "min": 1,
+          "median": 1.0,
+          "max": 388,
+          "over_40": 1,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [
+          1,
+          1,
+          1
+        ],
+        "peak_temp_c": 85.46,
+        "thermal_slowdown": [
+          "hw",
+          "sw"
+        ],
+        "draft_ms": 17262.0,
+        "cite_ms": 16508.1
+      },
+      {
+        "concept": "code/pytest/src/_pytest/mark/structures.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 7186,
+        "cite_prompt_tokens_ollama": 10240,
+        "cite_prompt_tokens_counted": 10240,
+        "cite_prompt_tokens_full": 10292,
+        "line_cap": 396,
+        "draft_line_cap": null,
+        "kept": 3,
+        "dropped": 5,
+        "dropped_invalid_citation": 3,
+        "dropped_too_wide": 3,
+        "raw_tag_widths": {
+          "n": 6,
+          "min": 1,
+          "median": 214.5,
+          "max": 396,
+          "over_40": 3,
+          "ge_100": 3
+        },
+        "accepted_citation_widths": [
+          1,
+          33,
+          7
+        ],
+        "peak_temp_c": 84.36,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 13888.6,
+        "cite_ms": 17472.7
+      }
+    ],
+    "overflow_refused_by_provider": 0,
+    "overflow_refused_by_budget": 0,
+    "concepts_trimmed_to_budget": 1,
+    "raw_tag_widths": {
+      "n": 104,
+      "min": 1,
+      "median": 6.0,
+      "max": 396,
+      "over_40": 16,
+      "ge_100": 11
+    },
+    "accepted_citation_widths": {
+      "n": 60,
+      "min": 1,
+      "median": 5.0,
+      "max": 39,
+      "over_40": 0,
+      "ge_100": 0
+    },
+    "sentences_checked": 247,
+    "sentences_kept": 133,
+    "sentences_dropped": 114,
+    "dropped_invalid_citation": 18,
+    "dropped_too_wide": 16,
+    "dropped_no_citation": 77,
+    "invalid_citation_rate_sentences": 0.0729,
+    "tags_total": 104,
+    "tags_invalid": 18,
+    "invalid_citation_rate_tags": 0.1731,
+    "gpu": {
+      "gpu_samples": 134,
+      "gpu_peak_c": 86.82,
+      "gpu_samples_above_85c": 19,
+      "thermal_slowdown_samples": 70
+    },
+    "events": [
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:42:40+00:00",
+        "after": "code/pylint/pylint/checkers/base/pass_checker.py",
+        "peak_c": 86.14,
+        "temp_c": 57.88
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:42:40+00:00",
+        "temp_c": 57.88,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:43:15+00:00",
+        "after": "code/fastapi/fastapi/exception_handlers.py",
+        "peak_c": 86.0,
+        "temp_c": 59.38
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:43:16+00:00",
+        "temp_c": 59.38,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:43:44+00:00",
+        "after": "code/pylint/pylint/testutils/_primer/primer_command.py",
+        "peak_c": 85.63,
+        "temp_c": 59.44
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:43:44+00:00",
+        "temp_c": 59.44,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:44:18+00:00",
+        "after": "code/pytest/src/_pytest/setupplan.py",
+        "peak_c": 86.71,
+        "temp_c": 60.32
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:44:18+00:00",
+        "temp_c": 60.32,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:44:59+00:00",
+        "after": "code/pylint/pylint/testutils/checker_test_case.py",
+        "peak_c": 86.46,
+        "temp_c": 60.54
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:44:59+00:00",
+        "temp_c": 60.54,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:45:38+00:00",
+        "after": "code/pylint/pylint/utils/ast_walker.py",
+        "peak_c": 86.82,
+        "temp_c": 57.77
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:45:39+00:00",
+        "temp_c": 57.77,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:46:09+00:00",
+        "after": "code/pytest/src/_pytest/warning_types.py",
+        "peak_c": 85.97,
+        "temp_c": 55.64
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:46:09+00:00",
+        "temp_c": 55.64,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:47:22+00:00",
+        "after": "code/pylint/pylint/checkers/base/name_checker/naming_style.py",
+        "peak_c": 85.27,
+        "temp_c": 54.82
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:47:22+00:00",
+        "temp_c": 54.82,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:48:45+00:00",
+        "after": "code/pylint/pylint/lint/run.py",
+        "peak_c": 85.52,
+        "temp_c": 54.91
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:48:46+00:00",
+        "temp_c": 54.91,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:49:30+00:00",
+        "after": "code/pylint/pylint/checkers/base_checker.py",
+        "peak_c": 85.15,
+        "temp_c": 54.93
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:49:30+00:00",
+        "temp_c": 54.93,
+        "paused_s": 0.2
+      },
+      {
+        "event": "pause",
+        "at": "2026-12-01T15:50:44+00:00",
+        "after": "code/pylint/pylint/utils/utils.py",
+        "peak_c": 85.46,
+        "temp_c": 55.73
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T15:50:45+00:00",
+        "temp_c": 55.73,
+        "paused_s": 0.2
+      }
+    ]
+  },
+  {
+    "label": "blocks_5",
+    "bundle": "eih",
+    "code": {
+      "git_head": "f655a89d745d748b7981b70349373f0ccf1a458a",
+      "uncommitted_in_okf_generation_configs": []
+    },
+    "status": {
+      "dry_run": 5
+    },
+    "too_wide_by_kind": {
+      "module_source": 0,
+      "doc_file": 0
+    },
+    "by_stratum": {},
+    "model_digests": [
+      "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+    ],
+    "concepts": [
+      {
+        "concept": "_.github/actions/comment-docs-preview-in-pr/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 2071,
+        "cite_prompt_tokens_ollama": 4981,
+        "cite_prompt_tokens_counted": 4981,
+        "cite_prompt_tokens_full": 4981,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 9,
+        "dropped": 10,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 8,
+          "min": 2,
+          "median": 5.5,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          6,
+          5,
+          7,
+          17,
+          2,
+          2
+        ],
+        "peak_temp_c": 80.31,
+        "thermal_slowdown": [],
+        "draft_ms": 12963.0,
+        "cite_ms": 17760.6
+      },
+      {
+        "concept": "_.github/actions/notify-translations/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 8992,
+        "cite_prompt_tokens_ollama": 7715,
+        "cite_prompt_tokens_counted": 7715,
+        "cite_prompt_tokens_full": 7715,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 10,
+        "dropped": 6,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 9,
+          "min": 3,
+          "median": 3,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          40,
+          7,
+          3,
+          3,
+          3,
+          3
+        ],
+        "peak_temp_c": 83.14,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 17201.1,
+        "cite_ms": 20359.0
+      },
+      {
+        "concept": "_.github/actions/people/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 9656,
+        "cite_prompt_tokens_ollama": 7403,
+        "cite_prompt_tokens_counted": 7403,
+        "cite_prompt_tokens_full": 7403,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 11,
+        "dropped": 3,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 11,
+          "min": 2,
+          "median": 4,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          40,
+          40,
+          40,
+          4,
+          4,
+          4,
+          4,
+          2,
+          3,
+          6
+        ],
+        "peak_temp_c": 84.11,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 15336.5,
+        "cite_ms": 18462.7
+      },
+      {
+        "concept": "fastapi/_compat.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 7498,
+        "cite_prompt_tokens_ollama": 6077,
+        "cite_prompt_tokens_counted": 6077,
+        "cite_prompt_tokens_full": 6077,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 10,
+        "dropped": 2,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 5,
+          "min": 40,
+          "median": 40,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          40,
+          40,
+          40,
+          40
+        ],
+        "peak_temp_c": 84.93,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 16510.3,
+        "cite_ms": 15818.3
+      },
+      {
+        "concept": "fastapi/applications.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 5821,
+        "cite_prompt_tokens_ollama": 10239,
+        "cite_prompt_tokens_counted": 10239,
+        "cite_prompt_tokens_full": 12219,
+        "line_cap": 247,
+        "draft_line_cap": null,
+        "kept": 15,
+        "dropped": 0,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 10,
+          "min": 14,
+          "median": 40.0,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          14,
+          40,
+          40
+        ],
+        "peak_temp_c": 82.66,
+        "thermal_slowdown": [],
+        "draft_ms": 13817.5,
+        "cite_ms": 21607.4
+      }
+    ],
+    "overflow_refused_by_provider": 0,
+    "overflow_refused_by_budget": 0,
+    "concepts_trimmed_to_budget": 1,
+    "raw_tag_widths": {
+      "n": 43,
+      "min": 2,
+      "median": 17,
+      "max": 40,
+      "over_40": 0,
+      "ge_100": 0
+    },
+    "accepted_citation_widths": {
+      "n": 33,
+      "min": 2,
+      "median": 7,
+      "max": 40,
+      "over_40": 0,
+      "ge_100": 0
+    },
+    "sentences_checked": 76,
+    "sentences_kept": 55,
+    "sentences_dropped": 21,
+    "dropped_invalid_citation": 0,
+    "dropped_too_wide": 0,
+    "dropped_no_citation": 21,
+    "invalid_citation_rate_sentences": 0.0,
+    "tags_total": 43,
+    "tags_invalid": 0,
+    "invalid_citation_rate_tags": 0.0,
+    "gpu": {
+      "gpu_samples": 51,
+      "gpu_peak_c": 84.93,
+      "gpu_samples_above_85c": 0,
+      "thermal_slowdown_samples": 8
+    },
+    "events": []
+  },
+  {
+    "label": "blocks_20",
+    "bundle": "eih_research",
+    "code": {
+      "git_head": "f655a89d745d748b7981b70349373f0ccf1a458a",
+      "uncommitted_in_okf_generation_configs": []
+    },
+    "status": {
+      "skipped": 1,
+      "dry_run": 19
+    },
+    "too_wide_by_kind": {
+      "module_source": 4,
+      "doc_file": 0
+    },
+    "by_stratum": {
+      "1": {
+        "concepts": 5,
+        "kept": 14,
+        "checked": 25,
+        "too_wide": 0,
+        "status": {
+          "skipped": 1,
+          "dry_run": 4
+        }
+      },
+      "2": {
+        "concepts": 5,
+        "kept": 43,
+        "checked": 76,
+        "too_wide": 0,
+        "status": {
+          "dry_run": 5
+        }
+      },
+      "3": {
+        "concepts": 5,
+        "kept": 45,
+        "checked": 81,
+        "too_wide": 3,
+        "status": {
+          "dry_run": 5
+        }
+      },
+      "4": {
+        "concepts": 5,
+        "kept": 45,
+        "checked": 65,
+        "too_wide": 1,
+        "status": {
+          "dry_run": 5
+        }
+      }
+    },
+    "model_digests": [
+      "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+    ],
+    "concepts": [
+      {
+        "concept": "fastapi/openapi/__init__.py",
+        "attempt": 0,
+        "status": "skipped",
+        "reason": "fastapi/openapi/__init__.py is empty at the pinned commit",
+        "draft_prompt_tokens_ollama": 0,
+        "cite_prompt_tokens_ollama": 0,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 0,
+        "dropped": 0,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 0
+        },
+        "accepted_citation_widths": [],
+        "peak_temp_c": 45.48,
+        "thermal_slowdown": [],
+        "draft_ms": 0.0,
+        "cite_ms": 0.0
+      },
+      {
+        "concept": "fastapi/middleware/gzip.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 790,
+        "cite_prompt_tokens_ollama": 1064,
+        "cite_prompt_tokens_counted": 1064,
+        "cite_prompt_tokens_full": 1064,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 1,
+        "dropped": 5,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 1,
+          "min": 1,
+          "median": 1,
+          "max": 1,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          1
+        ],
+        "peak_temp_c": 79.57,
+        "thermal_slowdown": [],
+        "draft_ms": 9235.0,
+        "cite_ms": 11987.6
+      },
+      {
+        "concept": "fastapi/middleware/httpsredirect.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 806,
+        "cite_prompt_tokens_ollama": 957,
+        "cite_prompt_tokens_counted": 957,
+        "cite_prompt_tokens_full": 957,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 2,
+        "dropped": 1,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 1,
+          "min": 3,
+          "median": 3,
+          "max": 3,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          3
+        ],
+        "peak_temp_c": 65.07,
+        "thermal_slowdown": [],
+        "draft_ms": 5556.9,
+        "cite_ms": 3734.0
+      },
+      {
+        "concept": "code/pytest/src/py.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 996,
+        "cite_prompt_tokens_ollama": 621,
+        "cite_prompt_tokens_counted": 621,
+        "cite_prompt_tokens_full": 621,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 5,
+        "dropped": 3,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 3,
+          "min": 2,
+          "median": 3,
+          "max": 15,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          15,
+          3,
+          2
+        ],
+        "peak_temp_c": 81.19,
+        "thermal_slowdown": [],
+        "draft_ms": 8765.6,
+        "cite_ms": 7248.5
+      },
+      {
+        "concept": "code/pylint/pylint/extensions/__init__.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1234,
+        "cite_prompt_tokens_ollama": 4009,
+        "cite_prompt_tokens_counted": 4009,
+        "cite_prompt_tokens_full": 4009,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 6,
+        "dropped": 2,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 4,
+          "min": 1,
+          "median": 1.0,
+          "max": 20,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          20,
+          1,
+          1,
+          1
+        ],
+        "peak_temp_c": 80.88,
+        "thermal_slowdown": [],
+        "draft_ms": 7687.7,
+        "cite_ms": 9260.8
+      },
+      {
+        "concept": "code/pylint/pylint/checkers/base/pass_checker.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1406,
+        "cite_prompt_tokens_ollama": 1001,
+        "cite_prompt_tokens_counted": 1001,
+        "cite_prompt_tokens_full": 1001,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 5,
+        "dropped": 9,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 2,
+          "min": 1,
+          "median": 3.0,
+          "max": 5,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          1,
+          5
+        ],
+        "peak_temp_c": 82.61,
+        "thermal_slowdown": [],
+        "draft_ms": 11960.2,
+        "cite_ms": 10438.9
+      },
+      {
+        "concept": "fastapi/exception_handlers.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1599,
+        "cite_prompt_tokens_ollama": 2344,
+        "cite_prompt_tokens_counted": 2344,
+        "cite_prompt_tokens_full": 2344,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 9,
+        "dropped": 10,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 5,
+          "min": 2,
+          "median": 6,
+          "max": 34,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          34,
+          6,
+          6,
+          6,
+          2
+        ],
+        "peak_temp_c": 83.25,
+        "thermal_slowdown": [],
+        "draft_ms": 13687.3,
+        "cite_ms": 15152.4
+      },
+      {
+        "concept": "code/pylint/pylint/testutils/_primer/primer_command.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1565,
+        "cite_prompt_tokens_ollama": 998,
+        "cite_prompt_tokens_counted": 998,
+        "cite_prompt_tokens_full": 998,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 5,
+        "dropped": 9,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 3,
+          "min": 3,
+          "median": 9,
+          "max": 15,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          15,
+          9,
+          3
+        ],
+        "peak_temp_c": 84.13,
+        "thermal_slowdown": [],
+        "draft_ms": 10529.5,
+        "cite_ms": 12136.7
+      },
+      {
+        "concept": "code/pytest/src/_pytest/setupplan.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 1612,
+        "cite_prompt_tokens_ollama": 2572,
+        "cite_prompt_tokens_counted": 2572,
+        "cite_prompt_tokens_full": 2572,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 11,
+        "dropped": 1,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 11,
+          "min": 6,
+          "median": 7,
+          "max": 39,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          39,
+          7,
+          6,
+          7,
+          22
+        ],
+        "peak_temp_c": 83.54,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 11602.3,
+        "cite_ms": 15356.7
+      },
+      {
+        "concept": "code/pylint/pylint/testutils/checker_test_case.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 2287,
+        "cite_prompt_tokens_ollama": 2579,
+        "cite_prompt_tokens_counted": 2579,
+        "cite_prompt_tokens_full": 2579,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 13,
+        "dropped": 4,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 8,
+          "min": 1,
+          "median": 4.5,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          1,
+          7,
+          40,
+          7,
+          2
+        ],
+        "peak_temp_c": 84.36,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 15539.1,
+        "cite_ms": 18882.4
+      },
+      {
+        "concept": "code/pylint/pylint/utils/ast_walker.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 2453,
+        "cite_prompt_tokens_ollama": 2774,
+        "cite_prompt_tokens_counted": 2774,
+        "cite_prompt_tokens_full": 2774,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 12,
+        "dropped": 4,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 12,
+          "min": 2,
+          "median": 6.0,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          6,
+          35,
+          2,
+          2,
+          2,
+          40
+        ],
+        "peak_temp_c": 83.99,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 14360.4,
+        "cite_ms": 18988.0
+      },
+      {
+        "concept": "code/pytest/src/_pytest/warning_types.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 4499,
+        "cite_prompt_tokens_ollama": 5133,
+        "cite_prompt_tokens_counted": 5133,
+        "cite_prompt_tokens_full": 5133,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 4,
+        "dropped": 6,
+        "dropped_invalid_citation": 1,
+        "dropped_too_wide": 1,
+        "raw_tag_widths": {
+          "n": 5,
+          "min": 2,
+          "median": 22,
+          "max": 46,
+          "over_40": 1,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          2,
+          22,
+          2
+        ],
+        "peak_temp_c": 83.93,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 9959.8,
+        "cite_ms": 14358.8
+      },
+      {
+        "concept": "code/pylint/pylint/lint/parallel.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 3794,
+        "cite_prompt_tokens_ollama": 3329,
+        "cite_prompt_tokens_counted": 3329,
+        "cite_prompt_tokens_full": 3329,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 17,
+        "dropped": 3,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 12,
+          "min": 1,
+          "median": 5.0,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          5,
+          5,
+          1,
+          8,
+          2
+        ],
+        "peak_temp_c": 84.45,
+        "thermal_slowdown": [
+          "hw",
+          "sw"
+        ],
+        "draft_ms": 15242.0,
+        "cite_ms": 19531.3
+      },
+      {
+        "concept": "code/pylint/pylint/checkers/base/name_checker/naming_style.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 4282,
+        "cite_prompt_tokens_ollama": 3500,
+        "cite_prompt_tokens_counted": 3500,
+        "cite_prompt_tokens_full": 3500,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 5,
+        "dropped": 10,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 2,
+          "min": 40,
+          "median": 40.0,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          40
+        ],
+        "peak_temp_c": 83.31,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 13650.1,
+        "cite_ms": 12192.5
+      },
+      {
+        "concept": "code/pylint/pylint/config/config_initialization.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 3878,
+        "cite_prompt_tokens_ollama": 3606,
+        "cite_prompt_tokens_counted": 3606,
+        "cite_prompt_tokens_full": 3606,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 7,
+        "dropped": 13,
+        "dropped_invalid_citation": 2,
+        "dropped_too_wide": 2,
+        "raw_tag_widths": {
+          "n": 4,
+          "min": 3,
+          "median": 23.0,
+          "max": 55,
+          "over_40": 2,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          3,
+          4
+        ],
+        "peak_temp_c": 84.76,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 15883.8,
+        "cite_ms": 16106.2
+      },
+      {
+        "concept": "code/pylint/pylint/lint/run.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 4731,
+        "cite_prompt_tokens_ollama": 4963,
+        "cite_prompt_tokens_counted": 4963,
+        "cite_prompt_tokens_full": 4963,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 12,
+        "dropped": 5,
+        "dropped_invalid_citation": 1,
+        "dropped_too_wide": 1,
+        "raw_tag_widths": {
+          "n": 8,
+          "min": 3,
+          "median": 6.0,
+          "max": 100,
+          "over_40": 1,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [
+          40,
+          7,
+          5,
+          3,
+          40
+        ],
+        "peak_temp_c": 84.61,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 18607.3,
+        "cite_ms": 21037.2
+      },
+      {
+        "concept": "code/pylint/pylint/checkers/base_checker.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 4691,
+        "cite_prompt_tokens_ollama": 6584,
+        "cite_prompt_tokens_counted": 6584,
+        "cite_prompt_tokens_full": 6584,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 14,
+        "dropped": 1,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 7,
+          "min": 10,
+          "median": 40,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          10
+        ],
+        "peak_temp_c": 84.9,
+        "thermal_slowdown": [
+          "hw",
+          "sw"
+        ],
+        "draft_ms": 17209.1,
+        "cite_ms": 20400.2
+      },
+      {
+        "concept": "code/flask/src/flask/testing.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 5104,
+        "cite_prompt_tokens_ollama": 6524,
+        "cite_prompt_tokens_counted": 6524,
+        "cite_prompt_tokens_full": 6524,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 7,
+        "dropped": 6,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 7,
+          "min": 4,
+          "median": 20,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          32,
+          20,
+          12,
+          4,
+          40
+        ],
+        "peak_temp_c": 84.47,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 13022.3,
+        "cite_ms": 15764.9
+      },
+      {
+        "concept": "code/pylint/pylint/utils/utils.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 8020,
+        "cite_prompt_tokens_ollama": 6722,
+        "cite_prompt_tokens_counted": 6722,
+        "cite_prompt_tokens_full": 6722,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 8,
+        "dropped": 4,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 5,
+          "min": 2,
+          "median": 9,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          9,
+          9,
+          28,
+          2
+        ],
+        "peak_temp_c": 85.27,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 17357.2,
+        "cite_ms": 18258.2
+      },
+      {
+        "concept": "code/pytest/src/_pytest/mark/structures.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 7186,
+        "cite_prompt_tokens_ollama": 10237,
+        "cite_prompt_tokens_counted": 10237,
+        "cite_prompt_tokens_full": 10495,
+        "line_cap": 377,
+        "draft_line_cap": null,
+        "kept": 4,
+        "dropped": 4,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 4,
+          "min": 1,
+          "median": 19.5,
+          "max": 40,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          40,
+          1,
+          33,
+          6
+        ],
+        "peak_temp_c": 84.56,
+        "thermal_slowdown": [
+          "hw",
+          "sw"
+        ],
+        "draft_ms": 13705.8,
+        "cite_ms": 26525.5
+      }
+    ],
+    "overflow_refused_by_provider": 0,
+    "overflow_refused_by_budget": 0,
+    "concepts_trimmed_to_budget": 1,
+    "raw_tag_widths": {
+      "n": 104,
+      "min": 1,
+      "median": 7.0,
+      "max": 100,
+      "over_40": 4,
+      "ge_100": 1
+    },
+    "accepted_citation_widths": {
+      "n": 71,
+      "min": 1,
+      "median": 7,
+      "max": 40,
+      "over_40": 0,
+      "ge_100": 0
+    },
+    "sentences_checked": 247,
+    "sentences_kept": 147,
+    "sentences_dropped": 100,
+    "dropped_invalid_citation": 4,
+    "dropped_too_wide": 4,
+    "dropped_no_citation": 75,
+    "invalid_citation_rate_sentences": 0.0162,
+    "tags_total": 104,
+    "tags_invalid": 4,
+    "invalid_citation_rate_tags": 0.0385,
+    "gpu": {
+      "gpu_samples": 135,
+      "gpu_peak_c": 85.27,
+      "gpu_samples_above_85c": 1,
+      "thermal_slowdown_samples": 48
+    },
+    "events": [
+      {
+        "event": "pause",
+        "at": "2026-12-01T16:07:11+00:00",
+        "after": "code/pylint/pylint/utils/utils.py",
+        "peak_c": 85.27,
+        "temp_c": 54.68
+      },
+      {
+        "event": "resume",
+        "at": "2026-12-01T16:07:11+00:00",
+        "temp_c": 54.68,
+        "paused_s": 0.2
+      }
+    ]
   }
 ]

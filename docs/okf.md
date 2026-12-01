@@ -170,6 +170,14 @@ a deterministic draft for every entity, then LLM passes over the authoritative s
    checker evaluates is recorded with its width and verdict (`check.citation_tags`, `tags_total`,
    `tags_invalid`, `tags_too_wide`); every rejection is listed in the run report's `width_rejections`, counted
    in the `enrichment_run` audit record and logged.
+   **Blocks (C50a):** the 2026-12-01 dry run showed the 7B copying the whole code-excerpt header (`#L1-L400`)
+   despite the instruction, so pass 2 now shows the module source (the code and docstring excerpts) in
+   consecutive blocks of at most `max_citation_lines` lines, each under its own `[src:<repo>/<path>#La-Lb]`
+   header (`code_blocks()`; the last block may be shorter). A copied header is then already within the cap. The
+   cap stays 40 and wider tags are still rejected, never split. A citation is accepted when every cited line was
+   shown, also across two adjacent blocks (before the split this was one excerpt). Doc-file excerpts (README,
+   `docs/`, changelog; up to 60 lines) are not module source and stay whole. Pass 1 still sees one numbered
+   listing. An empty module is skipped (`… is empty at the pinned commit`), no longer a crash.
 5. **Propose.** One `update` proposal per concept through `KnowledgeWorkspace.propose()`, actor
    `eih_enrichment/<model>` (e.g. `eih_enrichment/qwen2.5-coder-7b`), with the checker report and every
    cited source as evidence. The bundle is not written. Approval on the Review page sets
@@ -181,7 +189,8 @@ a deterministic draft for every entity, then LLM passes over the authoritative s
    uses in `check_context`), as `[system, user]`. Each must satisfy prompt + `max_output_tokens` (2,048) ≤
    `num_ctx` (12,288), i.e. ≤ 10,240 prompt tokens, all from `configs/inference.yaml`. If a prompt is
    longer, every excerpt is cut to its first *L* lines with the largest *L* that fits (binary search), so the
-   module source, the longest excerpt, is cut first. Pass 2 shows at most the code lines pass 1 saw, and the
+   module source, the longest excerpt, is cut first. In pass 2 the cut code is then split into blocks and the
+   prompt is counted **with every block header** (C50a). Pass 2 shows at most the code lines pass 1 saw, and the
    checker accepts citations only inside the excerpts **as shown**. If even *L* = 1 does not fit, or no
    tokenizer can count the prompt, the concept fails with `over token budget: …` and no model call is made.
    The concept record's `budget` holds, per pass, the full and sent token counts, whether it was trimmed,

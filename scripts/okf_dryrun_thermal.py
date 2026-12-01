@@ -1,6 +1,8 @@
 """Thermally gated 5-concept enrichment dry run (C50 before/after). Run from the repo root.
 
-    python -m scripts.okf_dryrun_thermal <label> <out_dir>      (from the repo root; C50, WORK_PLAN)
+    python -m scripts.okf_dryrun_thermal <label> <out_dir> [--bundle eih] [--concepts-file F]
+        (from the repo root; C50, C50a). Default: the 5 concepts of run 54d2c1ab2c4b on the `eih` bundle.
+        --concepts-file: a JSON file with a "concept_ids" list (e.g. one written by scripts.okf_dryrun_sample).
 
 * nvidia-smi logs temperature/utilisation/thermal-slowdown every 5 s to <out_dir>/gpu_temp_<label>.csv.
 * Concepts run one at a time (OKFEnricher.run(concept_ids=[cid], dry_run=True)), in the order of run
@@ -74,9 +76,28 @@ class Recorder:
         return resp
 
 
+def _code_state():
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", "knowledge/okf", "generation", "configs"],
+                           capture_output=True, text=True).stdout.strip().splitlines()
+    return {"git_head": head, "uncommitted_in_okf_generation_configs": dirty}
+
+
 def main():
-    label, out = sys.argv[1], Path(sys.argv[2])
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("label")
+    ap.add_argument("out")
+    ap.add_argument("--bundle", default="eih")
+    ap.add_argument("--concepts-file", default=None)
+    a = ap.parse_args()
+    label, out = a.label, Path(a.out)
+    concepts = CONCEPTS
+    if a.concepts_file:
+        concepts = json.loads(Path(a.concepts_file).read_text(encoding="utf-8"))["concept_ids"]
     out.mkdir(parents=True, exist_ok=True)
+    code = _code_state()
     from core.config import PROJECT_ROOT, settings
     from generation.providers.factory import build_provider
     from knowledge.okf.bundle import OKFBundle
@@ -89,13 +110,13 @@ def main():
     events, results = [], []
     try:
         time.sleep(6)
-        ws = KnowledgeWorkspace(OKFBundle(settings.okf.root / "eih"), settings.okf.state_dir, "eih")
+        ws = KnowledgeWorkspace(OKFBundle(settings.okf.root / a.bundle), settings.okf.state_dir, a.bundle)
         sources = pinned_sources(PROJECT_ROOT / "datasets" / "registry.yaml", PROJECT_ROOT / ".corpus_cache", 1,
                                  PROJECT_ROOT)
         rec = Recorder(build_provider())
         enricher = OKFEnricher(ws, rec, sources, project_root=PROJECT_ROOT, meter_factory=None,
                                machine_id=settings.machine_id)
-        queue = [(c, 0) for c in CONCEPTS]
+        queue = [(c, 0) for c in concepts]
         while queue:
             cid, attempt = queue.pop(0)
             t = temp_now()
@@ -140,7 +161,8 @@ def main():
         time.sleep(6)
         logger.terminate()
     allrows = csv_rows(temp_csv)
-    summary = {"label": label, "finished": now(), "concepts": results, "events": events,
+    summary = {"label": label, "bundle": a.bundle, "concepts_file": a.concepts_file, "code": code,
+               "finished": now(), "concepts": results, "events": events,
                "gpu_log": temp_csv.name, "gpu_samples": len(allrows),
                "gpu_peak_c": max((r["temp"] for r in allrows), default=None),
                "gpu_samples_above_85c": sum(r["temp"] > 85 for r in allrows),

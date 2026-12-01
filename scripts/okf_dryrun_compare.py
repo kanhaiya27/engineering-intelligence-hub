@@ -27,6 +27,8 @@ def analyse(path: Path):
     rows, raw_w, acc_w = [], [], []
     kept = dropped = dropped_invalid = dropped_wide = dropped_nocite = 0
     tags_total = tags_invalid = 0
+    wide_kind = {"module_source": 0, "doc_file": 0}
+    status = {}
     tag_level = True
     overflow_provider = overflow_budget = trimmed = 0
     for c in d["concepts"]:
@@ -51,6 +53,9 @@ def analyse(path: Path):
             tags_invalid += ch["tags_invalid"]
         elif ch:
             tag_level = False
+        for w in c["run"].get("width_rejections", []):
+            wide_kind["module_source" if w["ref"].split("#")[0].endswith(".py") else "doc_file"] += 1
+        status[rec["status"]] = status.get(rec["status"], 0) + 1
         reason = rec.get("reason") or ""
         overflow_provider += "num_ctx" in reason and "over token budget" not in reason
         overflow_budget += reason.startswith("over token budget")
@@ -69,7 +74,22 @@ def analyse(path: Path):
                      "peak_temp_c": c["peak_temp_c"], "thermal_slowdown": c["thermal_slowdown"],
                      "draft_ms": rec["draft_ms"], "cite_ms": rec["cite_ms"]})
     checked = kept + dropped
-    return {"label": d["label"], "model_digests": sorted({c["run"]["model_digest"] for c in d["concepts"]
+    strata = {}
+    if d.get("concepts_file"):
+        sample = json.loads(Path(d["concepts_file"]).read_text(encoding="utf-8"))
+        where = {cid: st["stratum"] for st in sample["strata_detail"] for cid in st["picked"]}
+        for c in d["concepts"]:
+            rec = c["run"]["concepts"][0]
+            ch = rec.get("check") or {}
+            st = strata.setdefault(str(where.get(rec["concept_id"])), {"concepts": 0, "kept": 0, "checked": 0,
+                                                                       "too_wide": 0, "status": {}})
+            st["concepts"] += 1
+            st["kept"] += ch.get("kept_sentences", 0)
+            st["checked"] += ch.get("kept_sentences", 0) + len(ch.get("dropped_sentences", []))
+            st["too_wide"] += ch.get("tags_too_wide", 0)
+            st["status"][rec["status"]] = st["status"].get(rec["status"], 0) + 1
+    return {"label": d["label"], "bundle": d.get("bundle", "eih"), "code": d.get("code"), "status": status,
+            "too_wide_by_kind": wide_kind, "by_stratum": strata, "model_digests": sorted({c["run"]["model_digest"] for c in d["concepts"]
                                                           if c["run"]["model_digest"]}),
             "concepts": rows, "overflow_refused_by_provider": overflow_provider,
             "overflow_refused_by_budget": overflow_budget, "concepts_trimmed_to_budget": trimmed,
@@ -97,7 +117,7 @@ def main():
                   f"acc_w={c['accepted_citation_widths']} peak={c['peak_temp_c']}")
             if c["reason"] and c["status"] == "failed":
                 print("     reason:", c["reason"])
-        for k in ("overflow_refused_by_provider", "overflow_refused_by_budget", "concepts_trimmed_to_budget",
+        for k in ("bundle", "code", "status", "too_wide_by_kind", "by_stratum", "overflow_refused_by_provider", "overflow_refused_by_budget", "concepts_trimmed_to_budget",
                   "raw_tag_widths", "accepted_citation_widths", "sentences_checked", "sentences_kept",
                   "dropped_invalid_citation", "dropped_too_wide", "dropped_no_citation",
                   "invalid_citation_rate_sentences", "tags_total", "tags_invalid", "invalid_citation_rate_tags",
