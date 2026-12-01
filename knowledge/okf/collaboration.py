@@ -18,6 +18,11 @@ The bundle on disk is the single shared knowledge store for people and agents. T
    the bundle, so it can never pass for verified knowledge.
 5. **Everything is audited**: every action is appended to an audit JSONL, and every
    change to the bundle gets a `log.md` entry (§9).
+6. **Research bundles are approve/reject only** (RQ9, ASK_ME Q5, WORK_PLAN C52). For the RQ9
+   research bundle (`settings.okf.research_bundle`, `eih_research`) and every bundle derived from
+   it (`eih_research_*`, e.g. the enriched arm) a person may only approve a proposal as it is or
+   reject it: approving with edits and direct human edits are refused, so research enrichment is
+   exactly what the model proposed and a person accepted.
 
 Proposals and the audit trail live outside the bundle directory (``<state_dir>``) so the
 bundle stays a plain, portable OKF tree.
@@ -128,12 +133,25 @@ def _refuse_computation_edit(kind: str, current: Optional[OKFDocument], fm: Dict
                                  f"(OKF §10.3); changed: {changed}")
 
 
+def is_research_bundle(name: str, research_bundle: Optional[str] = None) -> bool:
+    """True for the RQ9 research bundle and every bundle derived from it (`<research>_*`)."""
+    if research_bundle is None:
+        from core.config import settings
+
+        research_bundle = settings.okf.research_bundle
+    return name == research_bundle or name.startswith(f"{research_bundle}_")
+
+
 class KnowledgeWorkspace:
     """One bundle plus its proposal store, audit trail and change listeners."""
 
-    def __init__(self, bundle: OKFBundle, state_dir: Path | str, name: Optional[str] = None):
+    def __init__(self, bundle: OKFBundle, state_dir: Path | str, name: Optional[str] = None,
+                 approve_reject_only: Optional[bool] = None):
         self.bundle = bundle
         self.name = name or bundle.root.name
+        # Rule 6: decided from the bundle name unless the caller says so explicitly.
+        self.approve_reject_only = (is_research_bundle(self.name) if approve_reject_only is None
+                                    else bool(approve_reject_only))
         self.state_dir = Path(state_dir) / self.name
         self.proposals_dir = self.state_dir / "proposals"
         self.proposals_dir.mkdir(parents=True, exist_ok=True)
@@ -263,6 +281,10 @@ class KnowledgeWorkspace:
         edited_body: Optional[str] = None,
     ) -> Dict[str, Any]:
         _require_human(reviewer)
+        if self.approve_reject_only and (edited_frontmatter is not None or edited_body is not None):
+            self._audit("edit_refused", reviewer, {"proposal_id": pid, "path": "approve_with_edits"})
+            raise CollaborationError(f"bundle '{self.name}' is a research bundle: approve or reject only, no "
+                                     "reviewer edits (ASK_ME Q5, WORK_PLAN C52); reject with a note instead")
         p = self.get_proposal(pid)
         if p.status != PENDING:
             raise CollaborationError(f"proposal {pid} is {p.status}, not pending")
@@ -333,6 +355,10 @@ class KnowledgeWorkspace:
     ) -> Dict[str, Any]:
         """A person writes a concept directly (create when base_hash is None)."""
         _require_human(actor)
+        if self.approve_reject_only:
+            self._audit("edit_refused", actor, {"concept_id": concept_id, "path": "human_edit"})
+            raise CollaborationError(f"bundle '{self.name}' is a research bundle: approve or reject only, no "
+                                     "direct edits (ASK_ME Q5, WORK_PLAN C52)")
         cid = validate_concept_id(concept_id)
         current = self.bundle.get(cid)
         if current is None and base_hash is not None:

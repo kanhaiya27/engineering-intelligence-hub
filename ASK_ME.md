@@ -22,9 +22,9 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 - Before any E+OKF run, the bundle must be frozen: the manifest stores `okf.bundle_sha256`, and the
   run refuses to start if the bundle changed since then.
 
-## RQ9: OKF as a research question (WORK_PLAN C48, C49)
+## RQ9: OKF as a research question (WORK_PLAN C48, C49, C52)
 
-- None open (Q1–Q6 answered 2026-12-01; see Decided).
+- None open (Q1–Q6 answered 2026-12-01, N1 answered 2026-12-02; see Decided).
 
 ## Plan decisions still open (WORK_PLAN §4)
 
@@ -49,6 +49,17 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 
 ## Decided
 
+- 2026-12-02 (RQ9 navigation labels, WORK_PLAN C52): decided by **Avaneesh Kumar Verma**.
+  - [x] **N1 = union primary, intersection as sensitivity; both reported.** Each dev/val task has two
+    independent navigation labels. The reference "needed" set for navigation precision/recall is the
+    **union** of the two (needed by at least one reviewer) as the primary analysis, and the
+    **intersection** (needed by both) as a sensitivity analysis. Both are always reported
+    (`benchmark.nav_labels.reference_sets`, `review.py nav-reference`). Agreement (kappa) is computed
+    first, on the raw labels.
+  - [x] **Q3 scope confirmed:** "all dev/val tasks" means all dev/val tasks E+OKF will run on: the 36
+    pilot dev/val tasks now, and every new task approved into dev/val later (WORK_PLAN C30). The queue
+    is extendable (`review.py nav-extend`), and all of it is labelled before any E+OKF run.
+
 - 2026-12-01 (RQ9, WORK_PLAN C49): decided by **Aryan Gupta (guide) and Avaneesh Kumar Verma**. The guide
   answered Q1–Q6 and Avaneesh agreed.
   - [x] **Q1 = (a)**: RQ9 is added as an extra, exploratory question. E → E+OKF runs on dev/val first and is
@@ -59,6 +70,11 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
   - [x] **Q3 = as proposed, but ALL dev/val tasks are labelled (no subset)**. Two of the three reviewers label
     each task, blind to navigation output, before any E+OKF run, against the frozen bundle hash. A
     double-labelled set measures agreement.
+    - **Clarification (2026-12-02, WORK_PLAN C52; not a new decision):** Q3 is read strictly as "two
+      reviewers per task, all tasks". Every dev/val task (36: 24 dev, 12 val) gets two independent
+      labels from two of the three reviewers (seed 42, load-balanced: 24 labels per reviewer, 12 tasks
+      per pair). Because every task is double-labelled, the double-labelled set **is all tasks**:
+      agreement (kappa) is computed over all tasks, and there is no separate agreement subset.
   - [x] **Q4 = (b)**: the research bundle is built from wave-1 code only. The app keeps the full bundle.
   - [x] **Q5 = yes**: enrichment review for research is approve/reject only, with no reviewer edits.
   - [x] **Q6 = yes**: fix the token budget and the citation width before any real enrichment run.

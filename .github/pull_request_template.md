@@ -21,6 +21,10 @@
 - [ ] Systems A–E unchanged (prompt fixture test `test_a_to_e_and_routed_prompts_are_byte_identical_to_before_c45` passes)
 - [ ] No new system id; E+OKF configurations are manifest settings (`okf.arm`, `okf.navigation`)
 - [ ] No real experiment or enrichment run in this PR, or the run is listed with its manifest hash and bundle hash
+- [ ] Research bundle `eih_research` hash unchanged before and after the suite: `sha256:___`
+- [ ] Research enrichment review is approve/reject only (`tests/test_knowledge/test_okf_research_review.py` passes)
+- [ ] Navigation labels: queue not built / built against bundle `sha256:___`; labels recorded: ___ of ___ (2 per queued task; `nav-report` coverage: no dev/val task missing);
+      no label was made with navigation output visible
 
 ## Results & research integrity (if this PR reports numbers)
 

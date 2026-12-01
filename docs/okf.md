@@ -264,6 +264,13 @@ Tests: `tests/test_knowledge/test_okf_producer_sync.py` (`test_code_only_bundle_
 checks every file of the produced tree for a sentinel planted in the EIH docs and the contract).
 The research bundle is not frozen here: freezing (snapshot + manifest) comes after C51 and C52.
 
+**Review of research enrichment is approve/reject only (ASK_ME Q5, C52).** For `eih_research` and every
+`eih_research_*` bundle, `KnowledgeWorkspace.approve_reject_only` is on: approving with edits, direct
+human edits and direct creation are refused (API 400, audited as `edit_refused`), and the web UI hides
+those controls. A proposal is accepted exactly as the model wrote it or rejected with a note.
+Navigation labels for RQ9 are made against the producer-only bundle's hash (`benchmark/nav_labels.py`,
+`docs/REVIEW_GUIDE.md`); they live under `benchmark/` and never enter a bundle.
+
 ## 2f. RQ9 ablation harness and the navigation-off control (C51)
 
 ASK_ME Q2 = (a) (2026-12-01). One frozen manifest per configuration, all with the system id `system_e_okf` (no new

@@ -26,6 +26,8 @@ export interface Bundle {
   types: Record<string, number>
   pending_proposals: number
   default: boolean
+  /** RQ9 research bundle: proposals are approved as-is or rejected; no edits (ASK_ME Q5, C52). */
+  approve_reject_only?: boolean
 }
 
 export interface TreeNode {

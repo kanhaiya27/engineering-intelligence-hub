@@ -13,6 +13,15 @@ Lead commands:
   python scripts/review.py verify-key --batch <id> --key <path>  key holder: unlock blind rating
   python scripts/review.py import-existing --batch <id> --purpose calibration --ids a,b,c
         --drafted-by "<who wrote them>" [--assign all]           queue existing dev/val tasks
+
+Navigation labels (RQ9, WORK_PLAN C52; docs/REVIEW_GUIDE.md):
+  python scripts/review.py nav-next  --reviewer Sanvi            your next task + the bundle's concepts
+  python scripts/review.py nav-label <task_id> --reviewer Sanvi --concepts code/flask/src/flask/ctx.py,...
+  python scripts/review.py nav-label <task_id> --reviewer Sanvi --none --note "why"
+  python scripts/review.py nav-build [--dry-run]                 lead: queue ALL dev/val tasks, once
+  python scripts/review.py nav-extend [--dry-run]                lead: add tasks approved into dev/val later
+  python scripts/review.py nav-report | nav-kappa | nav-reference
+        lead: progress + coverage / agreement (all tasks) / union + intersection reference sets
 """
 
 from __future__ import annotations
@@ -58,6 +67,32 @@ def show(batch, item, store: ReviewStore) -> str:
     return "\n".join(out)
 
 
+def show_nav(task, q, store) -> str:
+    """A navigation-label task: the task and the bundle's concepts. Never any navigation output."""
+    from knowledge.okf.bundle import OKFBundle
+
+    b = OKFBundle(store.bundle_root(q.bundle))
+    out = [
+        "=" * 78,
+        f"NAVIGATION LABEL {task.task_id}   split {task.split}   labelled by 2 people, independently (blind)",
+        f"bundle {q.bundle} @ {q.bundle_sha256}",
+        f"repository {task.repository}   stage={task.sdlc_stage}  type={task.task_type}",
+        "-" * 78, "QUESTION", task.query, "", "REFERENCE ANSWER", task.reference_answer,
+    ]
+    if task.cited_evidence:
+        out += ["", "THE TASK CITES"] + [f"  - {e}" for e in task.cited_evidence]
+    out += ["", f"CONCEPTS OF {task.repository} IN THE BUNDLE ({len(task.candidates)}; open "
+            f"okf_bundles/{q.bundle}/<id>.md to read one; any other concept id of the bundle is also accepted)"]
+    for cid in task.candidates:
+        c = b.get(cid)
+        desc = " ".join((c.doc.description or "").split()) if c else ""
+        out.append(f"  {cid}" + (f"   - {desc[:110]}" if desc else ""))
+    out += ["-" * 78,
+            "Mark every concept a person would need to read to answer the question (not merely related ones).",
+            f"Then:  nav-label {task.task_id} --concepts <id>,<id>   |   nav-label {task.task_id} --none --note \"why\""]
+    return "\n".join(out)
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--root", default=None, help=argparse.SUPPRESS)
@@ -97,6 +132,23 @@ def main(argv=None) -> int:
     imp.add_argument("--drafted-by", required=True)
     imp.add_argument("--requested-by", default=None)
     imp.add_argument("--assign", default="", help="comma list of reviewers, or 'all'")
+    nn = sub.add_parser("nav-next")
+    nn.add_argument("--reviewer", required=True)
+    nl = sub.add_parser("nav-label")
+    nl.add_argument("task_id")
+    nl.add_argument("--reviewer", required=True)
+    nl.add_argument("--concepts", default="", help="comma list of needed concept ids")
+    nl.add_argument("--none", action="store_true", help="no concept of the bundle is needed")
+    nl.add_argument("--note", default=None)
+    nl.add_argument("--minutes", type=float, default=None, help="time spent, if you did not use `nav-next`")
+    nb = sub.add_parser("nav-build")
+    nb.add_argument("--bundle", default=None, help="default: settings.okf.research_bundle (eih_research)")
+    nb.add_argument("--dry-run", action="store_true", help="print the assignment, write nothing")
+    ne = sub.add_parser("nav-extend")
+    ne.add_argument("--dry-run", action="store_true", help="print what would be added, write nothing")
+    sub.add_parser("nav-report")
+    sub.add_parser("nav-kappa")
+    sub.add_parser("nav-reference")
     args = p.parse_args(argv)
 
     for stream in (sys.stdout, sys.stderr):   # Windows consoles default to cp1252
@@ -164,6 +216,74 @@ def main(argv=None) -> int:
                     print(f"{key:28} {val}")
                 if rep["reject_alert"]:
                     print("\nALERT: reject rate above 30% - fix the drafting prompt; do not loosen approval.")
+        elif args.cmd.startswith("nav-"):
+            from collections import Counter
+
+            from benchmark import retrieval_labels as rl
+            from benchmark.nav_labels import (
+                NavLabelStore, agreement, build_queue, coverage, extend_queue, load_dev_val, reference_sets,
+            )
+
+            def dev_val():   # pilot dev/val + new tasks approved into dev/val (WORK_PLAN C30)
+                return load_dev_val(rl.TASKS_PATH, rl.SPLITS_PATH, review_store=store)
+
+            ns = NavLabelStore(Path(args.root)) if args.root else NavLabelStore()
+            if args.cmd == "nav-next":
+                task = ns.next_task(args.reviewer)
+                if not task:
+                    print("No navigation labels left for you.")
+                    return 0
+                q = ns.check_bundle()
+                ns.start(args.reviewer, task.task_id, q.bundle_sha256)
+                print(show_nav(task, q, ns))
+            elif args.cmd == "nav-label":
+                s = ns.session(args.reviewer)
+                q = ns.queue()
+                # the hash the reviewer was shown (nav-next); without a timer, the queue's own hash
+                sha = s["bundle_sha256"] if s and s.get("task_id") == args.task_id else q.bundle_sha256
+                rec = ns.label(args.task_id, args.reviewer, args.concepts.split(","), sha, none_needed=args.none,
+                               note=args.note, minutes=args.minutes)
+                what = "no concept needed" if rec.none_needed else f"{len(rec.needed)} concept(s)"
+                print(f"Recorded: {rec.reviewer} labelled {rec.task_id} ({what}, {rec.minutes_spent} min) "
+                      f"against {rec.bundle_sha256[:19]}.")
+            elif args.cmd == "nav-build":
+                from core.config import settings
+
+                bundle = args.bundle or settings.okf.research_bundle
+                tasks, split_of = dev_val()
+                q = build_queue(bundle, ns.bundle_root(bundle), tasks, split_of, store.reviewers())
+                print(f"{len(q.tasks)} dev/val tasks, {len(q.tasks) * q.reviewers_per_task} labels, bundle "
+                      f"{q.bundle} @ {q.bundle_sha256} ({q.concept_count} concepts), seed {q.seed}")
+                print("per reviewer:", dict(Counter(r for t in q.tasks for r in t.assigned_to)))
+                print("per pair:", {" + ".join(k): v for k, v in Counter(tuple(t.assigned_to) for t in q.tasks).items()})
+                if not args.dry_run:
+                    print(f"Wrote {ns.save_queue(q)}")
+            elif args.cmd == "nav-extend":
+                q = ns.check_bundle()
+                tasks, split_of = dev_val()
+                ext, added = extend_queue(q, ns.bundle_root(q.bundle), tasks, split_of, q.reviewers)
+                if not added:
+                    print(f"Nothing to add: all {len(q.tasks)} dev/val tasks are queued.")
+                    return 0
+                new = ext.tasks[len(q.tasks):]
+                print(f"{len(added)} task(s) to add (round {new[0].added_in}): {', '.join(added)}")
+                print("pairs:", {t.task_id: " + ".join(t.assigned_to) for t in new})
+                print("labels per reviewer after:", dict(Counter(r for t in ext.tasks for r in t.assigned_to)))
+                if not args.dry_run:
+                    print(f"Wrote {ns.save_extension(ext)}")
+            elif args.cmd == "nav-report":
+                rep = ns.progress()
+                tasks, split_of = dev_val()
+                rep["coverage"] = coverage(ns.queue(), tasks, split_of)
+                print(json.dumps(rep, indent=2))
+                if rep["coverage"]["not_in_queue"]:
+                    print("\nNOT ALL dev/val tasks are queued: run `review.py nav-extend` (ASK_ME Q3: all tasks).")
+                if rep["coverage"]["changed_since_queued"]:
+                    print("\nSome queued tasks changed after queueing; their labels were made on the old text.")
+            elif args.cmd == "nav-reference":
+                print(json.dumps(reference_sets(ns), indent=2))
+            else:
+                print(json.dumps(agreement(ns), indent=2))
         elif args.cmd == "kappa":
             print(json.dumps(calibration_agreement(store, args.batch_id), indent=2))
         elif args.cmd == "import-existing":
