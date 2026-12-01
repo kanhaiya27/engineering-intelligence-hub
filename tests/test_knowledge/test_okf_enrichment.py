@@ -540,3 +540,112 @@ def test_real_tokenizer_budget_fits_fastapi_applications_py(tmp_path):
         n = counter.count(model, [{"role": "system", "content": req.system_prompt},
                                   {"role": "user", "content": req.prompt}])
         assert n + 2048 <= 12288
+    # C50a: the cite prompt that fits is the one with the 40-line block headers rendered.
+    cite_req = next(r for r in llm.requests if r.system_prompt.startswith("You add citations"))
+    code = [(a, b) for p, a, b, kind in _headers(cite_req.prompt)
+            if p == "fastapi/fastapi/applications.py" and kind == "code"]
+    assert len(code) >= 2 and code[0][0] == 1 and all(b - a + 1 <= 40 for a, b in code)
+    assert all(n2[0] == n1[1] + 1 for n1, n2 in zip(code, code[1:]))
+    assert all(b - a + 1 <= 40 for p, a, b, kind in _headers(cite_req.prompt) if kind in ("code", "docstring"))
+
+
+# ---------------------------------------------------------------------- C50a: module source in cap-sized blocks
+
+_HDR = __import__("re").compile(r"^\[src:([^\]#]+)#L(\d+)-L(\d+)\] \((\w+)\)$", __import__("re").M)
+
+
+def _headers(prompt: str):
+    return [(m.group(1), int(m.group(2)), int(m.group(3)), m.group(4)) for m in _HDR.finditer(prompt)]
+
+
+def test_code_blocks_headers_are_correct_last_block_shorter_none_wider_than_cap():
+    from knowledge.okf.enrichment import code_blocks
+
+    blocks = code_blocks(SourceSpan("r", "p.py", 1, 95, "code"), 40)
+    assert [b.ref for b in blocks] == ["r/p.py#L1-L40", "r/p.py#L41-L80", "r/p.py#L81-L95"]
+    assert [b.end - b.start + 1 for b in blocks] == [40, 40, 15]          # only the last is shorter
+    assert all(b.kind == "code" for b in blocks)
+    # Contiguous and exact cover, also from a start other than 1 and after a budget cut (1-254).
+    for start, end in ((1, 95), (5, 50), (1, 254), (1, 80), (7, 7)):
+        bl = code_blocks(SourceSpan("r", "p.py", start, end, "code"), 40)
+        assert bl[0].start == start and bl[-1].end == end
+        assert all(b.end - b.start + 1 <= 40 for b in bl)
+        assert all(nxt.start == cur.end + 1 for cur, nxt in zip(bl, bl[1:]))
+        assert all(b.end - b.start + 1 == 40 for b in bl[:-1])
+    assert [b.ref for b in code_blocks(SourceSpan("r", "p.py", 1, 254, "code"), 40)][-1] == "r/p.py#L241-L254"
+    assert [b.ref for b in code_blocks(SourceSpan("r", "p.py", 1, 80, "code"), 40)] == ["r/p.py#L1-L40", "r/p.py#L41-L80"]
+    assert code_blocks(SourceSpan("r", "p.py", 1, 400, "code"), None) == [SourceSpan("r", "p.py", 1, 400, "code")]
+
+
+def test_cite_prompt_shows_the_module_source_in_blocks_with_their_own_headers(env):
+    llm = FakeLLM()
+    rec = _enricher(env, llm, max_citation_lines=4).run(concept_ids=[UTIL_ID], dry_run=True).concepts[0]
+    cite_req = next(r for r in llm.requests if r.system_prompt.startswith("You add citations"))
+    code = [(a, b) for p, a, b, kind in _headers(cite_req.prompt) if p == "demo/pkg/util.py" and kind == "code"]
+    assert code == [(1, 4), (5, 8), (9, 10)]                               # util.py has 10 lines
+    assert "[src:demo/pkg/util.py#L1-L10] (code)" not in cite_req.prompt
+    # Every module-source header (code and docstring) is within the cap; the numbered lines follow each header.
+    assert all(b - a + 1 <= 4 for p, a, b, kind in _headers(cite_req.prompt) if kind in ("code", "docstring"))
+    assert "[src:demo/pkg/util.py#L5-L8] (code)\n   5|" in cite_req.prompt
+    # The draft pass is unchanged: the code as one numbered listing, no headers.
+    draft_req = next(r for r in llm.requests if r.system_prompt.startswith("You document"))
+    assert "[src:" not in draft_req.prompt
+    # The budget record lists the blocks as shown, and the checker accepted citations inside them.
+    assert {"demo/pkg/util.py#L1-L4", "demo/pkg/util.py#L5-L8", "demo/pkg/util.py#L9-L10"} <= set(rec.budget["cite"]["spans_shown"])
+    assert "demo/pkg/util.py#L9-L10" in rec.check["citations"]
+
+
+def test_citation_across_adjacent_blocks_is_accepted_and_the_cap_still_rejects(env):
+    from knowledge.okf.enrichment import code_blocks
+
+    shown = code_blocks(SourceSpan("demo", "pkg/util.py", 1, 10, "code"), 4)
+    chk = CitationChecker(env["sources"], env["ws"].bundle, shown, max_lines=4)
+    assert chk.citation_problem("demo", "pkg/util.py", 3, 6) is None        # 4 lines, crosses L4/L5, all shown
+    assert chk.citation_problem("demo", "pkg/util.py", 3, 7).startswith("too wide: ")   # 5 > 4: still rejected
+    assert chk.citation_problem("demo", "pkg/util.py", 1, 10).startswith("too wide: ")
+    gap = [SourceSpan("demo", "pkg/util.py", 1, 4, "code"), SourceSpan("demo", "pkg/util.py", 9, 10, "code")]
+    chk = CitationChecker(env["sources"], env["ws"].bundle, gap, max_lines=4)
+    assert "not inside any excerpt" in chk.citation_problem("demo", "pkg/util.py", 4, 5)   # line 5 never shown
+
+
+def test_token_budget_holds_with_the_block_headers_included(env):
+    """The headers cost tokens: the counted prompt is the rendered one (with every header) and fits."""
+    full = _enricher(env, max_citation_lines=3).run(concept_ids=[UTIL_ID], dry_run=True).concepts[0]
+    plain = _enricher(env, max_citation_lines=None).run(concept_ids=[UTIL_ID], dry_run=True).concepts[0]
+    assert full.budget["cite"]["tokens_full"] > plain.budget["cite"]["tokens_full"]   # headers are counted
+
+    counter, llm = FakeCounter(), FakeLLM()
+    e = _enricher(env, llm, token_counter=counter, max_citation_lines=3)
+    e.prompt_budget = full.budget["cite"]["tokens_full"] - 1
+    rec = e.run(concept_ids=[UTIL_ID], dry_run=True).concepts[0]
+    cite = rec.budget["cite"]
+    assert cite["trimmed"] is True and cite["tokens_sent"] <= e.prompt_budget
+    cite_req = next(r for r in llm.requests if r.system_prompt.startswith("You add citations"))
+    sent = counter.count(e.model_id, [{"role": "system", "content": cite_req.system_prompt},
+                                      {"role": "user", "content": cite_req.prompt}])
+    assert sent == cite["tokens_sent"] <= e.prompt_budget
+    # The shown code is a prefix of the module, in blocks of at most 3 lines, exactly as rendered.
+    code = [(a, b) for p, a, b, kind in _headers(cite_req.prompt) if p == "demo/pkg/util.py" and kind == "code"]
+    assert code[0][0] == 1 and all(b - a + 1 <= 3 for a, b in code) and code[-1][1] < 10
+    assert [f"demo/pkg/util.py#L{a}-L{b}" for a, b in code] == [
+        s for s in cite["spans_shown"] if s.startswith("demo/pkg/util.py#") and s not in
+        {f"demo/pkg/util.py#L{x}-L{y}" for _, x, y, k in _headers(cite_req.prompt) if k == "docstring"}]
+
+
+def test_empty_module_is_skipped_without_a_model_call(env, tmp_path):
+    """An empty module (0 lines, e.g. fastapi/openapi/__init__.py) crashed prompt building before C50a."""
+    repo = env["repo"]
+    (repo / "pkg" / "empty.py").write_text("", encoding="utf-8")
+    run_git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)  # noqa: E731
+    run_git("add", "-A")
+    run_git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "empty")
+    sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    entry = dict(env["entry"], selected_commit=sha)
+    write_produced(env["ws"].bundle, produce_repository(entry, repo, "2026-12-01T00:00:00Z"))
+    env["ws"].bundle.reload()
+    llm = FakeLLM()
+    sources = {"demo": PinnedSource("demo", repo, sha)}
+    e = OKFEnricher(env["ws"], llm, sources, meter_factory=FakeMeter, token_counter=FakeCounter())
+    rec = e.run(concept_ids=["code/demo/pkg/empty.py"], dry_run=True).concepts[0]
+    assert rec.status == "skipped" and rec.reason == "pkg/empty.py is empty at the pinned commit"
+    assert llm.requests == []

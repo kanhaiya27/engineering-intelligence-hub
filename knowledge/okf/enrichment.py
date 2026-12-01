@@ -42,6 +42,10 @@ If no *L* fits, or the prompt cannot be counted, the concept fails without a mod
 ``max_citation_lines`` lines (``EIH_OKF_ENRICHMENT_MAX_CITATION_LINES``, default 40). A wider tag is
 rejected, not split (a split range would not be more specific), so its sentence is dropped. Every
 rejection is listed in the concept's check report and in the run report's ``width_rejections``.
+**C50a:** in pass 2 the module source (code and docstring excerpts) is shown in consecutive blocks of at
+most ``max_citation_lines`` lines, each with its own ``[src:…#La-Lb]`` header, so a header the model copies
+is already within the cap (the 2026-12-01 dry run showed the 7B copying a whole ``#L1-L400`` header). A
+citation is accepted if every cited line was shown, also across two adjacent blocks; the cap still applies.
 
 Model and call options: the fixed model in ``configs/inference.yaml`` (the 7B); temperature and
 output limit from that file only. Tokens and latency are logged per concept; GPU energy per batch
@@ -85,6 +89,7 @@ DOC_WINDOW = (8, 12)        # lines before / after a doc hit
 MAX_TERMS = 8
 DOC_GLOBS = ("*.md", "*.rst", "*.txt")
 DEFAULT_MAX_CITATION_LINES = 40  # widest cited range accepted; overridable (core.config OKFSettings)
+MODULE_SOURCE_KINDS = ("code", "docstring")  # excerpts of the module itself; split into cap-sized blocks (C50a)
 
 # The project's benchmark package (questions, answers, retrieval labels, splits): never read.
 _FORBIDDEN_DIR = "benchmark"
@@ -221,6 +226,31 @@ class SourceSpan:
         return repo == self.repo and path == self.path and self.start <= a <= b <= self.end
 
 
+def code_blocks(span: SourceSpan, size: Optional[int]) -> List[SourceSpan]:
+    """Split an excerpt into consecutive blocks of at most ``size`` lines (C50a).
+
+    Pass 2 shows each block under its own ``[src:…#La-Lb]`` header, so a header the model copies is
+    already no wider than the citation cap. Blocks are contiguous and cover the span exactly; only the
+    last one may be shorter. ``size`` None (no cap) keeps the span whole.
+    """
+    if not size or span.end - span.start + 1 <= size:
+        return [span]
+    return [replace(span, start=a, end=min(a + size - 1, span.end)) for a in range(span.start, span.end + 1, size)]
+
+
+def _covered(spans: Sequence[SourceSpan], repo: str, path: str, a: int, b: int) -> bool:
+    """True if lines a..b of repo/path were all shown: inside one span, or across contiguous/overlapping
+    spans of that file (e.g. two adjacent code blocks). For a single excerpt this is ``SourceSpan.contains``."""
+    ivs = sorted((s.start, s.end) for s in spans if s.repo == repo and s.path == path)
+    merged: List[List[int]] = []
+    for s, e in ivs:
+        if merged and s <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([s, e])
+    return any(s <= a <= b <= e for s, e in merged)
+
+
 # ---------------------------------------------------------------------- checker
 
 
@@ -271,7 +301,7 @@ class CitationChecker:
             return f"lines {a}-{b} outside {repo}/{path} (1-{len(lines)}) at {src.sha[:12]}"
         if self.max_lines and b - a + 1 > self.max_lines:
             return f"{TOO_WIDE}: {repo}/{path}#L{a}-L{b} covers {b - a + 1} lines > max {self.max_lines}"
-        if not any(s.contains(repo, path, a, b) for s in self.offered):
+        if not _covered(self.offered, repo, path, a, b):
             return f"{repo}/{path}#L{a}-L{b} is not inside any excerpt the model was shown"
         return None
 
@@ -583,6 +613,9 @@ class OKFEnricher:
         if lines is None:
             rec.status, rec.reason = "skipped", f"{path} not found at the pinned commit"
             return rec
+        if not lines:  # nothing to describe or cite (found 2026-12-01: an empty __init__.py crashed pass 1)
+            rec.status, rec.reason = "skipped", f"{path} is empty at the pinned commit"
+            return rec
         base_hash = c.doc.content_hash()
 
         code_span = SourceSpan(repo_id, path, 1, max(1, min(len(lines), MAX_CODE_LINES)), "code")
@@ -597,8 +630,12 @@ class OKFEnricher:
             draft, r1 = self._call(DRAFT_SYSTEM, draft_prompt)
             rec.draft_input_tokens, rec.draft_output_tokens, rec.draft_ms = r1
             planned = [code_span] + doc_spans + self._doc_excerpts(src, terms)
+            # C50a: the module source (code and docstring excerpts) goes to pass 2 in blocks of at most
+            # max_citation_lines lines, each with its own [src:…#La-Lb] header; the budget cuts first, then
+            # splits, then counts (so the headers are counted). Doc-file excerpts are not module source: kept whole.
             cite_prompt, spans, rec.budget["cite"] = self._fit(
-                cite_sys, lambda sp: self._cite_prompt(c, draft, sp, src), planned)
+                cite_sys, lambda sp: self._cite_prompt(c, draft, sp, src), planned,
+                expand=self._module_blocks)
             cited, r2 = self._call(cite_sys, cite_prompt)
             rec.cite_input_tokens, rec.cite_output_tokens, rec.cite_ms = r2
         except PromptBudgetError as exc:
@@ -650,21 +687,31 @@ class OKFEnricher:
             raise PromptBudgetError(f"no tokenizer for {self.model_id}: refusing to send a prompt that cannot be counted")
         return int(n)
 
-    def _fit(self, system: str, build: Callable[[List[SourceSpan]], str], spans: List[SourceSpan]
+    def _module_blocks(self, spans: Sequence[SourceSpan]) -> List[SourceSpan]:
+        """Code and docstring excerpts split into blocks of at most max_citation_lines lines (C50a)."""
+        return [b for s in spans
+                for b in (code_blocks(s, self.max_citation_lines) if s.kind in MODULE_SOURCE_KINDS else [s])]
+
+    def _fit(self, system: str, build: Callable[[List[SourceSpan]], str], spans: List[SourceSpan],
+             expand: Optional[Callable[[List[SourceSpan]], List[SourceSpan]]] = None
              ) -> Tuple[str, List[SourceSpan], Dict[str, Any]]:
         """Return (prompt, spans as shown, budget record) with prompt tokens <= self.prompt_budget.
 
         If the full prompt is too long, every span is cut to its first L lines, with the largest L that
         fits (binary search; tokens grow with L). Raises PromptBudgetError if even L = 1 does not fit.
+        ``expand`` maps the (cut) spans to the spans actually rendered, e.g. the code excerpt split into
+        40-line blocks (C50a); ``build`` gets the expanded spans, so every block header is counted.
         """
-        full = build(spans)
+        expand = expand or (lambda s: s)
+        planned = expand(spans)
+        full = build(planned)
         n_full = self._count(system, full)
         info: Dict[str, Any] = {"budget_tokens": self.prompt_budget, "max_output_tokens": self.cfg.max_output_tokens,
                                 "num_ctx": self.cfg.num_ctx, "tokens_full": n_full, "tokens_sent": n_full,
                                 "trimmed": False, "line_cap": None,
-                                "spans_planned": [s.ref for s in spans], "spans_shown": [s.ref for s in spans]}
+                                "spans_planned": [s.ref for s in planned], "spans_shown": [s.ref for s in planned]}
         if n_full <= self.prompt_budget:
-            return full, spans, info
+            return full, planned, info
 
         def capped(cap: int) -> List[SourceSpan]:
             return [replace(s, end=min(s.end, s.start + cap - 1)) for s in spans]
@@ -673,7 +720,7 @@ class OKFEnricher:
         best: Optional[Tuple[int, str, List[SourceSpan], int]] = None
         while lo <= hi:
             mid = (lo + hi) // 2
-            cand = capped(mid)
+            cand = expand(capped(mid))
             prompt = build(cand)
             n = self._count(system, prompt)
             if n <= self.prompt_budget:
