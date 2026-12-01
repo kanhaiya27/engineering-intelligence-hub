@@ -19,6 +19,16 @@ Layout of the produced bundle::
     eih/api/<operation>.md                       type: API Endpoint   (frozen contract v1)
     eih/docs/<name>.md                           type: Project Document
 
+Sources (``produce_eih_bundle(source=...)``):
+
+* ``full`` (default, the app's ``eih`` bundle): wave repositories + the API contract + EIH's
+  project documents.
+* ``code-only`` (the research bundle for RQ9, ASK_ME Q4 = (b), WORK_PLAN C50): the wave
+  repositories only (``repositories/`` and ``code/``). No EIH project document and no EIH API
+  contract enters it: they describe EIH, not the benchmark repositories, and are a possible
+  leakage path. It must be built into its own bundle directory; the producer refuses to add
+  code-only output to a bundle that already holds anything else.
+
 A re-run rewrites only concepts it owns (``generated.by`` starting with the producer
 name) and never touches a concept a person or an approved proposal wrote (including approved
 enrichment, ``generated.by: eih_enrichment/<model>``), or any concept with a ``verified`` entry.
@@ -303,28 +313,60 @@ def write_produced(bundle: OKFBundle, concepts: List[ProducedConcept]) -> Produc
     return rep
 
 
+SOURCE_FULL = "full"
+SOURCE_CODE_ONLY = "code-only"
+SOURCES = (SOURCE_FULL, SOURCE_CODE_ONLY)
+# Concept-id prefixes a code-only (research) bundle may contain: repositories and their modules.
+CODE_ONLY_PREFIXES = ("repositories/", "code/")
+
+
+class CodeOnlyViolation(RuntimeError):
+    """A code-only research bundle would contain something other than wave-repository code."""
+
+
+def is_code_only_concept(concept_id: str) -> bool:
+    return concept_id.startswith(CODE_ONLY_PREFIXES)
+
+
 def produce_eih_bundle(bundle_dir: Path, project_root: Path, registry_path: Path, cache_dir: Path,
-                       wave: int = 1, docs: Optional[List[Path]] = None) -> Tuple[OKFBundle, ProduceReport]:
+                       wave: int = 1, docs: Optional[List[Path]] = None,
+                       source: str = SOURCE_FULL) -> Tuple[OKFBundle, ProduceReport]:
+    if source not in SOURCES:
+        raise ValueError(f"source must be one of {SOURCES}, not {source!r}")
+    if source == SOURCE_CODE_ONLY and docs:
+        raise CodeOnlyViolation("a code-only bundle takes no project documents")
     bundle_dir.mkdir(parents=True, exist_ok=True)
     bundle = OKFBundle(bundle_dir)
+    if source == SOURCE_CODE_ONLY:
+        foreign = sorted(cid for cid in bundle.concepts if not is_code_only_concept(cid))
+        if foreign:
+            raise CodeOnlyViolation(f"{bundle_dir} already holds {len(foreign)} non-code concepts (e.g. {foreign[0]}); "
+                                    "build the code-only research bundle into its own directory")
     now = utc_now_iso()
     registry = yaml.safe_load(registry_path.read_text(encoding="utf-8"))
     concepts: List[ProducedConcept] = []
     for e in registry["repositories"]:
         if e.get("wave") == wave and (cache_dir / e["repo_id"] / ".git").exists():
             concepts += produce_repository(e, cache_dir / e["repo_id"], now)
-    contract = project_root / "docs" / "api" / "openapi-v1.json"
-    if contract.exists():
-        concepts += produce_api_contract(contract, now)
-    concepts += produce_project_docs(docs or [], project_root, now)
+    if source == SOURCE_FULL:
+        contract = project_root / "docs" / "api" / "openapi-v1.json"
+        if contract.exists():
+            concepts += produce_api_contract(contract, now)
+        concepts += produce_project_docs(docs or [], project_root, now)
+    else:
+        stray = [pc.concept_id for pc in concepts if not is_code_only_concept(pc.concept_id)]
+        if stray:  # defensive: produce_repository only emits repositories/ and code/
+            raise CodeOnlyViolation(f"code-only run produced non-code concepts: {stray[:3]}")
     rep = write_produced(bundle, concepts)
     # Every run is logged (§9), also one that changed nothing, so log.md shows when the bundle
     # was last checked against its sources and not only when it last changed.
     skipped = f", {len(rep.skipped_not_owned)} skipped (not the producer's)" if rep.skipped_not_owned else ""
     errors = f", {len(rep.errors)} failed" if rep.errors else ""
+    what = (f"wave-{wave} repositories, the API contract and {len(docs or [])} project documents"
+            if source == SOURCE_FULL else
+            f"wave-{wave} repositories only (code-only research bundle: no EIH project documents, no API contract)")
     bundle.append_log([f"**{'Update' if rep.written else 'Check'}**: `{ACTOR}` wrote {len(rep.written)} concepts "
-                       f"({len(rep.unchanged)} unchanged{skipped}{errors}) from wave-{wave} repositories, "
-                       f"the API contract and {len(docs or [])} project documents."])
+                       f"({len(rep.unchanged)} unchanged{skipped}{errors}) from {what}."])
     bundle.regenerate_indexes()
     bundle.reload()
     return bundle, rep

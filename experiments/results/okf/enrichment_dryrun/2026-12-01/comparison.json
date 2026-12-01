@@ -1,0 +1,654 @@
+[
+  {
+    "label": "before_ungated",
+    "model_digests": [
+      "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+    ],
+    "concepts": [
+      {
+        "concept": "_.github/actions/comment-docs-preview-in-pr/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 2071,
+        "cite_prompt_tokens_ollama": 4921,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 9,
+        "dropped": 10,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 8,
+          "min": 2,
+          "median": 4.0,
+          "max": 69,
+          "over_40": 1,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          69,
+          6,
+          4,
+          4,
+          7,
+          2,
+          2
+        ],
+        "peak_temp_c": 87.33,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 137259.7,
+        "cite_ms": 18863.3
+      },
+      {
+        "concept": "_.github/actions/notify-translations/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 8992,
+        "cite_prompt_tokens_ollama": 7441,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 11,
+        "dropped": 6,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 10,
+          "min": 2,
+          "median": 4.5,
+          "max": 400,
+          "over_40": 1,
+          "ge_100": 1
+        },
+        "accepted_citation_widths": [
+          400,
+          10,
+          6,
+          8,
+          7,
+          2,
+          2,
+          3,
+          2,
+          2
+        ],
+        "peak_temp_c": 86.85,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 18369.4,
+        "cite_ms": 21954.5
+      },
+      {
+        "concept": "_.github/actions/people/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 9656,
+        "cite_prompt_tokens_ollama": 7133,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 11,
+        "dropped": 2,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 11,
+          "min": 400,
+          "median": 400,
+          "max": 400,
+          "over_40": 11,
+          "ge_100": 11
+        },
+        "accepted_citation_widths": [
+          400
+        ],
+        "peak_temp_c": 86.62,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 15603.7,
+        "cite_ms": 17495.3
+      },
+      {
+        "concept": "fastapi/_compat.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 7498,
+        "cite_prompt_tokens_ollama": 5883,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 10,
+        "dropped": 2,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 10,
+          "min": 400,
+          "median": 400.0,
+          "max": 400,
+          "over_40": 10,
+          "ge_100": 10
+        },
+        "accepted_citation_widths": [
+          400
+        ],
+        "peak_temp_c": 86.23,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 17758.1,
+        "cite_ms": 19295.6
+      },
+      {
+        "concept": "fastapi/applications.py",
+        "attempt": 0,
+        "status": "failed",
+        "reason": "model call failed: Prompt is 11967 tokens + 2048 output tokens > num_ctx 12288 for qwen2.5-coder:7b; Ollama would silently truncate it. Shorten the evidence or ",
+        "draft_prompt_tokens_ollama": 5821,
+        "cite_prompt_tokens_ollama": 0,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 0,
+        "dropped": 0,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 0
+        },
+        "accepted_citation_widths": [],
+        "peak_temp_c": 83.14,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 13274.3,
+        "cite_ms": 0.0
+      }
+    ],
+    "overflow_refused_by_provider": 1,
+    "overflow_refused_by_budget": 0,
+    "concepts_trimmed_to_budget": 0,
+    "raw_tag_widths": {
+      "n": 39,
+      "min": 2,
+      "median": 400,
+      "max": 400,
+      "over_40": 23,
+      "ge_100": 22
+    },
+    "accepted_citation_widths": {
+      "n": 19,
+      "min": 2,
+      "median": 6,
+      "max": 400,
+      "over_40": 4,
+      "ge_100": 3
+    },
+    "sentences_checked": 61,
+    "sentences_kept": 41,
+    "sentences_dropped": 20,
+    "dropped_invalid_citation": 0,
+    "dropped_too_wide": 0,
+    "dropped_no_citation": 20,
+    "invalid_citation_rate_sentences": 0.0,
+    "tags_total": null,
+    "tags_invalid": null,
+    "invalid_citation_rate_tags": null,
+    "gpu": {
+      "gpu_samples": 72,
+      "gpu_peak_c": 87.33,
+      "gpu_samples_above_85c": 14,
+      "thermal_slowdown_samples": 20
+    },
+    "events": []
+  },
+  {
+    "label": "before",
+    "model_digests": [
+      "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+    ],
+    "concepts": [
+      {
+        "concept": "_.github/actions/comment-docs-preview-in-pr/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 2071,
+        "cite_prompt_tokens_ollama": 4921,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 9,
+        "dropped": 10,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 8,
+          "min": 2,
+          "median": 4.0,
+          "max": 69,
+          "over_40": 1,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          69,
+          6,
+          4,
+          4,
+          7,
+          2,
+          2
+        ],
+        "peak_temp_c": 81.3,
+        "thermal_slowdown": [],
+        "draft_ms": 21756.0,
+        "cite_ms": 17749.7
+      },
+      {
+        "concept": "_.github/actions/notify-translations/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 8992,
+        "cite_prompt_tokens_ollama": 7443,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 10,
+        "dropped": 6,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 9,
+          "min": 2,
+          "median": 6,
+          "max": 400,
+          "over_40": 2,
+          "ge_100": 2
+        },
+        "accepted_citation_widths": [
+          400,
+          7,
+          6,
+          6,
+          3,
+          2,
+          4
+        ],
+        "peak_temp_c": 83.54,
+        "thermal_slowdown": [],
+        "draft_ms": 13030.1,
+        "cite_ms": 20412.5
+      },
+      {
+        "concept": "_.github/actions/people/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 9656,
+        "cite_prompt_tokens_ollama": 7147,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 7,
+        "dropped": 7,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 7,
+          "min": 2,
+          "median": 12,
+          "max": 400,
+          "over_40": 3,
+          "ge_100": 3
+        },
+        "accepted_citation_widths": [
+          400,
+          4,
+          2,
+          149,
+          12,
+          12
+        ],
+        "peak_temp_c": 83.62,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 9513.1,
+        "cite_ms": 18155.8
+      },
+      {
+        "concept": "fastapi/_compat.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 7498,
+        "cite_prompt_tokens_ollama": 5849,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 10,
+        "dropped": 2,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 5,
+          "min": 400,
+          "median": 400,
+          "max": 400,
+          "over_40": 5,
+          "ge_100": 5
+        },
+        "accepted_citation_widths": [
+          400
+        ],
+        "peak_temp_c": 83.99,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 11992.3,
+        "cite_ms": 15425.0
+      },
+      {
+        "concept": "fastapi/applications.py",
+        "attempt": 0,
+        "status": "failed",
+        "reason": "model call failed: Prompt is 11995 tokens + 2048 output tokens > num_ctx 12288 for qwen2.5-coder:7b; Ollama would silently truncate it. Shorten the evidence or ",
+        "draft_prompt_tokens_ollama": 5821,
+        "cite_prompt_tokens_ollama": 0,
+        "cite_prompt_tokens_counted": null,
+        "cite_prompt_tokens_full": null,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 0,
+        "dropped": 0,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 0
+        },
+        "accepted_citation_widths": [],
+        "peak_temp_c": 81.61,
+        "thermal_slowdown": [],
+        "draft_ms": 10812.9,
+        "cite_ms": 0.0
+      }
+    ],
+    "overflow_refused_by_provider": 1,
+    "overflow_refused_by_budget": 0,
+    "concepts_trimmed_to_budget": 0,
+    "raw_tag_widths": {
+      "n": 29,
+      "min": 2,
+      "median": 7,
+      "max": 400,
+      "over_40": 11,
+      "ge_100": 10
+    },
+    "accepted_citation_widths": {
+      "n": 21,
+      "min": 2,
+      "median": 6,
+      "max": 400,
+      "over_40": 5,
+      "ge_100": 4
+    },
+    "sentences_checked": 61,
+    "sentences_kept": 36,
+    "sentences_dropped": 25,
+    "dropped_invalid_citation": 0,
+    "dropped_too_wide": 0,
+    "dropped_no_citation": 22,
+    "invalid_citation_rate_sentences": 0.0,
+    "tags_total": null,
+    "tags_invalid": null,
+    "invalid_citation_rate_tags": null,
+    "gpu": {
+      "gpu_samples": 43,
+      "gpu_peak_c": 83.99,
+      "gpu_samples_above_85c": 0,
+      "thermal_slowdown_samples": 5
+    },
+    "events": []
+  },
+  {
+    "label": "after",
+    "model_digests": [
+      "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+    ],
+    "concepts": [
+      {
+        "concept": "_.github/actions/comment-docs-preview-in-pr/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 2071,
+        "cite_prompt_tokens_ollama": 4954,
+        "cite_prompt_tokens_counted": 4954,
+        "cite_prompt_tokens_full": 4954,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 8,
+        "dropped": 11,
+        "dropped_invalid_citation": 1,
+        "dropped_too_wide": 1,
+        "raw_tag_widths": {
+          "n": 8,
+          "min": 2,
+          "median": 4.0,
+          "max": 69,
+          "over_40": 1,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          6,
+          4,
+          4,
+          7,
+          2,
+          2
+        ],
+        "peak_temp_c": 84.16,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 12755.0,
+        "cite_ms": 17886.8
+      },
+      {
+        "concept": "_.github/actions/notify-translations/app/main.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 8992,
+        "cite_prompt_tokens_ollama": 7476,
+        "cite_prompt_tokens_counted": 7476,
+        "cite_prompt_tokens_full": 7476,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 8,
+        "dropped": 8,
+        "dropped_invalid_citation": 2,
+        "dropped_too_wide": 2,
+        "raw_tag_widths": {
+          "n": 9,
+          "min": 3,
+          "median": 6,
+          "max": 400,
+          "over_40": 2,
+          "ge_100": 2
+        },
+        "accepted_citation_widths": [
+          7,
+          6,
+          6,
+          3,
+          3,
+          4
+        ],
+        "peak_temp_c": 84.7,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 17359.5,
+        "cite_ms": 20715.1
+      },
+      {
+        "concept": "_.github/actions/people/app/main.py",
+        "attempt": 0,
+        "status": "nothing_kept",
+        "reason": "no sentence passed the citation check",
+        "draft_prompt_tokens_ollama": 9656,
+        "cite_prompt_tokens_ollama": 7191,
+        "cite_prompt_tokens_counted": 7191,
+        "cite_prompt_tokens_full": 7191,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 0,
+        "dropped": 14,
+        "dropped_invalid_citation": 11,
+        "dropped_too_wide": 11,
+        "raw_tag_widths": {
+          "n": 11,
+          "min": 400,
+          "median": 400,
+          "max": 400,
+          "over_40": 11,
+          "ge_100": 11
+        },
+        "accepted_citation_widths": [],
+        "peak_temp_c": 83.93,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 15408.8,
+        "cite_ms": 17907.8
+      },
+      {
+        "concept": "fastapi/_compat.py",
+        "attempt": 0,
+        "status": "nothing_kept",
+        "reason": "no sentence passed the citation check",
+        "draft_prompt_tokens_ollama": 7498,
+        "cite_prompt_tokens_ollama": 5883,
+        "cite_prompt_tokens_counted": 5883,
+        "cite_prompt_tokens_full": 5883,
+        "line_cap": null,
+        "draft_line_cap": null,
+        "kept": 5,
+        "dropped": 7,
+        "dropped_invalid_citation": 5,
+        "dropped_too_wide": 5,
+        "raw_tag_widths": {
+          "n": 5,
+          "min": 400,
+          "median": 400,
+          "max": 400,
+          "over_40": 5,
+          "ge_100": 5
+        },
+        "accepted_citation_widths": [],
+        "peak_temp_c": 83.51,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 16517.2,
+        "cite_ms": 15479.1
+      },
+      {
+        "concept": "fastapi/applications.py",
+        "attempt": 0,
+        "status": "dry_run",
+        "reason": "no description",
+        "draft_prompt_tokens_ollama": 5821,
+        "cite_prompt_tokens_ollama": 10230,
+        "cite_prompt_tokens_counted": 10230,
+        "cite_prompt_tokens_full": 12024,
+        "line_cap": 254,
+        "draft_line_cap": null,
+        "kept": 15,
+        "dropped": 0,
+        "dropped_invalid_citation": 0,
+        "dropped_too_wide": 0,
+        "raw_tag_widths": {
+          "n": 10,
+          "min": 2,
+          "median": 2.0,
+          "max": 14,
+          "over_40": 0,
+          "ge_100": 0
+        },
+        "accepted_citation_widths": [
+          14,
+          2,
+          2,
+          2,
+          2,
+          2,
+          10,
+          12
+        ],
+        "peak_temp_c": 82.49,
+        "thermal_slowdown": [
+          "sw"
+        ],
+        "draft_ms": 13750.5,
+        "cite_ms": 22309.1
+      }
+    ],
+    "overflow_refused_by_provider": 0,
+    "overflow_refused_by_budget": 0,
+    "concepts_trimmed_to_budget": 1,
+    "raw_tag_widths": {
+      "n": 43,
+      "min": 2,
+      "median": 10,
+      "max": 400,
+      "over_40": 19,
+      "ge_100": 18
+    },
+    "accepted_citation_widths": {
+      "n": 20,
+      "min": 2,
+      "median": 4.0,
+      "max": 14,
+      "over_40": 0,
+      "ge_100": 0
+    },
+    "sentences_checked": 76,
+    "sentences_kept": 36,
+    "sentences_dropped": 40,
+    "dropped_invalid_citation": 19,
+    "dropped_too_wide": 19,
+    "dropped_no_citation": 21,
+    "invalid_citation_rate_sentences": 0.25,
+    "tags_total": 43,
+    "tags_invalid": 19,
+    "invalid_citation_rate_tags": 0.4419,
+    "gpu": {
+      "gpu_samples": 52,
+      "gpu_peak_c": 84.7,
+      "gpu_samples_above_85c": 0,
+      "thermal_slowdown_samples": 11
+    },
+    "events": []
+  }
+]

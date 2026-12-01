@@ -1,0 +1,585 @@
+{
+  "label": "before_ungated",
+  "finished": "2026-12-01T14:51:33+00:00",
+  "concepts": [
+    {
+      "concept_id": "code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py",
+      "attempt": 0,
+      "run_id": "8b9063e9b26d",
+      "started": "2026-12-01T20:15:43",
+      "ended": "2026-12-01T20:18:27",
+      "peak_temp_c": 87.33,
+      "thermal_slowdown": [
+        "sw"
+      ],
+      "samples": 32,
+      "run": {
+        "run_id": "8b9063e9b26d",
+        "bundle": "eih",
+        "model": "qwen2.5-coder:7b",
+        "actor": "eih_enrichment/qwen2.5-coder-7b",
+        "started_at": "2026-12-01T14:45:43Z",
+        "machine_id": "laptop-a",
+        "dry_run": true,
+        "types": [
+          "Python Module"
+        ],
+        "limit": null,
+        "batch_size": 1,
+        "finished_at": "2026-12-01T14:48:22Z",
+        "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+        "concepts": [
+          {
+            "concept_id": "code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py",
+            "status": "dry_run",
+            "reason": "no description",
+            "batch": 0,
+            "draft_input_tokens": 2071,
+            "draft_output_tokens": 343,
+            "cite_input_tokens": 4921,
+            "cite_output_tokens": 534,
+            "draft_ms": 137259.7,
+            "cite_ms": 18863.3,
+            "check": {
+              "kept_sentences": 9,
+              "dropped_sentences": [
+                {
+                  "section": "Purpose",
+                  "sentence": "This Python module is part of a GitHub Actions workflow designed to comment on a pull request with a preview link for documentation.",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Key behaviour",
+                  "sentence": "The module performs the following key actions:",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "**Inputs:**",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "Configuration settings (e.g., repository name, event path, token, deploy URL).",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "A GitHub event file containing the commit hash.",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "**Outputs:**",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "A comment on the pull request with a link to the documentation preview.",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "Logs for debugging and error handling.",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Related concepts",
+                  "sentence": "[.github.actions.notify-translations.app.main](/code/fastapi/_.github/actions/notify-translations/app/main.py.md) - Another GitHub Actions workflow, possibly related to translation notifications.",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Related concepts",
+                  "sentence": "[.github.actions.people.app.main](/code/fastapi/_.github/actions/people/app/main.py.md) - A GitHub Actions workflow for managing people or users in the repository.",
+                  "reason": "no citation"
+                }
+              ],
+              "citations": [
+                "fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L1-L69",
+                "fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L15-L20",
+                "fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L42-L45",
+                "fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L47-L50",
+                "fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L59-L65",
+                "fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L36-L37",
+                "fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L51-L52"
+              ]
+            },
+            "proposal_id": null,
+            "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+          }
+        ],
+        "batches": [
+          {
+            "batch": 0,
+            "concepts": [
+              "code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py"
+            ],
+            "duration_s": 159.206,
+            "energy": {
+              "method": "unavailable",
+              "energy_j": null
+            }
+          }
+        ],
+        "summary": {
+          "dry_run": 1
+        }
+      },
+      "calls": [
+        {
+          "system": "You document one Python module for an en",
+          "text": "# Purpose\nThis Python module is part of a GitHub Actions workflow designed to comment on a pull request with a preview link for documentation. It reads configuration settings, parses a GitHub event file, and posts a comment on the corresponding pull request.\n\n# Key behaviour\nThe module performs the following key actions:\n1. Reads configuration settings from environment variables or a settings file.\n2. Parses a GitHub event file to extract the commit hash.\n3. Searches for a pull request that matches the commit hash.\n4. Posts a comment on the pull request with a link to the documentation preview.\n\n# Inputs and outputs\n**Inputs:**\n- Configuration settings (e.g., repository name, event path, token, deploy URL).\n- A GitHub event file containing the commit hash.\n\n**Outputs:**\n- A comment on the pull request with a link to the documentation preview.\n- Logs for debugging and error handling.\n\n# Gotchas\n- The module assumes the existence of a GitHub event file at the specified path.\n- It requires a valid GitHub token with the necessary permissions to access the repository and post comments.\n- The module exits with an error if no matching pull request is found.\n\n# Related concepts\n- [fastapi](/repositories/fastapi.md) - The FastAPI framework, which might be used in the broader context of the project.\n- [.github.actions.notify-translations.app.main](/code/fastapi/_.github/actions/notify-translations/app/main.py.md) - Another GitHub Actions workflow, possibly related to translation notifications.\n- [.github.actions.people.app.main](/code/fastapi/_.github/actions/people/app/main.py.md) - A GitHub Actions workflow for managing people or users in the repository.",
+          "input_tokens": 2071,
+          "output_tokens": 343,
+          "context_check": {
+            "prompt_tokens": 2071,
+            "num_ctx": 12288,
+            "checked": true,
+            "headroom_tokens": 8169
+          }
+        },
+        {
+          "system": "You add citations to a draft knowledge-b",
+          "text": "# Purpose\nThis Python module is part of a GitHub Actions workflow designed to comment on a pull request with a preview link for documentation. It reads configuration settings, parses a GitHub event file, and posts a comment on the corresponding pull request [src:fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L1-L69].\n\n# Key behaviour\nThe module performs the following key actions:\n1. Reads configuration settings from environment variables or a settings file [src:fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L15-L20].\n2. Parses a GitHub event file to extract the commit hash [src:fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L42-L45].\n3. Searches for a pull request that matches the commit hash [src:fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L47-L50].\n4. Posts a comment on the pull request with a link to the documentation preview [src:fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L59-L65].\n\n# Inputs and outputs\n**Inputs:**\n- Configuration settings (e.g., repository name, event path, token, deploy URL).\n- A GitHub event file containing the commit hash.\n\n**Outputs:**\n- A comment on the pull request with a link to the documentation preview.\n- Logs for debugging and error handling.\n\n# Gotchas\n- The module assumes the existence of a GitHub event file at the specified path [src:fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L42-L45].\n- It requires a valid GitHub token with the necessary permissions to access the repository and post comments [src:fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L36-L37].\n- The module exits with an error if no matching pull request is found [src:fastapi/.github/actions/comment-docs-preview-in-pr/app/main.py#L51-L52].\n\n# Related concepts\n- [fastapi](/repositories/fastapi.md) - The FastAPI framework, which might be used in the broader context of the project.\n- [.github.actions.notify-translations.app.main](/code/fastapi/_.github/actions/notify-translations/app/main.py.md) - Another GitHub Actions workflow, possibly related to translation notifications.\n- [.github.actions.people.app.main](/code/fastapi/_.github/actions/people/app/main.py.md) - A GitHub Actions workflow for managing people or users in the repository.",
+          "input_tokens": 4921,
+          "output_tokens": 534,
+          "context_check": {
+            "prompt_tokens": 4921,
+            "num_ctx": 12288,
+            "checked": true,
+            "headroom_tokens": 5319
+          }
+        }
+      ]
+    },
+    {
+      "concept_id": "code/fastapi/_.github/actions/notify-translations/app/main.py",
+      "attempt": 0,
+      "run_id": "fb5c2afb9216",
+      "started": "2026-12-01T20:18:27",
+      "ended": "2026-12-01T20:19:15",
+      "peak_temp_c": 86.85,
+      "thermal_slowdown": [
+        "sw"
+      ],
+      "samples": 10,
+      "run": {
+        "run_id": "fb5c2afb9216",
+        "bundle": "eih",
+        "model": "qwen2.5-coder:7b",
+        "actor": "eih_enrichment/qwen2.5-coder-7b",
+        "started_at": "2026-12-01T14:48:27Z",
+        "machine_id": "laptop-a",
+        "dry_run": true,
+        "types": [
+          "Python Module"
+        ],
+        "limit": null,
+        "batch_size": 1,
+        "finished_at": "2026-12-01T14:49:09Z",
+        "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+        "concepts": [
+          {
+            "concept_id": "code/fastapi/_.github/actions/notify-translations/app/main.py",
+            "status": "dry_run",
+            "reason": "no description",
+            "batch": 0,
+            "draft_input_tokens": 8992,
+            "draft_output_tokens": 326,
+            "cite_input_tokens": 7441,
+            "cite_output_tokens": 560,
+            "draft_ms": 18369.4,
+            "cite_ms": 21954.5,
+            "check": {
+              "kept_sentences": 11,
+              "dropped_sentences": [
+                {
+                  "section": "Purpose",
+                  "sentence": "This Python module is part of a GitHub Actions workflow for notifying translations in the FastAPI repository.",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Key behaviour",
+                  "sentence": "The module performs the following key behaviors:",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "**Inputs:**",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "**Outputs:**",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Related concepts",
+                  "sentence": "[.github.actions.comment-docs-preview-in-pr.app.main](/code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py.md) - Another GitHub Actions workflow related to documentation.",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Related concepts",
+                  "sentence": "[.github.actions.people.app.main](/code/fastapi/_.github/actions/people/app/main.py.md) - A GitHub Actions workflow related to managing people in the repository.",
+                  "reason": "no citation"
+                }
+              ],
+              "citations": [
+                "fastapi/.github/actions/notify-translations/app/main.py#L1-L400",
+                "fastapi/.github/actions/notify-translations/app/main.py#L19-L28",
+                "fastapi/.github/actions/notify-translations/app/main.py#L367-L372",
+                "fastapi/.github/actions/notify-translations/app/main.py#L373-L380",
+                "fastapi/.github/actions/notify-translations/app/main.py#L177-L183",
+                "fastapi/.github/actions/notify-translations/app/main.py#L325-L326",
+                "fastapi/.github/actions/notify-translations/app/main.py#L394-L395",
+                "fastapi/.github/actions/notify-translations/app/main.py#L12-L14",
+                "fastapi/.github/actions/notify-translations/app/main.py#L317-L318",
+                "fastapi/.github/actions/notify-translations/app/main.py#L355-L356"
+              ]
+            },
+            "proposal_id": null,
+            "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+          }
+        ],
+        "batches": [
+          {
+            "batch": 0,
+            "concepts": [
+              "code/fastapi/_.github/actions/notify-translations/app/main.py"
+            ],
+            "duration_s": 42.061,
+            "energy": {
+              "method": "unavailable",
+              "energy_j": null
+            }
+          }
+        ],
+        "summary": {
+          "dry_run": 1
+        }
+      },
+      "calls": [
+        {
+          "system": "You document one Python module for an en",
+          "text": "# Purpose\nThis Python module is part of a GitHub Actions workflow for notifying translations in the FastAPI repository. It includes functions to interact with GitHub's GraphQL API to fetch and update discussion comments.\n\n# Key behaviour\nThe module performs the following key behaviors:\n- Fetches translation discussions from a specific category in the FastAPI repository.\n- Checks for existing comments in these discussions to avoid duplicate notifications.\n- Creates new comments to notify about new translation PRs or marks them as done based on the PR's state and labels.\n\n# Inputs and outputs\n**Inputs:**\n- `Settings` object containing configuration details such as GitHub repository, token, and event path.\n- PR number and labels from the GitHub event.\n\n**Outputs:**\n- Comments created or updated in GitHub discussions to notify about translation PRs.\n\n# Gotchas\n- The module assumes the existence of specific labels (`awaiting-review`, `lang-all`, `approved-2`) in the PR labels.\n- It uses a random sleep time to avoid race conditions when creating comments.\n- The module raises an error if it cannot find a discussion for a given language.\n\n# Related concepts\n- [fastapi/fastapi](/repositories/fastapi.md) - The main FastAPI repository.\n- [.github.actions.comment-docs-preview-in-pr.app.main](/code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py.md) - Another GitHub Actions workflow related to documentation.\n- [.github.actions.people.app.main](/code/fastapi/_.github/actions/people/app/main.py.md) - A GitHub Actions workflow related to managing people in the repository.",
+          "input_tokens": 8992,
+          "output_tokens": 326,
+          "context_check": {
+            "prompt_tokens": 8992,
+            "num_ctx": 12288,
+            "checked": true,
+            "headroom_tokens": 1248
+          }
+        },
+        {
+          "system": "You add citations to a draft knowledge-b",
+          "text": "# Purpose\nThis Python module is part of a GitHub Actions workflow for notifying translations in the FastAPI repository. It includes functions to interact with GitHub's GraphQL API to fetch and update discussion comments [src:fastapi/.github/actions/notify-translations/app/main.py#L1-L400].\n\n# Key behaviour\nThe module performs the following key behaviors:\n- Fetches translation discussions from a specific category in the FastAPI repository [src:fastapi/.github/actions/notify-translations/app/main.py#L19-L28].\n- Checks for existing comments in these discussions to avoid duplicate notifications [src:fastapi/.github/actions/notify-translations/app/main.py#L367-L372].\n- Creates new comments to notify about new translation PRs or marks them as done based on the PR's state and labels [src:fastapi/.github/actions/notify-translations/app/main.py#L373-L380].\n\n# Inputs and outputs\n**Inputs:**\n- `Settings` object containing configuration details such as GitHub repository, token, and event path [src:fastapi/.github/actions/notify-translations/app/main.py#L177-L183].\n- PR number and labels from the GitHub event [src:fastapi/.github/actions/notify-translations/app/main.py#L325-L326].\n\n**Outputs:**\n- Comments created or updated in GitHub discussions to notify about translation PRs [src:fastapi/.github/actions/notify-translations/app/main.py#L394-L395].\n\n# Gotchas\n- The module assumes the existence of specific labels (`awaiting-review`, `lang-all`, `approved-2`) in the PR labels [src:fastapi/.github/actions/notify-translations/app/main.py#L12-L14].\n- It uses a random sleep time to avoid race conditions when creating comments [src:fastapi/.github/actions/notify-translations/app/main.py#L317-L318].\n- The module raises an error if it cannot find a discussion for a given language [src:fastapi/.github/actions/notify-translations/app/main.py#L355-L356].\n\n# Related concepts\n- [fastapi/fastapi](/repositories/fastapi.md) - The main FastAPI repository.\n- [.github.actions.comment-docs-preview-in-pr.app.main](/code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py.md) - Another GitHub Actions workflow related to documentation.\n- [.github.actions.people.app.main](/code/fastapi/_.github/actions/people/app/main.py.md) - A GitHub Actions workflow related to managing people in the repository.",
+          "input_tokens": 7441,
+          "output_tokens": 560,
+          "context_check": {
+            "prompt_tokens": 7441,
+            "num_ctx": 12288,
+            "checked": true,
+            "headroom_tokens": 2799
+          }
+        }
+      ]
+    },
+    {
+      "concept_id": "code/fastapi/_.github/actions/people/app/main.py",
+      "attempt": 0,
+      "run_id": "f2ea087d52da",
+      "started": "2026-12-01T20:19:15",
+      "ended": "2026-12-01T20:19:57",
+      "peak_temp_c": 86.62,
+      "thermal_slowdown": [
+        "sw"
+      ],
+      "samples": 8,
+      "run": {
+        "run_id": "f2ea087d52da",
+        "bundle": "eih",
+        "model": "qwen2.5-coder:7b",
+        "actor": "eih_enrichment/qwen2.5-coder-7b",
+        "started_at": "2026-12-01T14:49:15Z",
+        "machine_id": "laptop-a",
+        "dry_run": true,
+        "types": [
+          "Python Module"
+        ],
+        "limit": null,
+        "batch_size": 1,
+        "finished_at": "2026-12-01T14:49:51Z",
+        "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+        "concepts": [
+          {
+            "concept_id": "code/fastapi/_.github/actions/people/app/main.py",
+            "status": "dry_run",
+            "reason": "no description",
+            "batch": 0,
+            "draft_input_tokens": 9656,
+            "draft_output_tokens": 215,
+            "cite_input_tokens": 7133,
+            "cite_output_tokens": 424,
+            "draft_ms": 15603.7,
+            "cite_ms": 17495.3,
+            "check": {
+              "kept_sentences": 11,
+              "dropped_sentences": [
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "**Inputs**:",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "**Outputs**:",
+                  "reason": "no citation"
+                }
+              ],
+              "citations": [
+                "fastapi/.github/actions/people/app/main.py#L1-L400"
+              ]
+            },
+            "proposal_id": null,
+            "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+          }
+        ],
+        "batches": [
+          {
+            "batch": 0,
+            "concepts": [
+              "code/fastapi/_.github/actions/people/app/main.py"
+            ],
+            "duration_s": 36.081,
+            "energy": {
+              "method": "unavailable",
+              "energy_j": null
+            }
+          }
+        ],
+        "summary": {
+          "dry_run": 1
+        }
+      },
+      "calls": [
+        {
+          "system": "You document one Python module for an en",
+          "text": "# Purpose\nThis module contains Python classes and functions for interacting with GitHub GraphQL API to fetch discussions, pull requests, and sponsorships data.\n\n# Key behaviour\n- Fetches discussions, pull requests, and sponsorships data from GitHub using GraphQL.\n- Parses the fetched data into structured models.\n- Provides functions to retrieve and process this data.\n\n# Inputs and outputs\n- **Inputs**: \n  - `Settings` object containing authentication token and other configuration.\n  - Optional pagination parameters (`after` and `category_id`).\n- **Outputs**: \n  - Structured data models representing discussions, pull requests, and sponsorships.\n  - Functions return lists of model instances or counters of user activity.\n\n# Gotchas\n- The module relies on the `httpx` library for making HTTP requests, which must be installed.\n- The GraphQL queries are hardcoded in the module and may need to be updated if the GitHub API schema changes.\n- Error handling is basic, logging errors but not raising exceptions for non-200 responses.\n\n# Related concepts\n- None.",
+          "input_tokens": 9656,
+          "output_tokens": 215,
+          "context_check": {
+            "prompt_tokens": 9656,
+            "num_ctx": 12288,
+            "checked": true,
+            "headroom_tokens": 584
+          }
+        },
+        {
+          "system": "You add citations to a draft knowledge-b",
+          "text": "# Purpose\nThis module contains Python classes and functions for interacting with GitHub GraphQL API to fetch discussions, pull requests, and sponsorships data [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n\n# Key behaviour\n- Fetches discussions, pull requests, and sponsorships data from GitHub using GraphQL [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n- Parses the fetched data into structured models [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n- Provides functions to retrieve and process this data [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n\n# Inputs and outputs\n- **Inputs**: \n  - `Settings` object containing authentication token and other configuration [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n  - Optional pagination parameters (`after` and `category_id`) [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n- **Outputs**: \n  - Structured data models representing discussions, pull requests, and sponsorships [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n  - Functions return lists of model instances or counters of user activity [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n\n# Gotchas\n- The module relies on the `httpx` library for making HTTP requests, which must be installed [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n- The GraphQL queries are hardcoded in the module and may need to be updated if the GitHub API schema changes [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n- Error handling is basic, logging errors but not raising exceptions for non-200 responses [src:fastapi/.github/actions/people/app/main.py#L1-L400].\n\n# Related concepts\n- None.",
+          "input_tokens": 7133,
+          "output_tokens": 424,
+          "context_check": {
+            "prompt_tokens": 7133,
+            "num_ctx": 12288,
+            "checked": true,
+            "headroom_tokens": 3107
+          }
+        }
+      ]
+    },
+    {
+      "concept_id": "code/fastapi/fastapi/_compat.py",
+      "attempt": 0,
+      "run_id": "35e10bae3226",
+      "started": "2026-12-01T20:19:57",
+      "ended": "2026-12-01T20:20:39",
+      "peak_temp_c": 86.23,
+      "thermal_slowdown": [
+        "sw"
+      ],
+      "samples": 9,
+      "run": {
+        "run_id": "35e10bae3226",
+        "bundle": "eih",
+        "model": "qwen2.5-coder:7b",
+        "actor": "eih_enrichment/qwen2.5-coder-7b",
+        "started_at": "2026-12-01T14:49:57Z",
+        "machine_id": "laptop-a",
+        "dry_run": true,
+        "types": [
+          "Python Module"
+        ],
+        "limit": null,
+        "batch_size": 1,
+        "finished_at": "2026-12-01T14:50:34Z",
+        "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+        "concepts": [
+          {
+            "concept_id": "code/fastapi/fastapi/_compat.py",
+            "status": "dry_run",
+            "reason": "no description",
+            "batch": 0,
+            "draft_input_tokens": 7498,
+            "draft_output_tokens": 360,
+            "cite_input_tokens": 5883,
+            "cite_output_tokens": 530,
+            "draft_ms": 17758.1,
+            "cite_ms": 19295.6,
+            "check": {
+              "kept_sentences": 10,
+              "dropped_sentences": [
+                {
+                  "section": "Key behaviour",
+                  "sentence": "The module contains functions to check if annotations are sequences, complex types, or scalars, and to handle errors and data serialization.",
+                  "reason": "no citation"
+                },
+                {
+                  "section": "Inputs and outputs",
+                  "sentence": "The functions in this module take various inputs such as type annotations, field information, and error objects.",
+                  "reason": "no citation"
+                }
+              ],
+              "citations": [
+                "fastapi/fastapi/_compat.py#L1-L400"
+              ]
+            },
+            "proposal_id": null,
+            "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+          }
+        ],
+        "batches": [
+          {
+            "batch": 0,
+            "concepts": [
+              "code/fastapi/fastapi/_compat.py"
+            ],
+            "duration_s": 37.208,
+            "energy": {
+              "method": "unavailable",
+              "energy_j": null
+            }
+          }
+        ],
+        "summary": {
+          "dry_run": 1
+        }
+      },
+      "calls": [
+        {
+          "system": "You document one Python module for an en",
+          "text": "# Purpose\nThis module provides compatibility functions and utilities for handling different versions of Pydantic, a data validation and settings management library, within the FastAPI framework.\n\n# Key behaviour\nThe module contains functions to check if annotations are sequences, complex types, or scalars, and to handle errors and data serialization. It also provides compatibility functions for different versions of Pydantic, ensuring that FastAPI can work seamlessly with both Pydantic v1 and v2.\n\n# Inputs and outputs\nThe functions in this module take various inputs such as type annotations, field information, and error objects. They return values such as boolean results indicating whether a type is a sequence or complex, or serialized data.\n\n# Gotchas\n- The module uses conditional imports based on the version of Pydantic being used, which can lead to runtime errors if the wrong version of Pydantic is installed.\n- The functions `_regenerate_error_with_loc` and `field_annotation_is_sequence` are not documented, which can make debugging more challenging.\n\n# Related concepts\n* [fastapi](/repositories/fastapi.md) - FastAPI is a modern, fast (high-performance), web framework for building APIs with Python 3.7+ based on standard Python type hints.\n* [fastapi.exceptions](/code/fastapi/fastapi/exceptions.py.md) - Contains custom exceptions used by FastAPI.\n* [fastapi.openapi.constants](/code/fastapi/fastapi/openapi/constants.py.md) - Contains constants used for OpenAPI schema generation.\n* [fastapi.params](/code/fastapi/fastapi/params.py.md) - Contains classes and functions for handling request parameters.\n* [fastapi.types](/code/fastapi/fastapi/types.py.md) - Contains type definitions used by FastAPI.",
+          "input_tokens": 7498,
+          "output_tokens": 360,
+          "context_check": {
+            "prompt_tokens": 7498,
+            "num_ctx": 12288,
+            "checked": true,
+            "headroom_tokens": 2742
+          }
+        },
+        {
+          "system": "You add citations to a draft knowledge-b",
+          "text": "# Purpose\nThis module provides compatibility functions and utilities for handling different versions of Pydantic, a data validation and settings management library, within the FastAPI framework [src:fastapi/fastapi/_compat.py#L1-L400].\n\n# Key behaviour\nThe module contains functions to check if annotations are sequences, complex types, or scalars, and to handle errors and data serialization. It also provides compatibility functions for different versions of Pydantic, ensuring that FastAPI can work seamlessly with both Pydantic v1 and v2 [src:fastapi/fastapi/_compat.py#L1-L400].\n\n# Inputs and outputs\nThe functions in this module take various inputs such as type annotations, field information, and error objects. They return values such as boolean results indicating whether a type is a sequence or complex, or serialized data [src:fastapi/fastapi/_compat.py#L1-L400].\n\n# Gotchas\n- The module uses conditional imports based on the version of Pydantic being used, which can lead to runtime errors if the wrong version of Pydantic is installed [src:fastapi/fastapi/_compat.py#L1-L400].\n- The functions `_regenerate_error_with_loc` and `field_annotation_is_sequence` are not documented, which can make debugging more challenging [src:fastapi/fastapi/_compat.py#L1-L400].\n\n# Related concepts\n* [fastapi](/repositories/fastapi.md) - FastAPI is a modern, fast (high-performance), web framework for building APIs with Python 3.7+ based on standard Python type hints [src:fastapi/fastapi/_compat.py#L1-L400].\n* [fastapi.exceptions](/code/fastapi/fastapi/exceptions.py.md) - Contains custom exceptions used by FastAPI [src:fastapi/fastapi/_compat.py#L1-L400].\n* [fastapi.openapi.constants](/code/fastapi/fastapi/openapi/constants.py.md) - Contains constants used for OpenAPI schema generation [src:fastapi/fastapi/_compat.py#L1-L400].\n* [fastapi.params](/code/fastapi/fastapi/params.py.md) - Contains classes and functions for handling request parameters [src:fastapi/fastapi/_compat.py#L1-L400].\n* [fastapi.types](/code/fastapi/fastapi/types.py.md) - Contains type definitions used by FastAPI [src:fastapi/fastapi/_compat.py#L1-L400].",
+          "input_tokens": 5883,
+          "output_tokens": 530,
+          "context_check": {
+            "prompt_tokens": 5883,
+            "num_ctx": 12288,
+            "checked": true,
+            "headroom_tokens": 4357
+          }
+        }
+      ]
+    },
+    {
+      "concept_id": "code/fastapi/fastapi/applications.py",
+      "attempt": 0,
+      "run_id": "77fc8ef98537",
+      "started": "2026-12-01T20:20:40",
+      "ended": "2026-12-01T20:21:27",
+      "peak_temp_c": 83.14,
+      "thermal_slowdown": [
+        "sw"
+      ],
+      "samples": 9,
+      "run": {
+        "run_id": "77fc8ef98537",
+        "bundle": "eih",
+        "model": "qwen2.5-coder:7b",
+        "actor": "eih_enrichment/qwen2.5-coder-7b",
+        "started_at": "2026-12-01T14:50:40Z",
+        "machine_id": "laptop-a",
+        "dry_run": true,
+        "types": [
+          "Python Module"
+        ],
+        "limit": null,
+        "batch_size": 1,
+        "finished_at": "2026-12-01T14:51:22Z",
+        "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+        "concepts": [
+          {
+            "concept_id": "code/fastapi/fastapi/applications.py",
+            "status": "failed",
+            "reason": "model call failed: Prompt is 11967 tokens + 2048 output tokens > num_ctx 12288 for qwen2.5-coder:7b; Ollama would silently truncate it. Shorten the evidence or raise num_ctx.",
+            "batch": 0,
+            "draft_input_tokens": 5821,
+            "draft_output_tokens": 258,
+            "cite_input_tokens": 0,
+            "cite_output_tokens": 0,
+            "draft_ms": 13274.3,
+            "cite_ms": 0.0,
+            "check": null,
+            "proposal_id": null,
+            "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+          }
+        ],
+        "batches": [
+          {
+            "batch": 0,
+            "concepts": [
+              "code/fastapi/fastapi/applications.py"
+            ],
+            "duration_s": 42.161,
+            "energy": {
+              "method": "unavailable",
+              "energy_j": null
+            }
+          }
+        ],
+        "summary": {
+          "failed": 1
+        }
+      },
+      "calls": [
+        {
+          "system": "You document one Python module for an en",
+          "text": "# Purpose\nThe `FastAPI` class is the main entrypoint for using FastAPI, providing a comprehensive framework for building APIs.\n\n# Key behaviour\n- Manages routes and path operations.\n- Handles HTTP and WebSocket requests.\n- Generates OpenAPI documentation.\n- Supports dependency injection.\n- Provides middleware and exception handling.\n\n# Inputs and outputs\n- **Inputs**: Configuration parameters, route definitions, path operations.\n- **Outputs**: HTTP responses, WebSocket connections, OpenAPI documentation.\n\n# Gotchas\n- The `routes` parameter is deprecated; use path operation methods instead.\n- Ensure proper configuration of middleware and exception handlers for robust application behavior.\n\n# Related concepts\n* [fastapi](/code/fastapi/fastapi/__init__.py.md) - The main FastAPI module.\n* [fastapi.datastructures](/code/fastapi/fastapi/datastructures.py.md) - Data structures used in FastAPI.\n* [fastapi.exception_handlers](/code/fastapi/fastapi/exception_handlers.py.md) - Custom exception handlers.\n* [fastapi.openapi.docs](/code/fastapi/fastapi/openapi/docs.py.md) - Tools for generating API documentation.\n* [fastapi.routing](/code/fastapi/fastapi/routing.py.md) - Routing system for handling requests.",
+          "input_tokens": 5821,
+          "output_tokens": 258,
+          "context_check": {
+            "prompt_tokens": 5821,
+            "num_ctx": 12288,
+            "checked": true,
+            "headroom_tokens": 4419
+          }
+        },
+        {
+          "system": "You add citations to a draft knowledge-b",
+          "error": "Prompt is 11967 tokens + 2048 output tokens > num_ctx 12288 for qwen2.5-coder:7b; Ollama would silently truncate it. Shorten the evidence or raise num_ctx."
+        }
+      ]
+    }
+  ],
+  "events": [],
+  "gpu_log": "gpu_temp_before_ungated.csv",
+  "gpu_samples": 72,
+  "gpu_peak_c": 87.33,
+  "gpu_samples_above_85c": 14,
+  "thermal_slowdown_samples": 20,
+  "pause_above_c": 85.0,
+  "resume_at_c": 65.0,
+  "repeat_above_c": 90.0
+}
