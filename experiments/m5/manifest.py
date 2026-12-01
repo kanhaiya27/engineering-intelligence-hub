@@ -15,7 +15,7 @@ import hashlib
 import json
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -255,6 +255,16 @@ class OKFIdentity(BaseModel):
     max_open: int = 4
     seed_k: int = 3
     max_concept_chars: int = 2500
+    # RQ9 harness (WORK_PLAN C51, ASK_ME Q2 = (a)). Unset/default on manifests frozen before C51, and
+    # then left out of the hash (OKF_HASH_DEFAULTS), so those manifests keep their hash.
+    # arm: which research bundle this manifest freezes; both arms share system_e_okf.
+    arm: Optional[Literal["producer_only", "enriched"]] = None
+    # False = the navigation-off control: the same bundle text, chosen by lexical search only, without
+    # the index -> concept -> link walk (OKFNavigator.search_only, docs/okf.md §2f).
+    navigation: bool = True
+    # Enriched arm only: the producer-only bundle it was derived from, and how many concepts differ.
+    producer_bundle_sha256: Optional[str] = None
+    enriched_concept_count: Optional[int] = None
 
     model_config = ConfigDict(use_enum_values=True)
 
@@ -306,6 +316,72 @@ def okf_mismatches(manifest: "ExperimentManifest", live_digest: Optional[str] = 
         out.append({"field": "okf.navigator_model_digest", "manifest": ident.navigator_model_digest,
                     "runtime": live_digest})
     return out
+
+
+# ---------------------------------------------------------------------- RQ9 harness (C51)
+
+# Fields added to OKFIdentity by C51, with the value that means "not set". At that value they are
+# left out of compute_hash(), so E+OKF manifests frozen before C51 keep their hash.
+OKF_HASH_DEFAULTS: Dict[str, Any] = {"arm": None, "navigation": True, "producer_bundle_sha256": None,
+                                     "enriched_concept_count": None}
+# What `okf_produce produce --source code-only` writes (C50, ASK_ME Q4 = (b)): wave-1 code only.
+CODE_ONLY_TOP_DIRS = ("repositories", "code")
+ENRICHMENT_ACTOR_PREFIX = "eih_enrichment/"
+
+
+def code_only_problems(bundle_root: Path) -> List[str]:
+    """Why the bundle at `bundle_root` is not a code-only research bundle ([] if it is)."""
+    from knowledge.okf.bundle import OKFBundle
+
+    if not bundle_root.is_dir():
+        return [f"bundle not found: {bundle_root}"]
+    ids = list(OKFBundle(bundle_root).concepts)
+    if not ids:
+        return [f"bundle has no concepts: {bundle_root}"]
+    bad = sorted(c for c in ids if c.split("/", 1)[0] not in CODE_ONLY_TOP_DIRS)
+    if bad:
+        return [f"{len(bad)} concept(s) outside {'/, '.join(CODE_ONLY_TOP_DIRS)}/ (not code-only, C50): "
+                + ", ".join(bad[:5]) + (" ..." if len(bad) > 5 else "")]
+    return []
+
+
+def enrichment_derivation(producer_root: Path, enriched_root: Path) -> Tuple[List[str], List[str]]:
+    """Check that the enriched bundle is the producer-only bundle plus approved enrichment only.
+
+    Returns (problems, enriched concept ids). Same concept ids in both; every concept whose file
+    differs must have been written by the enrichment agent (``generated.by: eih_enrichment/...``) and
+    approved by a person (``verified`` by ``human:...``). An approval with reviewer edits makes the
+    reviewer the author (``generated.by: human:...``), which the research bundle does not allow
+    (ASK_ME Q5: approve or reject only), so it is a problem too.
+    """
+    from knowledge.okf.bundle import OKFBundle
+    from knowledge.okf.document import normalize_verified
+
+    p, e = OKFBundle(producer_root), OKFBundle(enriched_root)
+    problems: List[str] = []
+    missing, extra = sorted(set(p.concepts) - set(e.concepts)), sorted(set(e.concepts) - set(p.concepts))
+    if missing:
+        problems.append(f"{len(missing)} producer concept(s) missing from the enriched bundle: {missing[:5]}")
+    if extra:
+        problems.append(f"{len(extra)} concept(s) not in the producer bundle: {extra[:5]}")
+    enriched: List[str] = []
+    for cid in sorted(set(p.concepts) & set(e.concepts)):
+        if p.concepts[cid].path.read_bytes() == e.concepts[cid].path.read_bytes():
+            continue
+        doc = e.concepts[cid].doc
+        by = doc.generated_by or ""
+        approvers = [str(v.get("by", "")) for v in normalize_verified(doc.frontmatter)]
+        if by.startswith("human:"):
+            problems.append(f"{cid}: edited by a reviewer ({by}); research enrichment is approve/reject only (Q5)")
+        elif not by.startswith(ENRICHMENT_ACTOR_PREFIX):
+            problems.append(f"{cid}: changed, but not by the enrichment agent (generated.by={by or None})")
+        elif not any(a.startswith("human:") for a in approvers):
+            problems.append(f"{cid}: enrichment not approved by a person (no human verified entry)")
+        else:
+            enriched.append(cid)
+    if not problems and not enriched:
+        problems.append("no concept differs from the producer-only bundle: nothing is enriched")
+    return problems, enriched
 
 
 class ExperimentManifest(BaseModel):
@@ -418,14 +494,70 @@ class ExperimentManifest(BaseModel):
             })
         return cls(systems=systems, frozen_variables=FrozenVariables.from_runtime(live=live), okf=okf)
 
+    @classmethod
+    def create_okf_research(cls, arm: str, bundle: Optional[str] = None, *, navigation: bool = True,
+                            producer_bundle: Optional[str] = None, live: bool = False) -> "ExperimentManifest":
+        """RQ9 manifest (WORK_PLAN C51, ASK_ME Q2 = (a)): System E+OKF over one code-only research bundle.
+
+        arm="producer_only": `bundle` (default settings.okf.research_bundle, eih_research) as the
+        producer wrote it. arm="enriched": `bundle` (required, its own directory) must be the
+        producer-only bundle `producer_bundle` (default eih_research) plus approved, unedited
+        enrichment only; the producer bundle's hash is recorded with it. Both arms share the system id
+        system_e_okf; each manifest stores its own okf.bundle_sha256. navigation=False freezes the
+        navigation-off control over the same bundle (docs/okf.md §2f). Systems A-E are the same as
+        in create_default().
+        """
+        from core.config import settings
+
+        if arm not in ("producer_only", "enriched"):
+            raise ValueError(f"unknown RQ9 arm {arm!r}; use producer_only or enriched")
+        research = settings.okf.research_bundle
+        if arm == "producer_only":
+            bundle = bundle or research
+        elif not bundle:
+            raise ValueError("the enriched arm needs its own bundle directory (e.g. eih_research_enriched)")
+        problems = code_only_problems(okf_bundle_root(bundle))
+        extra: Dict[str, Any] = {"arm": arm, "navigation": navigation}
+        if arm == "enriched":
+            producer_bundle = producer_bundle or research
+            if producer_bundle == bundle:
+                raise ValueError("the enriched bundle must be a different directory from the producer-only one, "
+                                 "so both stay on disk at their frozen hashes")
+            problems += [f"producer bundle: {p}" for p in code_only_problems(okf_bundle_root(producer_bundle))]
+            if not problems:
+                derivation, enriched = enrichment_derivation(okf_bundle_root(producer_bundle), okf_bundle_root(bundle))
+                problems += derivation
+                extra["producer_bundle_sha256"] = okf_identity(producer_bundle).bundle_sha256
+                extra["enriched_concept_count"] = len(enriched)
+        if problems:
+            raise ValueError(f"cannot freeze RQ9 {arm} manifest over '{bundle}': " + "; ".join(problems))
+        m = cls.create_default(live=live, okf_bundle=bundle)
+        m.okf = m.okf.model_copy(update=extra)
+        sid = SystemID.SYSTEM_E_OKF.value
+        label = "producer-only" if arm == "producer_only" else "enriched"
+        if navigation:
+            name = f"System E + OKF navigation ({label} research bundle)"
+            desc = m.systems[sid].description
+        else:
+            name = f"System E + OKF, navigation off (control; {label} research bundle)"
+            desc = ("System E with an OKF knowledge brief of the top lexical-search concepts of the same bundle "
+                    "(no index.md, no model choice, no link following) prepended to the retrieved evidence.")
+        m.systems[sid] = m.systems[sid].model_copy(update={"system_name": name, "description": desc})
+        return m
+
     def compute_hash(self) -> str:
         """Compute SHA-256 fingerprint of the manifest configuration.
 
         `okf` is left out while it is unset, so manifests without System E+OKF keep the hash
-        they had before the field existed.
+        they had before the field existed. The RQ9 fields of `okf` (C51) are left out at their
+        unset value for the same reason (OKF_HASH_DEFAULTS).
         """
         data = self.model_dump()
         if data.get("okf") is None:
             data.pop("okf", None)
+        else:
+            for k, unset in OKF_HASH_DEFAULTS.items():
+                if data["okf"].get(k, unset) == unset:
+                    data["okf"].pop(k, None)
         serialized = json.dumps(data, sort_keys=True)
         return hashlib.sha256(serialized.encode("utf-8")).hexdigest()[:16]

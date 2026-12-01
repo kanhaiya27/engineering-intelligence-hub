@@ -296,6 +296,11 @@ def m5_executor(provider_name: Optional[str], manifest_path: Optional[str], spli
         manifest = ExperimentManifest(**json.loads(Path(manifest_path).read_text(encoding="utf-8")))
     real = (provider_name or "").lower() != "mock"
     uses_okf = "system_e_okf" in (systems or [])
+    if uses_okf and real and (manifest is None or manifest.okf is None or manifest.okf.arm is None):
+        # RQ9 (C51): a measured E+OKF run uses a manifest frozen over a code-only research bundle
+        # (producer-only or enriched arm, navigation on or off), never one frozen on the fly.
+        raise RuntimeError("a real system_e_okf run needs --manifest with an RQ9 manifest frozen by "
+                           "`python -m scripts.okf_manifest freeze --arm producer_only|enriched ...`")
     if manifest is None and real:
         # Real runs bind the live collection and graph identity into the manifest hash
         # (and, for System E+OKF, the bundle hash and navigator digest).

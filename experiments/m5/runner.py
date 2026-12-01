@@ -117,6 +117,8 @@ def _okf_navigation_fields(md: Dict[str, Any]) -> Dict[str, Any]:
         # call has one. Short calls are below the counter's resolution: see energy_reliability per call.
         "okf_navigation_energy_joules": nav.get("energy_joules"),
         "okf_navigation_model_digest": nav.get("model_digest"),
+        "okf_brief_chars": nav.get("brief_chars"),
+        "okf_brief_sha256": nav.get("brief_sha256"),
     }
 
 
@@ -213,6 +215,7 @@ class M5BenchmarkRunner:
                 # seed_search "lexical": no vector index, seeds come from the hashed bundle files only
                 okf_navigator=OKFNavigator(bundle_view, llm, ident.navigator_model, vector_index=None),
                 okf_budget=ident.budget(),
+                okf_navigation=ident.navigation,  # False: navigation-off control (C51)
             )
         return self._pipe_okf
 
@@ -245,7 +248,9 @@ class M5BenchmarkRunner:
             snap_ref = str(snap)
         return {"bundle": self.manifest.okf.bundle, "bundle_sha256": self.manifest.okf.bundle_sha256,
                 "navigator_model": self.manifest.okf.navigator_model, "navigator_model_digest": digest,
-                "bundle_snapshot": snap_ref}
+                "bundle_snapshot": snap_ref, "arm": self.manifest.okf.arm,
+                "navigation": self.manifest.okf.navigation,
+                "producer_bundle_sha256": self.manifest.okf.producer_bundle_sha256}
 
     def _get_pipeline_quality(self, llm: BaseLLMProvider) -> QualityAwareRAGPipeline:
         if self._pipe_quality is None or self._pipe_quality.llm_provider != llm:

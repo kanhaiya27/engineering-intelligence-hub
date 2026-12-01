@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 OKF_NAVIGATION_FIELDS = frozenset({
     "okf_navigation_mode", "okf_navigation_concepts", "okf_navigation_calls", "okf_navigation_input_tokens",
     "okf_navigation_output_tokens", "okf_navigation_latency_ms", "okf_navigation_energy_joules",
-    "okf_navigation_model_digest",
+    "okf_navigation_model_digest", "okf_brief_chars", "okf_brief_sha256",
 })
 
 
@@ -83,7 +83,8 @@ class TrialResult(BaseModel):
     # --- System E+OKF only (WORK_PLAN C45): the navigator's share, already included in the
     # totals above (tokens, latency; energy through the whole-trial NVML window). Left out of
     # other systems' raw records (see OKF_NAVIGATION_FIELDS / runner._trial_json).
-    okf_navigation_mode: Optional[str] = Field(default=None, description="'navigated' or 'fallback' (search only)")
+    okf_navigation_mode: Optional[str] = Field(default=None, description="'navigated', 'fallback' (search after a failed walk) or "
+                                               "'search_only' (RQ9 navigation-off control, C51)")
     okf_navigation_concepts: Optional[int] = Field(default=None, description="Concepts in the knowledge brief")
     okf_navigation_calls: Optional[int] = Field(default=None, description="[MEASURED] Navigator model calls")
     okf_navigation_input_tokens: Optional[int] = Field(default=None, description="[MEASURED] Navigator prompt tokens")
@@ -93,6 +94,10 @@ class TrialResult(BaseModel):
         default=None, description="[MEASURED] Sum of the provider's per-call NVML counter readings for the navigator "
                                   "calls (start/end of each call); None unless every call has one")
     okf_navigation_model_digest: Optional[str] = Field(default=None, description="Navigator model digest (Ollama)")
+    # Size and identity of the brief text the answering model got (C51): lets RQ9 compare how much OKF text
+    # the navigated and the navigation-off conditions received, measured rather than assumed.
+    okf_brief_chars: Optional[int] = Field(default=None, description="Characters of the knowledge brief")
+    okf_brief_sha256: Optional[str] = Field(default=None, description="sha256 of the knowledge brief text")
     gpu_max_temp_c: Optional[float] = Field(
         default=None, description="[MEASURED] Highest GPU temperature seen during the trial's generation calls")
     cost_usd: float = Field(description="[ESTIMATED] monetary cost; 0 for local inference")

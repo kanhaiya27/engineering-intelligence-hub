@@ -112,7 +112,7 @@ class NavCall:
 @dataclass
 class NavigationResult:
     question: str
-    mode: str                 # "navigated" | "fallback"
+    mode: str                 # "navigated" | "fallback" | "search_only" (navigation-off control, C51)
     concept_ids: List[str]
     concepts: List[NavConcept]
     steps: List[NavStep]
@@ -121,7 +121,7 @@ class NavigationResult:
     brief: str
     model_id: str
     seed_mode: str = ""
-    stopped: str = ""         # "enough" | "max_depth" | "max_concepts" | "no options" | "fallback"
+    stopped: str = ""         # "enough" | "max_depth" | "max_concepts" | "no options" | "fallback" | "navigation_off"
     fallback_reason: Optional[str] = None
     model_digest: Optional[str] = None
     total_ms: float = 0.0
@@ -268,6 +268,29 @@ class OKFNavigator:
                 self._choose(chosen, cid, "search", 0, None, seed_scores.get(cid))
         return self._result(prompt, "navigated", chosen, steps, calls, rejected, budget, seed_mode,
                             stopped, None, t0)
+
+    def search_only(self, prompt: str, budget: Optional[NavBudget] = None) -> NavigationResult:
+        """Navigation-off control (RQ9, WORK_PLAN C51): the same bundle, no index -> concept -> link walk.
+
+        The concepts are the top ``budget.max_concepts`` hits of the same search that seeds
+        ``navigate()`` (``agent.search_hits``; lexical over the bundle files when there is no vector
+        index, as in the research runs), in its order. No ``index.md`` is read, no model is called and
+        no link is followed. ``brief()`` renders them with the same per-concept budget and format as a
+        navigated brief; only its header line names the selection method (mode ``"search_only"``).
+        """
+        from knowledge.okf.agent import search_hits
+
+        budget = budget or NavBudget()
+        t0 = time.perf_counter()
+        self._digest = None
+        hits, seed_mode = search_hits(self.ws, self.vector_index, prompt, budget.max_concepts)
+        chosen: Dict[str, Dict[str, Any]] = {}
+        steps: List[NavStep] = []
+        for cid, score in hits:
+            self._choose(chosen, cid, "search", 0, None, score)
+            steps.append(NavStep(0, "search", cid, None, f"{seed_mode} search hit"))
+        return self._result(prompt, "search_only", chosen, steps, [], [], budget, seed_mode, "navigation_off",
+                            None, t0)
 
     # ------------------------------------------------------------------ LLM round
 
@@ -493,8 +516,12 @@ class OKFNavigator:
         dep = [c.concept_id for c in cs if c.status == "deprecated"]
         stale = [c.concept_id for c in cs if c.stale]
         weak = [c.concept_id for c in cs if c.trust_tier == "unverified" or c.status == "draft"]
-        lines = ["KNOWLEDGE BRIEF (OKF navigation, " + ("fallback search" if res.mode == "fallback" else "index -> concept -> link")
-                 + f"; {len(cs)} concept(s))"]
+        if res.mode == "search_only":  # navigation-off control (C51): the only line that differs
+            lines = [f"KNOWLEDGE BRIEF (OKF search only; {len(cs)} concept(s))"]
+        else:
+            lines = ["KNOWLEDGE BRIEF (OKF navigation, " + ("fallback search" if res.mode == "fallback"
+                                                            else "index -> concept -> link")
+                     + f"; {len(cs)} concept(s))"]
         if res.mode == "fallback":
             lines.append(f"- Navigation failed ({res.fallback_reason}); these concepts come from search only.")
         if not cs:

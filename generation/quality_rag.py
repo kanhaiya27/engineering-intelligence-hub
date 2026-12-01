@@ -88,6 +88,7 @@ class QualityAwareRAGPipeline:
         model_router: Optional[BaseModelRouter] = None,
         okf_navigator=None,
         okf_budget=None,
+        okf_navigation: bool = True,
     ) -> None:
         self.adaptive_pipeline = adaptive_pipeline or AdaptiveRetrievalPipeline()
         self.fallback_retriever = retriever
@@ -110,11 +111,16 @@ class QualityAwareRAGPipeline:
         self.exp_logger = exp_logger
         self.okf_navigator = okf_navigator
         self.okf_budget = okf_budget
+        # False = RQ9 navigation-off control (C51): the brief's concepts come from search only.
+        self.okf_navigation = okf_navigation
 
     def _navigate_okf(self, request: EngTaskRequest) -> Dict[str, Any]:
         """One navigation per task; returns the brief block and its accounting."""
         t0 = time.perf_counter()
-        nav = self.okf_navigator.navigate(request.query, self.okf_budget)
+        if self.okf_navigation:
+            nav = self.okf_navigator.navigate(request.query, self.okf_budget)
+        else:
+            nav = self.okf_navigator.search_only(request.query, self.okf_budget)
         ms = (time.perf_counter() - t0) * 1000.0
         budget_chars = self.okf_budget.max_concept_chars if self.okf_budget is not None else 2500
         brief = self.okf_navigator.brief(nav, budget_chars, citable=False)
