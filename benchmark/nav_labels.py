@@ -14,6 +14,10 @@ Rules enforced here, not by convention:
     approved into dev/val (split assigned at first approval, WORK_PLAN C30). `nav-extend` adds tasks
     that became dev/val after the build, against the same bundle hash, without touching queued tasks;
     `nav-report` lists dev/val tasks still missing and queued tasks whose question/answer changed;
+  * a queued task with an open audit fix is HELD (C53): `nav-next` skips it and `nav-label` refuses it
+    while the fix (`<task_id>-fix-*` in the review queue) is not yet decided, and after an approved fix
+    until the queue carries the fixed text (`nav-refresh`, allowed only while the task has no label).
+    A rejected fix releases the hold;
   * ALL dev/val tasks are in the queue (no subset) and each gets exactly two labels, from two
     different reviewers of the three (seed 42, load-balanced over reviewer pairs). The agreement
     set is the whole queue: kappa is computed over all tasks, never a separate subset (Q3, strict
@@ -443,11 +447,67 @@ class NavLabelStore:
                 out[lab.task_id][lab.reviewer] = lab
         return out
 
+    def holds(self, q: Optional[NavQueue] = None) -> Dict[str, str]:
+        """task_id -> why it may not be labelled yet (C53). A task with no open audit fix is not listed.
+
+        An audit fix is a `fix_proposal` review item `<task_id>-fix-*`. Pending / partially approved /
+        needs_fix: held until reviewed. Approved: held until the queued question and answer equal the
+        fixed ones (apply the fix to the task file, then `nav-refresh`). Rejected: no hold.
+        """
+        q = q or self.queue()
+        queued = {t.task_id: t for t in q.tasks}
+        out: Dict[str, str] = {}
+        for b in self.review.batches():
+            for i in b.items:
+                if i.kind != "fix_proposal":
+                    continue
+                tid = i.item_id.split("-fix-", 1)[0]
+                t = queued.get(tid)
+                if t is None:
+                    continue
+                st = self.review.status(i, b)
+                if st == "rejected":
+                    continue
+                if st != "approved":
+                    out[tid] = f"audit fix {i.item_id} is {st} in {b.batch_id}: review it before labelling"
+                elif (t.query, t.reference_answer) != (i.query, i.proposed_answer):
+                    out[tid] = (f"audit fix {i.item_id} is approved but the queue holds the old text: apply the fix "
+                                "to the task file, then `review.py nav-refresh`")
+        return out
+
     def next_task(self, reviewer: str) -> Optional[NavTask]:
         reviewer = self.review.resolve_reviewer(reviewer)
         q = self.check_bundle()
         done = self.current_labels(q)
-        return next((t for t in q.tasks if reviewer in t.assigned_to and reviewer not in done.get(t.task_id, {})), None)
+        held = self.holds(q)
+        return next((t for t in q.tasks if reviewer in t.assigned_to and reviewer not in done.get(t.task_id, {})
+                     and t.task_id not in held), None)
+
+    def refresh(self, tasks: Sequence[dict], split_of: Dict[str, str], dry_run: bool = False) -> List[str]:
+        """Update queued tasks whose question/answer changed (e.g. an applied audit fix), if still unlabelled.
+
+        Reviewers, split, candidates and the bundle hash stay as they are. A task that already has a label
+        is refused: its labels were made on the old text and need a decision (WORK_PLAN entry), not a refresh.
+        """
+        q = self.check_bundle()
+        recs = _dev_val_records(tasks, split_of)
+        cur = self.current_labels(q)
+        changed = [t for t in q.tasks if t.task_id in recs and t.task_sha256 != task_sha(recs[t.task_id])]
+        labelled = [t.task_id for t in changed if cur.get(t.task_id)]
+        if labelled:
+            raise NavLabelError(f"{labelled} changed after being labelled; refresh refused (needs a decision)")
+        if not changed or dry_run:
+            return [t.task_id for t in changed]
+        from knowledge.okf.bundle import OKFBundle
+
+        ids = list(OKFBundle(self.bundle_root(q.bundle)).concepts)
+        new = {t.task_id: _nav_task(recs[t.task_id], t.split, ids, t.assigned_to, t.added_in) for t in changed}
+        for t in changed:
+            if new[t.task_id].candidates != t.candidates:
+                raise NavLabelError(f"{t.task_id}: refreshing would change its concept list; refused")
+        q2 = q.model_copy(update={"tasks": [new.get(t.task_id, t) for t in q.tasks]})
+        self.queue_path.write_text(q2.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        return sorted(new)
 
     def start(self, reviewer: str, task_id: str, bundle_sha256: str, now: Optional[datetime] = None) -> None:
         reviewer = self.review.resolve_reviewer(reviewer)
@@ -470,6 +530,9 @@ class NavLabelStore:
                                 f"{q.bundle_sha256}; refused")
         self.check_bundle(q)
         t = q.task(task_id)
+        held = self.holds(q).get(task_id)
+        if held:
+            raise NavLabelError(f"{task_id} is on hold: {held}")
         if reviewer not in t.assigned_to:
             raise NavLabelError(f"{task_id} is assigned to {t.assigned_to}, not {reviewer}")
         if reviewer in self.current_labels(q).get(task_id, {}):
@@ -514,6 +577,9 @@ class NavLabelStore:
             "tasks_complete": sum(1 for t in q.tasks if len(cur.get(t.task_id, {})) >= q.reviewers_per_task),
             "per_reviewer": {r: f"{per_rev.get(r, 0)}/{assigned[r]}" for r in q.reviewers},
             "minutes": round(sum(l.minutes_spent for labs in cur.values() for l in labs.values()), 1),
+            "held": self.holds(q),
+            "labellable_now": sorted(t.task_id for t in q.tasks if t.task_id not in self.holds(q)
+                                     and len(cur.get(t.task_id, {})) < q.reviewers_per_task),
         }
 
 

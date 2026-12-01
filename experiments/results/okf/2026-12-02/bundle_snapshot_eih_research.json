@@ -1,0 +1,21 @@
+{
+  "bundle": "eih_research",
+  "content_hash": "sha256:3e63221fe58119c9dd6c298f3ebfcbf3fa8cc18b6b869b1a3a93811139a02bcc",
+  "hash_method": "sha256 over concept files sorted by id: id NUL bytes NUL (index.md/log.md excluded)",
+  "concept_count": 542,
+  "declared_okf_version": "0.2",
+  "okf_version_written": "0.2",
+  "types": {
+    "Python Module": 536,
+    "Repository": 6
+  },
+  "generated_by": {
+    "eih_okf_producer": 542
+  },
+  "trust_tiers": {
+    "unverified": 542
+  },
+  "created_at": "2026-12-01T20:43:25Z",
+  "machine_id": "laptop-a",
+  "eih_commit": "3442d752e97f81959a6c0ffc92c832d32cb02dbf"
+}

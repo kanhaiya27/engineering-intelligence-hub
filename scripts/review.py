@@ -20,6 +20,7 @@ Navigation labels (RQ9, WORK_PLAN C52; docs/REVIEW_GUIDE.md):
   python scripts/review.py nav-label <task_id> --reviewer Sanvi --none --note "why"
   python scripts/review.py nav-build [--dry-run]                 lead: queue ALL dev/val tasks, once
   python scripts/review.py nav-extend [--dry-run]                lead: add tasks approved into dev/val later
+  python scripts/review.py nav-refresh [--dry-run]               lead: take an applied audit fix into the queue
   python scripts/review.py nav-report | nav-kappa | nav-reference
         lead: progress + coverage / agreement (all tasks) / union + intersection reference sets
 """
@@ -146,6 +147,8 @@ def main(argv=None) -> int:
     nb.add_argument("--dry-run", action="store_true", help="print the assignment, write nothing")
     ne = sub.add_parser("nav-extend")
     ne.add_argument("--dry-run", action="store_true", help="print what would be added, write nothing")
+    nr = sub.add_parser("nav-refresh")
+    nr.add_argument("--dry-run", action="store_true", help="list changed unlabelled tasks, write nothing")
     sub.add_parser("nav-report")
     sub.add_parser("nav-kappa")
     sub.add_parser("nav-reference")
@@ -280,6 +283,10 @@ def main(argv=None) -> int:
                     print("\nNOT ALL dev/val tasks are queued: run `review.py nav-extend` (ASK_ME Q3: all tasks).")
                 if rep["coverage"]["changed_since_queued"]:
                     print("\nSome queued tasks changed after queueing; their labels were made on the old text.")
+            elif args.cmd == "nav-refresh":
+                tasks, split_of = dev_val()
+                ids = ns.refresh(tasks, split_of, dry_run=args.dry_run)
+                print(("Would refresh: " if args.dry_run else "Refreshed: ") + (", ".join(ids) if ids else "nothing"))
             elif args.cmd == "nav-reference":
                 print(json.dumps(reference_sets(ns), indent=2))
             else:

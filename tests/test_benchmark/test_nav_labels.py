@@ -372,3 +372,61 @@ def test_reference_sets_report_union_and_intersection(env):
     assert precision_recall(["a", "b"], ["b", "c", "d"]) == {"precision": 0.5, "recall": 1 / 3}
     assert precision_recall([], ["a"]) == {"precision": None, "recall": 0.0}
     assert precision_recall(["a"], []) == {"precision": 0.0, "recall": None}
+
+
+# --- C53: tasks with an open audit fix are held until the fix is resolved ------------------
+
+
+def _fix(store, task, query="Fixed question?", answer="Fixed answer."):
+    from benchmark.review import EvidenceSnippet, ReviewBatch, ReviewItem
+
+    item = ReviewItem(item_id=f"{task.task_id}-fix-v1.2", kind="fix_proposal", split=task.split,
+                      repository=task.repository, commit_sha="c" * 40, sdlc_stage=task.sdlc_stage,
+                      task_type=task.task_type, query=query, proposed_answer=answer,
+                      evidence=[EvidenceSnippet(file="src/flask/ctx.py", start_line=3, end_line=9, text="x",
+                                                span_sha256="sha256:0")],
+                      drafted_by="Claude Opus 5.5 (benchmark audit 2026-10-06)", requested_by="Avaneesh Kumar Verma")
+    store.review.save_batch(ReviewBatch(batch_id="audit-x", created_at=T0.isoformat(), purpose="fix_proposal",
+                                        items=[item]))
+    return item
+
+
+def test_task_with_pending_audit_fix_is_held_then_refreshed_after_the_fix(env):
+    store, _, tmp = env
+    q = _queue(env)
+    t = q.tasks[0]
+    who = t.assigned_to[0]
+    _fix(store, t)
+    assert "pending" in store.holds()[t.task_id]
+    assert t.task_id not in store.progress()["labellable_now"]
+    assert all(x.task_id != t.task_id for x in [store.next_task(who)] if x)
+    with pytest.raises(NavLabelError, match="on hold"):
+        store.label(t.task_id, who, [t.candidates[0]], q.bundle_sha256, minutes=1)
+    # the fix is approved by someone who did not request it: still held while the queue has the old text
+    store.review.decide(f"{t.task_id}-fix-v1.2", "Sanvi", "approve", minutes=2, now=T0)
+    assert "old text" in store.holds()[t.task_id]
+    # a person applies the fix to the task file; nav-refresh takes it into the queue
+    tasks, split_of = load_dev_val(tmp / "tasks.json", tmp / "splits.json")
+    tasks = [{**x, "query": "Fixed question?", "ground_truth": "Fixed answer."} if x["task_id"] == t.task_id else x
+             for x in tasks]
+    assert store.refresh(tasks, split_of, dry_run=True) == [t.task_id]
+    assert store.queue().task(t.task_id).query == t.query                     # dry run wrote nothing
+    assert store.refresh(tasks, split_of) == [t.task_id]
+    after = store.queue().task(t.task_id)
+    assert after.query == "Fixed question?" and after.assigned_to == t.assigned_to and after.candidates == t.candidates
+    assert t.task_id not in store.holds()
+    store.label(t.task_id, who, [t.candidates[0]], q.bundle_sha256, minutes=1)
+
+
+def test_rejected_fix_releases_the_hold_and_labelled_tasks_are_never_refreshed(env):
+    store, _, tmp = env
+    q = _queue(env)
+    t, u = q.tasks[0], q.tasks[1]
+    _fix(store, t)
+    store.review.decide(f"{t.task_id}-fix-v1.2", "Sanvi", "reject", failed=["answer_correct"], note="no", minutes=1)
+    assert t.task_id not in store.holds()
+    store.label(u.task_id, u.assigned_to[0], [u.candidates[0]], q.bundle_sha256, minutes=1)
+    tasks, split_of = load_dev_val(tmp / "tasks.json", tmp / "splits.json")
+    tasks = [{**x, "query": "Changed?"} if x["task_id"] == u.task_id else x for x in tasks]
+    with pytest.raises(NavLabelError, match="changed after being labelled"):
+        store.refresh(tasks, split_of)
