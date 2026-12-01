@@ -116,6 +116,9 @@ optimisation applied without a quality constraint *silently degrades correctness
 | **RQ6** | Does the system generalise across repositories and programming languages? |
 | **RQ7** | Do the results hold on fresh, contamination-controlled engineering tasks? |
 | **RQ8** | What is the quality–latency–energy–cost–carbon Pareto frontier for software engineering RAG? |
+| **RQ9** *(added, exploratory)* | Does an OKF knowledge layer with navigation (index → concept → link) improve answer quality and groundedness, and reduce tokens/energy per successful task, compared with retrieval over raw chunks alone? |
+
+**Note on RQ9.** RQ9 was added on 2026-12-01, **after the original plan was frozen** (WORK_PLAN C48, C49; approved by the guide, Aryan Gupta, and Avaneesh Kumar Verma). It is not in `docs/original_plan.md`. It is an extra, exploratory question: its results (E → E+OKF, producer-only → enriched bundle, and a navigation-off control) are reported separately from the RQ1–RQ8 and A–E headline results. Design and threats: `EXPERIMENT_PLAN.md`, RQ9 section.
 
 ---
 

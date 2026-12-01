@@ -3,7 +3,9 @@
 Updated after Step 3 (6 Oct 2026, branch `master-fix`, frozen manifest `95e5a587c9d60e7a`, to be re-frozen
 after the M1 change set). One entry per
 research question (`docs/original_plan.md` §3). The original plan states no formal hypotheses beyond
-RQ1–RQ8 and contributions C1–C4.
+RQ1–RQ8 and contributions C1–C4. **RQ9** (OKF knowledge layer with navigation) was added on 2026-12-01, after the
+plan was frozen, as an extra, exploratory question (WORK_PLAN C49); it is not in `docs/original_plan.md`, is
+reported apart from RQ1–RQ8, and has no data yet (design: `EXPERIMENT_PLAN.md`, RQ9 section).
 
 **Evidence so far, all dev/val only (no test task has been run or read):**
 

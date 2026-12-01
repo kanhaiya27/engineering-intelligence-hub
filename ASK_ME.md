@@ -22,38 +22,9 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 - Before any E+OKF run, the bundle must be frozen: the manifest stores `okf.bundle_sha256`, and the
   run refuses to start if the bundle changed since then.
 
-## RQ9: OKF as a research question (WORK_PLAN C48; proposal only, nothing run)
+## RQ9: OKF as a research question (WORK_PLAN C48, C49)
 
-The full proposal is in `EXPERIMENT_PLAN.md`, section "PROPOSED, not approved: RQ9". RQ9 is not in the
-frozen original plan, so Q1 needs your OK **and the guide's**. Q2–Q6 only matter if Q1 is yes.
-
-- [ ] **Q1 (RQ9):** add **RQ9: Does an OKF knowledge layer with navigation (index → concept → link) improve
-  answer quality and groundedness, and reduce tokens/energy per successful task, compared with retrieval
-  over raw chunks alone?** as an added, exploratory question?
-  (a) yes: propose it to the guide; if the guide agrees, run ablation E → E+OKF on dev/val, reported apart
-  from the A–E headline, and on the held-out test split only once, at the end, with everything else.
-  (b) no: OKF stays an application feature and E+OKF stays built but unused.
-  **Recommended: (a), dev/val first.** The question is only answerable with the threats in the proposal
-  stated plainly (same corpus, same model family, frozen bundle hash, the dry-run findings).
-- [ ] **Q2 (harness for ablation 2 and the control):** ablation E+OKF (producer-only bundle) → E+OKF (enriched
-  bundle) and the "navigation switched off" control are not built (one OKF identity per manifest, one
-  `system_e_okf`). (a) two manifests, one per bundle, with no new system id; (b) new system ids.
-  **Recommended: (a)** (no new system id; A–E untouched), and skip the control unless ablation 1 shows an effect.
-- [ ] **Q3 (navigation labels):** who marks the concepts each dev/val task needs? Proposed: two of the three
-  reviewers, blind to navigation output, before any E+OKF run, against the frozen bundle hash, with a
-  double-labelled subset for agreement. If there are too many dev/val tasks, label a seeded, stratified
-  subset (seed 42) fixed before labelling. **Recommended: as proposed.**
-- [ ] **Q4 (research bundle content):** the `eih` bundle also mirrors 11 EIH project documents (README,
-  PROJECT_REPORT, …). They describe EIH, not the benchmark repositories, and they are a possible leakage path
-  (a text search on 2026-11-29 found no task ids). (a) keep them, checking at every freeze; (b) build the
-  research bundle from the wave-1 code only (needs a producer option, a code change).
-  **Recommended: (b)** for the research bundle; the app keeps the full bundle.
-- [ ] **Q5 (enrichment review for research):** approve/reject only, no reviewer edits, so that "enriched"
-  means LLM text checked by a person rather than text written by a person. **Recommended: yes.**
-- [ ] **Q6 (before any real enrichment run):** fix the two dry-run problems first, as code changes on their own
-  branch: (1) the citation prompt can exceed `num_ctx` on large modules (`fastapi/applications.py`: 12,087 +
-  2,048 > 12,288), so give the excerpts a token budget; (2) a citation may cover hundreds of lines
-  (3 of 4 modules cited only `#L1-L400` of their own source), so cap the width of a cited range, or record it. **Recommended: yes, before ablation 2.**
+- None open (Q1–Q6 answered 2026-12-01; see Decided).
 
 ## Plan decisions still open (WORK_PLAN §4)
 
@@ -77,6 +48,20 @@ frozen original plan, so Q1 needs your OK **and the guide's**. Q2–Q6 only matt
 - Step 1c installs `statsmodels` (mixed-effects models for RQ5) and adds it to the requirements.
 
 ## Decided
+
+- 2026-12-01 (RQ9, WORK_PLAN C49): decided by **Aryan Gupta (guide) and Avaneesh Kumar Verma**. The guide
+  answered Q1–Q6 and Avaneesh agreed.
+  - [x] **Q1 = (a)**: RQ9 is added as an extra, exploratory question. E → E+OKF runs on dev/val first and is
+    reported separately from the A–E headline. The held-out test split runs only once, at the end, with
+    everything else.
+  - [x] **Q2 = (a)**: two manifests (producer-only bundle and enriched bundle) with no new system id. The
+    "navigation off" control **is** run as well (this changes the earlier recommendation to skip it).
+  - [x] **Q3 = as proposed, but ALL dev/val tasks are labelled (no subset)**. Two of the three reviewers label
+    each task, blind to navigation output, before any E+OKF run, against the frozen bundle hash. A
+    double-labelled set measures agreement.
+  - [x] **Q4 = (b)**: the research bundle is built from wave-1 code only. The app keeps the full bundle.
+  - [x] **Q5 = yes**: enrichment review for research is approve/reject only, with no reviewer edits.
+  - [x] **Q6 = yes**: fix the token budget and the citation width before any real enrichment run.
 
 - 2026-11-29 (System E+OKF, WORK_PLAN C45): Avaneesh accepted the recommended defaults.
   - [x] **O1 = (a)**: E+OKF is not in the dev/val runs for now. A–E run as planned; E+OKF stays built but

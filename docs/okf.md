@@ -131,9 +131,10 @@ before the change). Whether it is run at all is open (ASK_ME O1).
   reports Δ E → E+OKF only when both systems ran.
 - **Pipeline page.** System "E+OKF" sends `system: "E", okf_navigation: true` (contract 1.1.0). The trace
   is a system-E trace with an `okf_navigation` block.
-- **Research question (proposed, C48).** Whether E+OKF becomes research is RQ9. The question, the ablations,
-  the metrics and the threats to validity are in `EXPERIMENT_PLAN.md` ("PROPOSED, not approved: RQ9"). It
-  needs Avaneesh's and the guide's OK first (ASK_ME Q1–Q6).
+- **Research question (approved 2026-12-01, exploratory, C48, C49).** E+OKF is used for RQ9, added after the
+  original plan was frozen. The question, the ablations, the navigation-off control, the metrics and the threats
+  to validity are in `EXPERIMENT_PLAN.md` ("RQ9 (approved 2026-12-01, exploratory)"; ASK_ME Q1–Q6, Decided).
+  Nothing has been run.
 
 ## 2c. Enrichment agent (two passes, proposals only)
 

@@ -183,12 +183,14 @@ No dates (WORK_PLAN C31).
 
 ---
 
-## PROPOSED, not approved: RQ9, an OKF knowledge layer with navigation
+## RQ9 (approved 2026-12-01, exploratory): an OKF knowledge layer with navigation
 
-> **Status: PROPOSAL ONLY (WORK_PLAN C48, ASK_ME Q1–Q6).** It needs Avaneesh's OK **and** the guide's
-> before anything in this section is run. RQ9 is not in the frozen original plan (`docs/original_plan.md`,
-> RQ1–RQ8, not edited), so accepting it is a plan change. Nothing here has been run and there are no
-> numbers. If it is accepted, its results are reported separately from the A–E headline (ASK_ME O1 (b)).
+> **Status: APPROVED 2026-12-01 as an extra, exploratory question (WORK_PLAN C49; ASK_ME Q1–Q6, decided by
+> Aryan Gupta (guide) and Avaneesh Kumar Verma).** Proposed on 2026-11-29 (C48). RQ9 was added **after the
+> original plan was frozen**: it is not in `docs/original_plan.md` (RQ1–RQ8, not edited). Its results are
+> reported separately from the A–E headline (ASK_ME O1 (b), Q1). **Nothing here has been run and there are no
+> numbers.** No E+OKF run happens until the harness, research-bundle and labelling work is merged (C50–C52),
+> the research bundle is frozen and the navigation labels are done.
 >
 > The system names above (Baseline A … Experiment F) predate the current ladder. This section uses the
 > current names: Systems **A–E** (`docs/PROJECT_REPORT.md` §7.1), **E+OKF** (`system_e_okf`, WORK_PLAN C45).
@@ -215,8 +217,11 @@ secondary.
 ### Ablation 1: E → E+OKF
 
 - **Data:** Mode Q, the dev/val tasks first. The held-out test split runs **only once, at the end, with
-  everything else** (`docs/PROJECT_REPORT.md` §7.3), and only if RQ9 is accepted (ASK_ME O1 (c)). Nothing
+  everything else** (`docs/PROJECT_REPORT.md` §7.3; RQ9 accepted 2026-12-01, ASK_ME O1 (c), Q1). Nothing
   about navigation (budget, seeds, prompt) is tuned on test.
+- **Research bundle = wave-1 code only (ASK_ME Q4 = (b)).** The research bundle is produced from the wave-1
+  repositories only, with none of EIH's own project documents (a producer option, C50). The app keeps the
+  full `eih` bundle. The manifest's `okf.bundle_sha256` is the research bundle's hash.
 - **Same frozen manifest:** one manifest, frozen with
   `ExperimentManifest.create_default(okf_bundle="eih", live=True)`, holds both systems, so E and E+OKF share
   every frozen variable (corpus pins, model digest, seed, temperature, output limit, trials per task,
@@ -234,13 +239,27 @@ secondary.
   enrichment proposals (`knowledge/okf/enrichment.py`, C46) that a person approved. Each has its own snapshot
   and hash (`python -m scripts.okf_produce snapshot`).
 - **What it measures:** what the enrichment pass adds on top of the same layer and the same navigation.
-- **Review rule for the research bundle (proposed, ASK_ME Q5):** approve or reject only, no reviewer edits.
+- **Review rule for the research bundle (decided 2026-12-01, ASK_ME Q5):** approve or reject only, no reviewer edits.
   An edited approval makes the reviewer the author (`collaboration.py`), which would mix "enrichment" with
   "human writing".
-- **Harness gap (not built):** a manifest holds one OKF identity and there is one `system_e_okf`. Ablation 2
-  needs either two manifests (one per bundle) or a second system id (ASK_ME Q2).
+- **Harness (decided 2026-12-01, ASK_ME Q2 = (a); built in C51):** two manifests that share `system_e_okf`,
+  one per bundle (producer-only and enriched). Each stores its own `okf.bundle_sha256`, and a run refuses to
+  start if its bundle changed. No new system id; A–E are untouched.
+- **Before any real enrichment run (ASK_ME Q6, C50):** the citation prompt gets a token budget (excerpts plus
+  the 2,048-token output limit must fit in `num_ctx` 12,288, counted with the real tokenizer), and a cited range
+  gets a configurable maximum width in lines; wider citations are rejected or split, and each rejection is
+  logged in the run report.
 - **Report coverage with the result:** how many thin concepts were enriched, how many failed, and how many
   were rejected. The effect can only come from the concepts that changed.
+
+### Control: navigation off (decided 2026-12-01, ASK_ME Q2)
+
+The "navigation off" control **is run** (this changes the 2026-11-29 recommendation to skip it). It is
+`system_e_okf` with the same frozen bundle, selected by a manifest flag, not a new system id (C51). The
+only difference from E+OKF is navigation: the control gets OKF bundle text without the index → concept →
+link walk. Exactly which bundle text it receives is defined and documented with the harness (C51), so that
+navigation is the only thing that differs. Comparing E+OKF with the control separates the effect of
+navigation from the effect of extra OKF text in the prompt. A–E are untouched.
 
 ### Metrics
 
@@ -256,10 +275,12 @@ secondary.
 | **Navigation share of total energy and latency** | new | `okf_navigation_energy_joules`, `okf_navigation_latency_ms` against the trial totals. Navigation sits inside the whole-trial NVML window (counter read at start and end only). Single calls shorter than a few seconds are below the counter's ~100 ms steps, so the share is reported over batches and labelled with its measurement tier |
 | Navigation fallback rate (`mode = "fallback"`) | new | `okf_navigation_mode` |
 
-**Navigation labels (proposed protocol, ASK_ME Q3).** For each dev/val task, a reviewer marks which
-concepts of the frozen bundle (concept ids, keyed to the bundle hash) are needed to answer it. Labels are
-made blind to any navigation output and before the E+OKF run, and a subset is double-labelled for
-agreement. Precision = |chosen ∩ needed| / |chosen|; recall = |chosen ∩ needed| / |needed|. Tasks with no
+**Navigation labels (decided 2026-12-01, ASK_ME Q3).** **All** dev/val tasks are labelled (no subset). Two
+of the three reviewers label each task: they mark which concepts of the frozen research bundle (concept ids,
+keyed to the bundle hash) are needed to answer it. Labels are made blind to any navigation output, before
+any E+OKF run, against the frozen bundle hash. A double-labelled set, fixed before labelling starts,
+measures agreement. The queue and assignment (seed 42, load-balanced) are built in C52.
+Precision = |chosen ∩ needed| / |chosen|; recall = |chosen ∩ needed| / |needed|. Tasks with no
 needed concept are reported on their own. The label file lives with the benchmark labels: it never enters
 the bundle, and enrichment never reads it (C46 guard).
 
@@ -277,7 +298,7 @@ Dev/val results are exploratory. RQ9 is reported as an added question, apart fro
 
 ### Freeze procedure before any comparison run
 
-1. Produce the bundle. Check it for benchmark content: no task ids, questions, answers or labels. A text
+1. Produce the research bundle from wave-1 code only (ASK_ME Q4, C50). Check it for benchmark content: no task ids, questions, answers or labels. A text
    search of the 11 mirrored project documents on 2026-11-29 found none; repeat the check at freeze time.
 2. `snapshot` it and commit the snapshot file.
 3. Freeze the manifest with `okf_bundle=…, live=True` (bundle hash plus the 7B's digest).
