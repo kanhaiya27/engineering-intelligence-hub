@@ -269,13 +269,15 @@ class OKFNavigator:
         return self._result(prompt, "navigated", chosen, steps, calls, rejected, budget, seed_mode,
                             stopped, None, t0)
 
-    def search_only(self, prompt: str, budget: Optional[NavBudget] = None) -> NavigationResult:
+    def search_only(self, prompt: str, budget: Optional[NavBudget] = None, k: Optional[int] = None) -> NavigationResult:
         """Navigation-off control (RQ9, WORK_PLAN C51): the same bundle, no index -> concept -> link walk.
 
-        The concepts are the top ``budget.max_concepts`` hits of the same search that seeds
-        ``navigate()`` (``agent.search_hits``; lexical over the bundle files when there is no vector
-        index, as in the research runs), in its order. No ``index.md`` is read, no model is called and
-        no link is followed. ``brief()`` renders them with the same per-concept budget and format as a
+        The concepts are the top ``k`` hits of the same search that seeds ``navigate()``
+        (``agent.search_hits``; lexical over the bundle files when there is no vector index, as in the
+        research runs), in its order. For RQ9, ``k`` is the concept count of the navigated run of the same
+        arm for the same task and trial (matched k). ``k=None`` is the documented fallback,
+        ``budget.max_concepts``, which RQ9 does not use. No ``index.md`` is read, no model is called and no
+        link is followed. ``brief()`` renders them with the same per-concept budget and format as a
         navigated brief; only its header line names the selection method (mode ``"search_only"``).
         """
         from knowledge.okf.agent import search_hits
@@ -283,7 +285,8 @@ class OKFNavigator:
         budget = budget or NavBudget()
         t0 = time.perf_counter()
         self._digest = None
-        hits, seed_mode = search_hits(self.ws, self.vector_index, prompt, budget.max_concepts)
+        n = budget.max_concepts if k is None else max(0, min(int(k), budget.max_concepts))
+        hits, seed_mode = search_hits(self.ws, self.vector_index, prompt, n) if n else ([], "lexical")
         chosen: Dict[str, Dict[str, Any]] = {}
         steps: List[NavStep] = []
         for cid, score in hits:

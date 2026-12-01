@@ -119,6 +119,9 @@ def _okf_navigation_fields(md: Dict[str, Any]) -> Dict[str, Any]:
         "okf_navigation_model_digest": nav.get("model_digest"),
         "okf_brief_chars": nav.get("brief_chars"),
         "okf_brief_sha256": nav.get("brief_sha256"),
+        "okf_k": nav.get("k"),
+        "okf_k_mode": nav.get("k_mode"),
+        "okf_k_target": nav.get("k_target"),
     }
 
 
@@ -233,6 +236,11 @@ class M5BenchmarkRunner:
         bad = okf_mismatches(self.manifest, live_digest=digest)
         if bad:
             raise RuntimeError(f"OKF identity differs from the frozen manifest: {bad}")
+        from experiments.m5.manifest import matched_k_problems
+
+        k_bad = matched_k_problems(self.manifest.okf)
+        if k_bad:
+            raise RuntimeError("; ".join(k_bad))
         # Bundle as code (C47): the run must cite a committed snapshot of exactly this bundle.
         from core.config import PROJECT_ROOT
         from knowledge.okf.snapshot import find_snapshot
@@ -250,7 +258,40 @@ class M5BenchmarkRunner:
                 "navigator_model": self.manifest.okf.navigator_model, "navigator_model_digest": digest,
                 "bundle_snapshot": snap_ref, "arm": self.manifest.okf.arm,
                 "navigation": self.manifest.okf.navigation,
-                "producer_bundle_sha256": self.manifest.okf.producer_bundle_sha256}
+                "producer_bundle_sha256": self.manifest.okf.producer_bundle_sha256,
+                "matched_k_source": self.manifest.okf.matched_k_source}
+
+    def okf_control_k(self, task_id: str, trial_index: Optional[int]) -> Optional[int]:
+        """k for one control trial: the navigated run's concept count for this task and trial (C51).
+
+        None for navigated configurations, and for a non-RQ9 control (the max_concepts fallback). An RQ9
+        control refuses (RuntimeError) when the k for this unit is missing.
+        """
+        from experiments.m5.manifest import k_unit
+
+        ident = self.manifest.okf
+        if ident is None or ident.navigation:
+            return None
+        if ident.matched_k is None:
+            if ident.arm is not None:
+                raise RuntimeError("RQ9 navigation-off control has no matched k; freeze it with --navigated-run")
+            return None
+        key = k_unit(task_id, trial_index) if trial_index is not None else None
+        if key is None or key not in ident.matched_k:
+            raise RuntimeError(f"no navigated k for task {task_id} trial {trial_index} in "
+                               f"{(ident.matched_k_source or {}).get('run_id')}; run the navigated arm first")
+        return ident.matched_k[key]
+
+    def okf_control_missing_k(self, units: List[Dict[str, Any]]) -> List[str]:
+        """Planned system_e_okf units an RQ9 control has no matched k for (checked before a run starts)."""
+        from experiments.m5.manifest import k_unit
+
+        ident = self.manifest.okf
+        if ident is None or ident.navigation or ident.arm is None:
+            return []
+        have = ident.matched_k or {}
+        return [u["unit_id"] for u in units if u["system_id"] == SystemID.SYSTEM_E_OKF.value
+                and k_unit(u["task_id"], u["trial_index"]) not in have]
 
     def _get_pipeline_quality(self, llm: BaseLLMProvider) -> QualityAwareRAGPipeline:
         if self._pipe_quality is None or self._pipe_quality.llm_provider != llm:
@@ -346,6 +387,7 @@ class M5BenchmarkRunner:
         system_id: str,
         task: BenchmarkTask,
         llm_provider: BaseLLMProvider,
+        trial_index: Optional[int] = None,
     ) -> EngTaskResponse:
         """
         Execute one task through the designated system pipeline.
@@ -377,6 +419,10 @@ class M5BenchmarkRunner:
         # CPU TDP x system-wide CPU utilisation over this trial's window x duration.
         # Utilisation comes from psutil.cpu_times() snapshots, which (unlike
         # cpu_percent) no other call inside the window can reset.
+        if system_id == SystemID.SYSTEM_E_OKF.value:
+            # Navigation-off control (C51): k for this task and trial from the navigated run, looked up (and
+            # refused if missing) before the trial's measurement window opens. None for navigated configurations.
+            self._get_pipeline_okf(llm_provider).okf_control_k = self.okf_control_k(task.task_id, trial_index)
         cpu_start, t_window = psutil.cpu_times(), time.perf_counter()
         meter = self._trial_meter(llm_provider)
         if meter is not None:
@@ -779,7 +825,8 @@ class M5BenchmarkRunner:
             for trial_idx in range(trials_count):
                 for task in tasks:
                     try:
-                        resp = self._execute_system(system_id=sys_id, task=task, llm_provider=llm)
+                        resp = self._execute_system(system_id=sys_id, task=task, llm_provider=llm,
+                                                    trial_index=trial_idx)
                         trial_res = self._evaluate_trial(
                             system_id=sys_id,
                             task=task,

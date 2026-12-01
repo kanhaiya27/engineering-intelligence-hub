@@ -184,6 +184,8 @@ a deterministic draft for every entity, then LLM passes over the authoritative s
    ≤40-line block (38 of 71 in the 20-concept dry run); human approve/reject is the check that the block supports
    the sentence. For RQ9 the distribution of cited-range widths and the share of whole-block citations (an accepted
    citation equal to a whole block as shown) are reported as metrics with the enriched bundle (`EXPERIMENT_PLAN.md`).
+   Both are computed automatically (C51): each citation tag record carries `whole_block` and `sentence_kept`, and the
+   run report has `citation_widths` (`citation_width_metrics`; unit = distinct accepted citations per concept).
 5. **Propose.** One `update` proposal per concept through `KnowledgeWorkspace.propose()`, actor
    `eih_enrichment/<model>` (e.g. `eih_enrichment/qwen2.5-coder-7b`), with the checker report and every
    cited source as evidence. The bundle is not written. Approval on the Review page sets
@@ -265,21 +267,25 @@ The research bundle is not frozen here: freezing (snapshot + manifest) comes aft
 ## 2f. RQ9 ablation harness and the navigation-off control (C51)
 
 ASK_ME Q2 = (a) (2026-12-01). One frozen manifest per configuration, all with the system id `system_e_okf` (no new
-id; A–E, `system_e_routed` and their prompts are unchanged):
+id; A–E, `system_e_routed` and their prompts are unchanged). The navigation-off control runs on **both** arms:
 
-| Configuration | `okf.arm` | `okf.navigation` | Bundle |
-|---|---|---|---|
-| Producer-only | `producer_only` | `true` | `okf_bundles/eih_research` (`--source code-only`, §2e) |
-| Enriched | `enriched` | `true` | its own directory (e.g. `okf_bundles/eih_research_enriched`) |
-| Navigation off (control) | either arm | `false` | the same bundle as that arm |
+| Configuration | `okf.arm` | `okf.navigation` | Bundle | Concepts in the brief |
+|---|---|---|---|---|
+| Producer-only | `producer_only` | `true` | `okf_bundles/eih_research` (`--source code-only`, §2e) | chosen by the walk |
+| Enriched | `enriched` | `true` | its own directory (e.g. `okf_bundles/eih_research_enriched`) | chosen by the walk |
+| Producer-only, navigation off | `producer_only` | `false` | `eih_research` | top k of search, k matched |
+| Enriched, navigation off | `enriched` | `false` | the enriched directory | top k of search, k matched |
+
+**Order:** each arm's navigated run comes first; its control is frozen from that run's trial records.
 
 ```powershell
-python -m scripts.okf_manifest freeze --arm producer_only --out <dir>
-q9_producer_only.json
-python -m scripts.okf_manifest freeze --arm enriched --bundle eih_research_enriched --out <dir>
-q9_enriched.json
-python -m scripts.okf_manifest freeze --arm producer_only --navigation off --out <dir>
-q9_navigation_off.json
+python -m scripts.okf_manifest freeze --arm producer_only --out <dir>/rq9_producer_only.json
+python -m scripts.okf_manifest freeze --arm enriched --bundle eih_research_enriched --out <dir>/rq9_enriched.json
+# after the navigated run of that arm has finished:
+python -m scripts.okf_manifest freeze --arm producer_only --navigation off `
+    --navigated-run experiments/results/queue/machine_A/<navigated-run-id> --out <dir>/rq9_producer_only_off.json
+python -m scripts.okf_manifest freeze --arm enriched --bundle eih_research_enriched --navigation off `
+    --navigated-run experiments/results/queue/machine_A/<navigated-run-id> --out <dir>/rq9_enriched_off.json
 ```
 
 - **Own hash per manifest.** Each manifest stores its own `okf.bundle_sha256` (and concept count, navigator
@@ -294,15 +300,38 @@ q9_navigation_off.json
   `okf.enriched_concept_count`. How the enriched directory is made (copy of the frozen `eih_research`, enrichment
   proposals filed and approved there) is part of the enrichment run, not of this PR.
 - **Hash compatibility.** The new `OKFIdentity` fields (`arm`, `navigation`, `producer_bundle_sha256`,
-  `enriched_concept_count`) are left out of the manifest hash while unset, so manifests frozen before C51 keep their
-  hash.
+  `enriched_concept_count`, `matched_k`, `matched_k_source`) are left out of the manifest hash while unset, so
+  manifests frozen before C51 keep their hash.
+
+**Matched k (decided 2026-12-01).** For each task and trial, the control uses the same number of concepts *k* as the
+navigated run of the same arm for that task and trial.
+
+- **Where k comes from.** Freezing the control (`--navigation off --navigated-run <run dir>`) reads the navigated
+  run's frozen job-queue records: `run.json` must hold the control's OKF identity with navigation on (same arm,
+  bundle, bundle hash, concept count, navigator model and navigation budget), and every planned `system_e_okf` unit
+  must have finished `ok` with a recorded k (`okf_k`; `okf_navigation_concepts` in records written before it
+  existed). Otherwise freezing is refused. The manifest stores the k of every unit (`okf.matched_k`, keyed
+  `task_id|trial_index`) and the source (`okf.matched_k_source`: run id and directory, the navigated manifest hash,
+  split, unit count, sha256 of `results.jsonl`). The k values are therefore part of the control's manifest hash.
+- **Refusals.** `okf_preflight` refuses the control if `okf.matched_k` is missing, or if the navigated
+  `results.jsonl` is gone or no longer has the frozen sha256. `job_queue run` refuses before the first unit if any
+  planned control unit has no k (e.g. a task or trial the navigated run did not have). A single trial without k
+  raises before its measurement window opens. So navigated runs must come first.
+- **What k counts.** The concepts in the brief: for a navigated trial, what the walk (or its visible search fallback)
+  chose; for the control, the top k hits of the search. If the search finds fewer than k matching concepts, the
+  control gets those (`okf_k` < `okf_k_target`, recorded, not hidden).
+- **Recorded in every E+OKF trial:** `okf_k` (concepts in the brief), `okf_k_mode` (`navigated`, `matched`, or
+  `max_concepts`) and `okf_k_target` (the control's matched k; None when navigated). These fields, like the other
+  `okf_*` fields, are left out of other systems' records.
+- **Fallback, not used for RQ9.** `search_only` with no k takes the top `max_concepts` (8) hits
+  (`okf_k_mode = "max_concepts"`). It is reachable only from a manifest without an RQ9 arm; an RQ9 control without
+  matched k refuses to run.
 
 **Exactly what the navigation-off control receives** (`OKFNavigator.search_only`, `okf.navigation: false`):
 
-1. **Concepts:** the top `max_concepts` (8, from the manifest) hits of `bundle.search(question)`, the lexical
-   search over the frozen bundle's concept files (title ×3, description ×2, tags ×2, type, id, body ×0.5) that also
-   seeds the navigated walk (where the top `seed_k` = 3 are always kept), in search order. Fewer if fewer concepts
-   match.
+1. **Concepts:** the top *k* (matched, above) hits of `bundle.search(question)`, the lexical search over the frozen
+   bundle's concept files (title ×3, description ×2, tags ×2, type, id, body ×0.5) that also seeds the navigated walk
+   (where the top `seed_k` = 3 are always kept), in search order.
 2. **Not done:** no `index.md` is read, no navigator model call is made, no Markdown link is followed. So the trial
    has 0 navigation calls, 0 navigation tokens and no navigation energy (`okf_navigation_mode = "search_only"`).
 3. **Rendering:** the same `brief(…, citable=False)` as E+OKF: the same trust/status/stale instruction lines, one
@@ -312,12 +341,12 @@ q9_navigation_off.json
 
 **What still differs, besides navigation itself:** (a) the brief's first line names the method
 (`KNOWLEDGE BRIEF (OKF search only; N concept(s))` instead of `(OKF navigation, index -> concept -> link; N
-concept(s))`); (b) each concept's `via …` label says `search` instead of `index` / `link from …`; (c) the number of
-concepts: the control takes up to 8, a navigated walk may stop earlier (`"enough"`). (a) and (b) describe the
-selection path; (c) is a consequence of it. Both conditions record the concept count
-(`okf_navigation_concepts`), `okf_brief_chars` and `okf_brief_sha256` per trial, so the size difference is measured,
-not assumed. Test: `tests/test_experiments/test_okf_ablation_harness.py` (for the same concepts and reasons, a
-control brief and a navigated brief differ only in the first line).
+concept(s))`); (b) each concept's `via …` label says `search` instead of `index` / `link from …`; (c) *which* k
+concepts: the walk can choose concepts the search ranks lower, so brief length in characters can still differ.
+(a) and (b) describe the selection path; (c) is the effect being measured. Both conditions record `okf_k`,
+`okf_brief_chars` and `okf_brief_sha256` per trial, so any size difference is measured, not assumed. Tests:
+`tests/test_experiments/test_okf_ablation_harness.py` (control on both arms; control k equals the navigated k per task
+and trial; for the same concepts and reasons, a control brief and a navigated brief differ only in the first line).
 
 ## 3. Where it lives in the code
 

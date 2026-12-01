@@ -410,10 +410,53 @@ def test_width_cap_rejects_wide_citations_and_records_them_in_the_run_report(env
     assert d["max_citation_lines"] == 5
     assert d["width_rejections"] == [{"concept_id": UTIL_ID, "ref": "demo/pkg/util.py#L4-L10", "lines": 7,
                                       "section": "Purpose",
-                                      "problem": "too wide: demo/pkg/util.py#L4-L10 covers 7 lines > max 5"}]
+                                      "problem": "too wide: demo/pkg/util.py#L4-L10 covers 7 lines > max 5",
+                                      "whole_block": False, "sentence_kept": False}]
     report = next((env["ws"].state_dir / "enrichment_runs").glob(f"*_{run.run_id}.json"))
     assert json.loads(report.read_text(encoding="utf-8"))["width_rejections"] == d["width_rejections"]
     assert '"citation_width_rejections": 1' in json.dumps(_audit(env)[-1])
+
+
+def test_each_citation_records_whether_it_is_one_whole_shown_block(env):
+    """C51: a tag equal to one block as shown (a copied header) is flagged; parts and cross-block ranges are not."""
+    blocks = [SourceSpan("demo", "pkg/util.py", 1, 5, "code"), SourceSpan("demo", "pkg/util.py", 6, 10, "code")]
+    chk = CitationChecker(env["sources"], env["ws"].bundle, blocks, max_lines=5)
+    kept, rep = chk.clean(UTIL_ID, {"Purpose": "Whole block one [src:demo/pkg/util.py#L1-L5]. "
+                                               "Part of block two [src:demo/pkg/util.py#L7-L8]. "
+                                               "Across both blocks [src:demo/pkg/util.py#L4-L7]. "
+                                               "Too wide [src:demo/pkg/util.py#L1-L10]."})
+    flags = {t["ref"]: (t["whole_block"], t["problem"] is None, t["sentence_kept"]) for t in rep.tags}
+    assert flags == {"demo/pkg/util.py#L1-L5": (True, True, True), "demo/pkg/util.py#L7-L8": (False, True, True),
+                     "demo/pkg/util.py#L4-L7": (False, True, True), "demo/pkg/util.py#L1-L10": (False, False, False)}
+    d = rep.to_dict()
+    assert d["tags_whole_block"] == 1
+    m = enr.citation_width_metrics([{"check": d}])
+    assert (m["accepted"], m["whole_block"], m["whole_block_share"], m["source"]) == (3, 1, round(1 / 3, 4), "tag records")
+    assert (m["min"], m["median"], m["max"], m["width_counts"]) == (2, 4.0, 5, {"2": 1, "4": 1, "5": 1})
+
+
+def test_whole_block_share_counts_distinct_kept_citations_and_reads_old_reports():
+    """Unit = distinct valid ranges in kept sentences (check.citations), as in the C50a README (71 / 38).
+    A pre-C51 report has no whole_block flag: it is recomputed from budget.cite.spans_shown."""
+    old = {"check": {"citations": ["r/a.py#L1-L40", "r/a.py#L3-L4", "r/a.py#L41-L80"],
+                     "citation_tags": [{"ref": "r/a.py#L1-L40", "lines": 40, "problem": None}]},
+           "budget": {"cite": {"spans_shown": ["r/a.py#L1-L40", "r/a.py#L41-L80", "r/docs.md#L1-L60"]}}}
+    m = enr.citation_width_metrics([old])
+    assert (m["accepted"], m["whole_block"], m["source"]) == (3, 2, "recomputed from spans_shown (pre-C51 report)")
+    assert (m["q1"], m["median"], m["q3"]) == (21.0, 40.0, 40.0)
+    assert enr.citation_width_metrics([]) == {"accepted": 0, "whole_block": 0, "whole_block_share": None,
+                                              "source": "tag records"}
+
+
+def test_run_report_carries_the_citation_width_metrics(env):
+    run = _enricher(env, FakeLLM(), max_citation_lines=5).run(concept_ids=[UTIL_ID], dry_run=True)
+    d = run.to_dict()
+    cw = d["citation_widths"]
+    assert cw["accepted"] == len(run.concepts[0].check["citations"]) and cw["source"] == "tag records"
+    assert cw["whole_block"] == len({t["ref"] for t in run.concepts[0].check["citation_tags"]
+                                     if t["whole_block"] and t["problem"] is None and t["sentence_kept"]
+                                     and t["ref"] in run.concepts[0].check["citations"]})
+    assert cw["max"] <= 5
 
 
 def test_width_cap_off_keeps_the_old_behaviour(env):

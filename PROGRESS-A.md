@@ -8,6 +8,49 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-01 (review follow-up) — C51: control on both arms, matched k, whole-block flag · branch `feat/okf-ablation-harness`
+
+Avaneesh's changes before merging PR 3, on the same branch. Systems A–E and `system_e_routed` untouched (prompt
+fixture test unchanged). No experiment run, no enrichment run, no bundle frozen, nothing synced.
+
+**Done**
+- **Control on both arms**: producer-only and enriched each get a navigation-off control over their own bundle;
+  tested for both (`test_control_runs_on_both_arms_with_the_navigated_k_per_task_and_trial[producer_only|enriched]`).
+- **Matched k**: for each task and trial the control takes the top *k* of the same lexical search, *k* = the concept
+  count of the navigated run of the same arm for that task and trial. Read at freeze time
+  (`okf_manifest freeze --navigation off --navigated-run <run dir>`) from the navigated job-queue run's `run.json`,
+  `plan.jsonl` and `results.jsonl`: same arm, bundle hash, concept count, navigator and budget required, every
+  `system_e_okf` unit finished with a k. Stored in the manifest (`okf.matched_k`, `okf.matched_k_source` with the
+  sha256 of `results.jsonl`). Refusals: freezing without a navigated run, from the other arm, from a navigation-off
+  run, or from an unfinished run; preflight when matched k is missing or the records changed or are gone;
+  `job_queue run` before the first unit if a planned unit has no k; a single trial before its measurement window.
+  So navigated runs come first. The top-8 `max_concepts` mode is kept only as a documented fallback outside RQ9.
+- **k in every E+OKF trial**: `okf_k`, `okf_k_mode` (`navigated` / `matched` / `max_concepts`), `okf_k_target`.
+  Tested: control k equals navigated k for each trial (the two trials have different k, 2 units per arm).
+- **Whole-block flag**: every enrichment citation tag record has `whole_block` (the range is exactly one block or
+  excerpt as shown) and `sentence_kept`; the run report has `citation_widths` (`citation_width_metrics`: accepted
+  count, min/q1/median/q3/max, counts per width, whole-block count and share). Unit = distinct accepted citations per
+  concept. Checked against the existing 2026-12-01 dry-run reports (pre-C51, recomputed from `spans_shown`): it gives
+  `blocks_20` 71 accepted / 38 whole-block / median 7, `blocks_5` 33 / 15, `c50_20` 60 / 30, `after` 20 / 1, the same
+  as the dry-run README. (Read from existing files; nothing was run.)
+- Fixed: the §2f command block pushed in `0032e2e` had `\r` in place of `\rq9_…` (broken lines); rewritten.
+- Docs: `docs/okf.md` §2c, §2f (matched k, both arms, what the control receives); `EXPERIMENT_PLAN.md` (control,
+  metrics); WORK_PLAN C51. Tests: harness file now 27 tests (navigated runs go through the real `JobQueue`);
+  3 new enrichment tests; the existing `width_rejections` test now expects the two new tag fields.
+
+**Measured**: nothing (code and tests only).
+
+**Tests**: `python -m pytest` **635 passed, 0 skipped, 0 failed** (1 warning: the existing statsmodels ConvergenceWarning in `test_stats.py`; 20 min 42 s; main checkout's `.env` loaded, Docker and Ollama 0.35.1 up).
+Research data before and after the suite: `eih_knowledge_v2` 53,905 points, `:Entity` 37,066 nodes / 58,982 edges, `eih_okf` 2,807 (unchanged). Web (no web change, Node 26.13.1, vitest 5.1.1): `npm test`
+4 runs, 4 of 4 passed 13 of 13; `npx vitest run --pool=vmThreads` 12 passed, 1 failed (the existing SSE test).
+
+**Next**: Avaneesh reviews and merges PR 3 (C51). PR 4 (C52) only when he says so.
+
+**Blocked**: nothing. The open points of the entry below are settled: the control runs on both arms; k is matched;
+the whole-block share is computed automatically.
+
+---
+
 ## 2026-12-01 (late night) — RQ9 ablation harness and navigation-off control (C51) · branch `feat/okf-ablation-harness`
 
 PR 3 of 4 (ASK_ME Q2 = (a)). C50a was merged as PR #28. Systems A–E and `system_e_routed` are untouched (the

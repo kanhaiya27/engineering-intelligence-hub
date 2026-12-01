@@ -274,7 +274,8 @@ class CheckReport:
         return {"kept_sentences": self.kept, "dropped_sentences": self.dropped, "citations": self.citations,
                 "citation_tags": self.tags, "tags_total": len(self.tags),
                 "tags_invalid": sum(1 for t in self.tags if t["problem"]),
-                "tags_too_wide": len(self.width_rejections)}
+                "tags_too_wide": len(self.width_rejections),
+                "tags_whole_block": sum(1 for t in self.tags if t.get("whole_block") and not t["problem"])}
 
 
 class CitationChecker:
@@ -305,6 +306,10 @@ class CitationChecker:
             return f"{repo}/{path}#L{a}-L{b} is not inside any excerpt the model was shown"
         return None
 
+    def is_whole_block(self, repo: str, path: str, a: int, b: int) -> bool:
+        """True if lines a..b are exactly one excerpt/block as shown (e.g. a copied ``[src:]`` header, C51)."""
+        return any(s.repo == repo and s.path == path and (s.start, s.end) == (a, b) for s in self.offered)
+
     def link_problem(self, concept_id: str, target: str) -> Tuple[Optional[str], Optional[str]]:
         resolved, external = self.bundle.resolve_link(concept_id, target)
         if external:
@@ -322,7 +327,7 @@ class CitationChecker:
             why = self.citation_problem(repo, path, a, b)
             if tags is not None:
                 tags.append({"ref": f"{repo}/{path}#L{a}-L{b}", "lines": b - a + 1, "section": section,
-                             "problem": why})
+                             "problem": why, "whole_block": self.is_whole_block(repo, path, a, b)})
             if why:
                 first = first or why
             else:
@@ -360,8 +365,11 @@ class CitationChecker:
                 for sent in _sentences(text):
                     if _strip_cites(sent).strip().rstrip(".").lower() in ("none", "n/a", ""):
                         continue
+                    first_tag = len(rep.tags)
                     why, refs = self.check_sentence(concept_id, sent, related=name == "Related concepts",
                                                     tags=rep.tags, section=name)
+                    for t in rep.tags[first_tag:]:  # a valid tag counts as accepted only if its sentence is kept
+                        t["sentence_kept"] = why is None
                     if why:
                         rep.dropped.append({"section": name, "sentence": sent[:500], "reason": why})
                         continue
@@ -471,7 +479,57 @@ class EnrichmentRun:
             by[c.status] = by.get(c.status, 0) + 1
         d["summary"] = by
         d["width_rejections"] = self.width_rejections
+        d["citation_widths"] = citation_width_metrics([asdict(c) for c in self.concepts])
         return d
+
+
+def _quantile(xs: List[int], q: float) -> float:
+    """Linear-interpolation quantile of sorted xs (numpy's default 'linear' method)."""
+    pos = (len(xs) - 1) * q
+    lo = int(pos)
+    hi = min(lo + 1, len(xs) - 1)
+    return float(xs[lo] + (xs[hi] - xs[lo]) * (pos - lo))
+
+
+def citation_width_metrics(concepts: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    """RQ9 citation-precision metrics over a run's concept records (C51, decided 2026-12-01).
+
+    Unit: an accepted citation = a distinct valid ``[src:]`` range in a kept sentence, per concept
+    (``check.citations``; the unit of the C50a dry-run README: 71 accepted, 38 whole-block in
+    ``blocks_20``). Reports the distribution of their widths in lines, how many are exactly the cap
+    width, and the share that equal one whole block as shown (a copied header: "somewhere in this
+    block", not line-precise). Whole-block comes from the tag records' ``whole_block`` flag; reports
+    written before C51 have none, so it is recomputed from the concept's ``budget.cite.spans_shown``
+    (``source`` says which). Works on a saved run report's ``concepts``.
+    """
+    widths: List[int] = []
+    whole = 0
+    legacy = False
+    for c in concepts:
+        check = c.get("check") or {}
+        flags: Dict[str, bool] = {}
+        for t in check.get("citation_tags") or []:
+            if "whole_block" in t and not t.get("problem"):
+                flags[t["ref"]] = bool(t["whole_block"])
+        shown = set(((c.get("budget") or {}).get("cite") or {}).get("spans_shown") or [])
+        for ref in check.get("citations") or []:
+            m = re.search(r"#L(\d+)-L(\d+)$", ref)
+            if not m:
+                continue
+            widths.append(int(m.group(2)) - int(m.group(1)) + 1)
+            if ref in flags:
+                whole += int(flags[ref])
+            else:
+                legacy = True
+                whole += int(ref in shown)
+    xs = sorted(widths)
+    out: Dict[str, Any] = {"accepted": len(xs), "whole_block": whole,
+                           "whole_block_share": round(whole / len(xs), 4) if xs else None,
+                           "source": "recomputed from spans_shown (pre-C51 report)" if legacy else "tag records"}
+    if xs:
+        out.update({"min": xs[0], "q1": _quantile(xs, 0.25), "median": _quantile(xs, 0.5),
+                    "q3": _quantile(xs, 0.75), "max": xs[-1], "width_counts": {str(w): xs.count(w) for w in sorted(set(xs))}})
+    return out
 
 
 # ---------------------------------------------------------------------- enricher

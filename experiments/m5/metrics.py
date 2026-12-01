@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 OKF_NAVIGATION_FIELDS = frozenset({
     "okf_navigation_mode", "okf_navigation_concepts", "okf_navigation_calls", "okf_navigation_input_tokens",
     "okf_navigation_output_tokens", "okf_navigation_latency_ms", "okf_navigation_energy_joules",
-    "okf_navigation_model_digest", "okf_brief_chars", "okf_brief_sha256",
+    "okf_navigation_model_digest", "okf_brief_chars", "okf_brief_sha256", "okf_k", "okf_k_mode", "okf_k_target",
 })
 
 
@@ -98,6 +98,11 @@ class TrialResult(BaseModel):
     # the navigated and the navigation-off conditions received, measured rather than assumed.
     okf_brief_chars: Optional[int] = Field(default=None, description="Characters of the knowledge brief")
     okf_brief_sha256: Optional[str] = Field(default=None, description="sha256 of the knowledge brief text")
+    # Concept count of the brief (C51). Navigated: what the walk chose. Control: the top k of the search, with
+    # k_target = the navigated run's k for this task and trial ("matched"); "max_concepts" = fallback, not RQ9.
+    okf_k: Optional[int] = Field(default=None, description="Concepts in the knowledge brief (k)")
+    okf_k_mode: Optional[str] = Field(default=None, description="'navigated', 'matched' or 'max_concepts'")
+    okf_k_target: Optional[int] = Field(default=None, description="Control: k it was asked for (matched)")
     gpu_max_temp_c: Optional[float] = Field(
         default=None, description="[MEASURED] Highest GPU temperature seen during the trial's generation calls")
     cost_usd: float = Field(description="[ESTIMATED] monetary cost; 0 for local inference")
