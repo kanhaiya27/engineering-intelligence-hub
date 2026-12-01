@@ -265,3 +265,110 @@ def test_nav_build_dry_run_writes_nothing(env, capsys):
     assert cli.main(["--root", str(store.root), "nav-build", "--dry-run"]) == 0
     assert "6 dev/val tasks, 12 labels" in capsys.readouterr().out
     assert not store.queue_path.exists()
+
+
+# --- extendable queue: new tasks approved into dev/val later (WORK_PLAN C30) ----------------
+
+
+def _draft(store, ids_splits, approve):
+    """Queue new drafted tasks; approve some (their split is pre-assigned, as assign_split would)."""
+    from benchmark.review import EvidenceSnippet, ReviewBatch, ReviewItem
+
+    items = [ReviewItem(item_id=tid, kind="new_task", split="unassigned", repository="pytest-dev/pytest",
+                        commit_sha="c" * 40, sdlc_stage="testing", task_type="test_generation", query=f"New {tid}?",
+                        proposed_answer=f"Answer {tid}.", evidence=[EvidenceSnippet(
+                            file="src/_pytest/python.py", start_line=1, end_line=2, text="x\ny", span_sha256="sha256:0")],
+                        drafted_by="claude-opus-5.5", requested_by=None) for tid in ids_splits]
+    rs = store.review
+    rs.save_batch(ReviewBatch(batch_id="draft-x", created_at=T0.isoformat(), purpose="review", items=items))
+    rs.assignments_path.write_text(json.dumps({tid: {"split": s, "stratum": "pytest-dev/pytest|testing", "slot": i,
+                                                     "assigned_at": T0.isoformat(), "set": "eih-swe-v2"}
+                                               for i, (tid, s) in enumerate(ids_splits.items())}), encoding="utf-8")
+    for tid in approve:
+        rs.decide(tid, "Sanvi", "approve", minutes=3, now=T0)
+
+
+def _bundle_with_pytest(bundles: Path):
+    p = bundles / "eih_research" / "repositories" / "pytest.md"
+    p.write_text(f"---\ntype: Repository\ntitle: pytest\ndescription: pytest repo\n{PRODUCED}---\n\nx\n",
+                 encoding="utf-8")
+    m = bundles / "eih_research" / "code" / "pytest" / "src" / "_pytest" / "python.py.md"
+    m.parent.mkdir(parents=True)
+    m.write_text(f"---\ntype: Python Module\ntitle: python\n{PRODUCED}---\n\nx\n", encoding="utf-8")
+
+
+def test_approved_new_dev_val_tasks_are_included_unapproved_and_test_ones_are_not(env):
+    store, bundles, tmp = env
+    _draft(store, {"n-dev": "dev", "n-val": "val", "n-test": "test", "n-pending": "dev"}, approve=["n-dev", "n-val", "n-test"])
+    tasks, split_of = load_dev_val(tmp / "tasks.json", tmp / "splits.json", review_store=store.review)
+    assert {t for t in split_of if t.startswith("n-")} == {"n-dev", "n-val"}     # pending draft: no split yet
+    assert sorted(split_of) == ["n-dev", "n-val", "t0", "t1", "t2", "t3", "t4", "t5"]
+    _bundle_with_pytest(bundles)
+    q = build_queue("eih_research", bundles / "eih_research", tasks, split_of, ROSTER, now=T0)
+    new = q.task("n-dev")
+    assert new.source == "eih-swe-v2" and new.candidates == ["code/pytest/src/_pytest/python.py", "repositories/pytest"]
+
+
+def test_queue_extends_with_tasks_approved_later_and_keeps_queued_tasks(env, capsys):
+    from scripts import review as cli
+
+    store, bundles, tmp = env
+    _bundle_with_pytest(bundles)
+    assert cli.main(["--root", str(store.root), "nav-build"]) == 0
+    before = store.queue()
+    t = before.tasks[0]
+    store.label(t.task_id, t.assigned_to[0], [t.candidates[0]], before.bundle_sha256, minutes=1, now=T0)
+    assert cli.main(["--root", str(store.root), "nav-extend"]) == 0
+    assert "Nothing to add: all 6" in capsys.readouterr().out
+    # three new tasks are approved into dev/val after the build
+    _draft(store, {"n1": "dev", "n2": "val", "n3": "dev", "n4": "test"}, approve=["n1", "n2", "n3", "n4"])
+    assert cli.main(["--root", str(store.root), "nav-report"]) == 0
+    out = capsys.readouterr().out
+    assert '"n1"' in out and "nav-extend" in out
+    assert cli.main(["--root", str(store.root), "nav-extend", "--dry-run"]) == 0
+    assert len(store.queue().tasks) == 6
+    assert cli.main(["--root", str(store.root), "nav-extend"]) == 0
+    after = store.queue()
+    assert [x.task_id for x in after.tasks] == [x.task_id for x in before.tasks] + ["n1", "n2", "n3"]
+    assert [x.model_dump() for x in after.tasks[:6]] == [x.model_dump() for x in before.tasks]   # untouched
+    assert all(x.added_in == 1 and len(set(x.assigned_to)) == 2 for x in after.tasks[6:])
+    loads = Counter(r for x in after.tasks for r in x.assigned_to).values()
+    assert max(loads) - min(loads) <= 1 and sum(loads) == 18
+    assert after.bundle_sha256 == before.bundle_sha256
+    assert t.task_id in store.current_labels()                  # the label made before the extension still counts
+    with pytest.raises(NavLabelError, match="only add tasks"):
+        changed = after.model_copy(update={"tasks": [after.tasks[1], after.tasks[0]] + list(after.tasks[2:])})
+        store.save_extension(changed)
+
+
+def test_extension_refused_after_the_bundle_changed_and_changed_tasks_are_reported(env):
+    from benchmark.nav_labels import coverage, extend_queue
+
+    store, bundles, tmp = env
+    q = _queue(env)
+    tasks, split_of = load_dev_val(tmp / "tasks.json", tmp / "splits.json")
+    tasks[0] = {**tasks[0], "query": "Reworded by an audit fix?"}
+    cov = coverage(q, tasks, split_of)
+    assert cov == {"not_in_queue": [], "no_longer_dev_val": [], "changed_since_queued": [tasks[0]["task_id"]]}
+    p = bundles / "eih_research" / "repositories" / "flask.md"
+    p.write_text(p.read_text(encoding="utf-8") + "x\n", encoding="utf-8")
+    with pytest.raises(NavLabelError, match="changed since the queue was built"):
+        extend_queue(q, bundles / "eih_research", tasks, split_of, ROSTER)
+
+
+# --- N1 (decided): union primary, intersection sensitivity --------------------------------
+
+
+def test_reference_sets_report_union_and_intersection(env):
+    from benchmark.nav_labels import precision_recall, reference_sets
+
+    store = env[0]
+    q = _queue(env)
+    _label_all(store, q, lambda t, r: t.candidates[:2] if r == t.assigned_to[0] else t.candidates[1:2] + t.candidates[-1:])
+    ref = reference_sets(store)
+    t = q.tasks[0]
+    assert ref[t.task_id]["union"] == sorted(set(t.candidates[:2]) | {t.candidates[-1]})
+    assert ref[t.task_id]["intersection"] == [t.candidates[1]]
+    assert precision_recall(["a", "b"], ["b", "c", "d"]) == {"precision": 0.5, "recall": 1 / 3}
+    assert precision_recall([], ["a"]) == {"precision": None, "recall": 0.0}
+    assert precision_recall(["a"], []) == {"precision": 0.0, "recall": None}

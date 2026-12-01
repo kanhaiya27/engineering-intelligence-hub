@@ -24,15 +24,7 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 
 ## RQ9: OKF as a research question (WORK_PLAN C48, C49, C52)
 
-- None open from Q1–Q6 (answered 2026-12-01; see Decided).
-- [ ] **N1 (navigation-label reference set, C52)**: each dev/val task gets two independent navigation
-  labels. Navigation precision/recall needs one "needed" set per task. Which one?
-  (a) **union** (a concept is needed if either reviewer marked it), with the intersection reported as a
-  sensitivity analysis; (b) intersection, with the union as sensitivity; (c) the two reviewers settle
-  disagreements in a short adjudication after agreement is computed. **Recommended: (a)**, because it
-  needs no extra reviewer time and does not penalise navigation for a concept one person judged needed.
-  Agreement (kappa) is computed first, on the raw labels, whatever is chosen. Needed before the
-  precision/recall analysis, not before labelling.
+- None open (Q1–Q6 answered 2026-12-01, N1 answered 2026-12-02; see Decided).
 
 ## Plan decisions still open (WORK_PLAN §4)
 
@@ -56,6 +48,17 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 - Step 1c installs `statsmodels` (mixed-effects models for RQ5) and adds it to the requirements.
 
 ## Decided
+
+- 2026-12-02 (RQ9 navigation labels, WORK_PLAN C52): decided by **Avaneesh Kumar Verma**.
+  - [x] **N1 = union primary, intersection as sensitivity; both reported.** Each dev/val task has two
+    independent navigation labels. The reference "needed" set for navigation precision/recall is the
+    **union** of the two (needed by at least one reviewer) as the primary analysis, and the
+    **intersection** (needed by both) as a sensitivity analysis. Both are always reported
+    (`benchmark.nav_labels.reference_sets`, `review.py nav-reference`). Agreement (kappa) is computed
+    first, on the raw labels.
+  - [x] **Q3 scope confirmed:** "all dev/val tasks" means all dev/val tasks E+OKF will run on: the 36
+    pilot dev/val tasks now, and every new task approved into dev/val later (WORK_PLAN C30). The queue
+    is extendable (`review.py nav-extend`), and all of it is labelled before any E+OKF run.
 
 - 2026-12-01 (RQ9, WORK_PLAN C49): decided by **Aryan Gupta (guide) and Avaneesh Kumar Verma**. The guide
   answered Q1–Q6 and Avaneesh agreed.

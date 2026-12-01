@@ -299,8 +299,11 @@ Agreement unit: one (task, concept) needed/not-needed decision over the task's s
 any other concept either reviewer marked; Fleiss' kappa (2 ratings per unit) pooled over all tasks,
 Cohen's kappa per reviewer pair, and the mean per-task Jaccard of the two needed sets. The queue and
 assignment (seed 42, load-balanced) are built in C52 (`benchmark/nav_labels.py`, `review.py nav-*`):
-36 dev/val tasks (24 dev, 12 val; 18 Flask, 18 FastAPI), 72 labels, 24 per reviewer. How the two
-labels form the reference set for precision/recall is ASK_ME N1.
+36 dev/val tasks (24 dev, 12 val; 18 Flask, 18 FastAPI), 72 labels, 24 per reviewer. The queue is
+extendable: a new task approved into dev/val later (WORK_PLAN C30) is added with `review.py nav-extend`
+against the same bundle hash, and labelled before any E+OKF run. **Reference set (ASK_ME N1, decided
+2026-12-02):** the union of the two labels is the primary "needed" set, the intersection is a
+sensitivity analysis, and both are reported.
 Precision = |chosen ∩ needed| / |chosen|; recall = |chosen ∩ needed| / |needed|. Tasks with no
 needed concept are reported on their own. The label file lives with the benchmark labels: it never enters
 the bundle, and enrichment never reads it (C46 guard).

@@ -128,11 +128,20 @@ that a person would need to read to answer the question.
 **How many (real counts, 2026-12-02):** all **36 dev/val tasks** (24 dev, 12 val; 18 Flask, 18
 FastAPI), no subset. Each task is labelled by **two** of you, independently: 72 labels, **24 each**,
 assigned with seed 42 and balanced over the three pairs (12 tasks per pair). Agreement (kappa) is
-computed over all 36 tasks; there is no separate agreement subset (ASK_ME Q3 clarification).
+computed over all tasks; there is no separate agreement subset (ASK_ME Q3 clarification).
+
+**More tasks join later.** The 70 new drafted tasks (all six repositories) are still waiting for
+review and have no split yet. Each gets its split when it is first approved, and those approved into
+dev/val are added to the navigation queue with `review.py nav-extend` (lead), still before any E+OKF
+run. If all 70 were approved, 42 would join dev/val, so the queue would grow to 78 tasks and 156
+labels, 52 each. Pytest, Pylint and Sphinx tasks show more concepts (77, 177 and 193), so they take
+longer per label.
 
 **Time (ESTIMATED, not measured):** about 6–10 minutes per label (read the task, scan the 25 Flask or
 47 FastAPI concept lines, open the 2–4 concept files that matter), so about **2.4–4 hours each**
-(24 labels) and **7–12 reviewer-hours in total**, about one to one and a half days at 3 hours a day.
+(24 labels) and **7–12 reviewer-hours in total** for the 36 tasks, about one to one and a half days at
+3 hours a day. With all 42 possible new dev/val tasks it would be about **16–26 reviewer-hours**
+(ESTIMATED, more for the larger repositories).
 `review.py nav-report` shows the real minutes; this estimate is reset from them after the first
 day.
 

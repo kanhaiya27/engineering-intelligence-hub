@@ -8,6 +8,59 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-02 (review follow-up) — C52: why 36 tasks, extendable queue, N1 decided · branch `feat/okf-nav-labels`
+
+Avaneesh asked before merging PR 4 why the queue has only 36 tasks (Flask/FastAPI only). No experiment or
+enrichment run, no queue built, no label recorded.
+
+**Inventory of every dev/val candidate (real counts from the repository files):**
+
+| Group | Repos | Count | Status | In the queue? Filter that applies |
+|---|---|---|---|---|
+| Pilot dev/val (`splits_v1.0.json`) | Flask 18, FastAPI 18 | 36 (24 dev, 12 val) | all carry `human_approved_by` (16 Avaneesh, 20 lead_researcher); the 20 are in the pending R5 re-review; 20 audit fixes pending | **yes, all 36** |
+| Pilot test | Flask 12, FastAPI 12 | 24 | held out | no: split (test is never labelled) |
+| New drafted tasks (`draft-r1-01..03`) | Flask 12, FastAPI 11, Requests 12, pytest 11, Sphinx 12, Pylint 12 | 70 | **all pending**: 0 reviewer decisions, no `split_assignments.json` | no: **not approved yet**, so no split yet (assigned at first approval, C30) |
+| Skipped at drafting (`skipped-r1.json`) | FastAPI 1, pytest 1 | 2 | never became tasks | no: not tasks |
+
+There is **no repository filter**: the bundle covers all six repositories, and the only filter is the split. Every
+run, E+OKF included, takes dev/val from `splits_v1.0.json`, which holds only the Flask/FastAPI pilot. So there are no
+approved dev/val tasks from pytest, Pylint, etc., and nothing was missing from the queue. If all 70 drafts were approved,
+exactly 42 would land in dev/val (31 dev, 11 val; per repo: Flask 8, FastAPI 6, Requests 7, pytest 8, Sphinx 8,
+Pylint 5) and 28 in test. These counts are DERIVED from the seeded slot order; rejections lower them.
+
+**Done**
+- Extendable queue: `load_dev_val(..., review_store=)` = pilot dev/val + every new task approved into dev/val
+  (`benchmark.drafting.approved_tasks`). `review.py nav-extend [--dry-run]` adds dev/val tasks not yet queued:
+  - same bundle hash required (refused if the bundle changed);
+  - pairs keep reviewer and pair loads balanced (seed `42:<round>`);
+  - queued tasks, their reviewers and earlier labels are never changed (`save_extension` refuses that).
+- Each queued task records `source` (v1.0 / eih-swe-v2), `task_sha256` (repository, question, answer) and `added_in`.
+- `nav-report` adds coverage: dev/val tasks not yet queued, queued tasks no longer dev/val, and queued tasks whose
+  question or answer changed since queueing (e.g. an approved audit fix).
+- **N1 decided (Avaneesh):** union of the two labels = primary reference, intersection = sensitivity analysis, both
+  reported (`reference_sets`, `precision_recall`, `review.py nav-reference`). ASK_ME Decided also records the Q3
+  scope: all dev/val tasks E+OKF runs on, including tasks approved later.
+- Docs: WORK_PLAN C52 (inventory, extension, N1), EXPERIMENT_PLAN, REVIEW_GUIDE (growth to up to 78 tasks / 156
+  labels; 16–26 reviewer-hours ESTIMATED if all 42 join), PR template (label count and coverage).
+- Tests: 4 new in `test_nav_labels.py` (15 in the file now):
+  - approved new dev/val tasks are included; pending drafts and tasks approved into test are not;
+  - the extension stays balanced, leaves queued tasks and earlier labels untouched, and refuses changes;
+  - the extension is refused after a bundle change, and a changed task is reported;
+  - union/intersection reference sets and precision/recall are correct.
+
+**Tests**: `python -m pytest` **664 passed, 0 skipped, 0 failed** (1 warning: the existing statsmodels
+ConvergenceWarning; 20 min 26 s; main checkout's `.env` exported into the environment, Docker and Ollama 0.35.1 up).
+Research data before and after the suite: `eih_knowledge_v2` 53,905, `:Entity` 37,066 / 58,982, `eih_okf` 2,807,
+`eih_research` sha256:3e63221f… / 542 concepts (unchanged). Web (no web change since the last commit): `npm test` 3 of 3
+runs passed 15 of 15.
+
+**Next**: after the merge: freeze the producer-only bundle, `nav-build` (36 tasks today), label. Whenever new tasks are
+approved into dev/val: `nav-extend` and label them, all before any E+OKF run.
+
+**Blocked**: nothing. Still open for Avaneesh: the stale uncommitted `reviewers.yaml` in the main checkout.
+
+---
+
 ## 2026-12-02 — C52: navigation-label queue, approve/reject-only research review · branch `feat/okf-nav-labels`
 
 PR 4 of 4 (RQ9). PR 3 (C51) was merged as #29; this branch starts from that master (`a4b06aa`). Systems A–E and

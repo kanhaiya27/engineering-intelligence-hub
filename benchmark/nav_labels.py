@@ -10,6 +10,10 @@ reference for navigation precision / recall (EXPERIMENT_PLAN.md, OKF metrics).
   benchmark/data/review/nav_labels/labels/<who>.jsonl   append-only, one file per reviewer
 
 Rules enforced here, not by convention:
+  * the queue is EXTENDABLE: dev/val = the pilot tasks of `splits_v1.0.json` plus every new task
+    approved into dev/val (split assigned at first approval, WORK_PLAN C30). `nav-extend` adds tasks
+    that became dev/val after the build, against the same bundle hash, without touching queued tasks;
+    `nav-report` lists dev/val tasks still missing and queued tasks whose question/answer changed;
   * ALL dev/val tasks are in the queue (no subset) and each gets exactly two labels, from two
     different reviewers of the three (seed 42, load-balanced over reviewer pairs). The agreement
     set is the whole queue: kappa is computed over all tasks, never a separate subset (Q3, strict
@@ -66,6 +70,10 @@ class NavTask(BaseModel):
     cited_evidence: List[str] = Field(default_factory=list, description="file Lx-Ly as the task cites it")
     candidates: List[str] = Field(description="concept ids of the task's repository in the bundle (shown list)")
     assigned_to: List[str]
+    source: str = Field(default="v1.0", description="v1.0 (splits_v1.0.json) | eih-swe-v2 (approved new task)")
+    task_sha256: Optional[str] = Field(default=None, description="sha256 of repository, question and reference "
+                                                                 "answer as labelled (a changed task is reported)")
+    added_in: int = Field(default=0, ge=0, description="0 = initial build, n = n-th `nav-extend`")
 
     @field_validator("split")
     @classmethod
@@ -195,6 +203,38 @@ def candidates_for(bundle_ids: Sequence[str], repository: str) -> List[str]:
     return sorted(c for c in bundle_ids if c == f"repositories/{repo_id}" or c.startswith(f"code/{repo_id}/"))
 
 
+def task_sha(t: dict) -> str:
+    """What a label depends on: repository, question, reference answer."""
+    import hashlib
+
+    shown = json.dumps({"repository": t["repository"], "query": t["query"], "reference_answer": t["ground_truth"]},
+                       sort_keys=True)
+    return "sha256:" + hashlib.sha256(shown.encode("utf-8")).hexdigest()
+
+
+def _nav_task(t: dict, split: str, concept_ids: Sequence[str], pair: List[str], added_in: int) -> NavTask:
+    cand = candidates_for(concept_ids, t["repository"])
+    if not cand:
+        raise NavLabelError(f"{t['task_id']}: the bundle has no concepts for {t['repository']}")
+    cited = [f"{e.get('file_path')}" + (f" L{e['line_start']}-L{e.get('line_end') or e['line_start']}"
+                                         if e.get("line_start") else "")
+             for e in t.get("source_evidence", []) if e.get("file_path")]
+    return NavTask(task_id=t["task_id"], split=split, repository=t["repository"], sdlc_stage=t["sdlc_stage"],
+                   task_type=t["task_type"], query=t["query"], reference_answer=t["ground_truth"],
+                   cited_evidence=cited, candidates=cand, assigned_to=pair,
+                   source=t.get("set") or ("eih-swe-v2" if t.get("version") == "2.0" else "v1.0"),
+                   task_sha256=task_sha(t), added_in=added_in)
+
+
+def _dev_val_records(tasks: Sequence[dict], split_of: Dict[str, str]) -> Dict[str, dict]:
+    dev_val = sorted(t for t, s in split_of.items() if s in LABEL_SPLITS)
+    by_id = {t["task_id"]: t for t in tasks if t["task_id"] in set(dev_val)}  # test tasks are never kept
+    missing = sorted(set(dev_val) - set(by_id))
+    if missing:
+        raise NavLabelError(f"dev/val task ids without a task record: {missing}")
+    return {tid: by_id[tid] for tid in dev_val}
+
+
 def build_queue(bundle: str, bundle_root: Path, tasks: Sequence[dict], split_of: Dict[str, str],
                 reviewers: Sequence[str], seed: int = SEED, now: Optional[datetime] = None) -> NavQueue:
     """Queue of ALL dev/val tasks against the bundle as it is on disk now (its hash is recorded)."""
@@ -205,34 +245,98 @@ def build_queue(bundle: str, bundle_root: Path, tasks: Sequence[dict], split_of:
         raise NavLabelError(f"cannot label against '{bundle}': " + "; ".join(problems))
     b = OKFBundle(bundle_root)
     ids = list(b.concepts)
-    dev_val = sorted(t for t, s in split_of.items() if s in LABEL_SPLITS)
-    by_id = {t["task_id"]: t for t in tasks if t["task_id"] in set(dev_val)}  # test tasks are never kept
-    missing = sorted(set(dev_val) - set(by_id))
-    if missing:
-        raise NavLabelError(f"dev/val task ids without a task record: {missing}")
-    pairs = assign_pairs(dev_val, reviewers, seed)
-    out = []
-    for tid in dev_val:
-        t = by_id[tid]
-        cand = candidates_for(ids, t["repository"])
-        if not cand:
-            raise NavLabelError(f"{tid}: the bundle has no concepts for {t['repository']}")
-        cited = [f"{e.get('file_path')}" + (f" L{e['line_start']}-L{e.get('line_end') or e['line_start']}"
-                                             if e.get("line_start") else "")
-                 for e in t.get("source_evidence", []) if e.get("file_path")]
-        out.append(NavTask(task_id=tid, split=split_of[tid], repository=t["repository"], sdlc_stage=t["sdlc_stage"],
-                           task_type=t["task_type"], query=t["query"], reference_answer=t["ground_truth"],
-                           cited_evidence=cited, candidates=cand, assigned_to=pairs[tid]))
+    recs = _dev_val_records(tasks, split_of)
+    pairs = assign_pairs(list(recs), reviewers, seed)
+    out = [_nav_task(t, split_of[tid], ids, pairs[tid], 0) for tid, t in recs.items()]
     return NavQueue(created_at=(now or datetime.now(timezone.utc)).isoformat(), bundle=bundle,
                     bundle_sha256=b.content_hash(), concept_count=len(ids), seed=seed,
                     reviewers=sorted(set(reviewers)), tasks=out)
 
 
-def load_dev_val(tasks_path: Path, splits_path: Path) -> Tuple[List[dict], Dict[str, str]]:
-    """dev/val task records and their split. Test task records are dropped as soon as they are read."""
+def assign_extension(queued: Sequence[NavTask], new_ids: Sequence[str], reviewers: Sequence[str], seed: int,
+                     round_no: int) -> Dict[str, List[str]]:
+    """Pairs for tasks added later, keeping every reviewer and every pair as evenly loaded as possible.
+
+    Each new task (sorted, shuffled with seed `<seed>:<round>`) goes to the pair whose two reviewers carry
+    the least total load so far (then the least-used pair; ties in a seeded pair order). Deterministic.
+    """
+    people = sorted(set(reviewers))
+    rng = random.Random(f"{seed}:{round_no}")
+    ids = sorted(set(new_ids))
+    rng.shuffle(ids)
+    pairs = [tuple(p) for p in itertools.combinations(people, REVIEWERS_PER_TASK)]
+    rng.shuffle(pairs)
+    load = Counter(r for t in queued for r in t.assigned_to)
+    pair_load = Counter(tuple(sorted(t.assigned_to)) for t in queued)
+    out: Dict[str, List[str]] = {}
+    for tid in ids:
+        best = min(pairs, key=lambda p: (max(load[r] for r in p), sum(load[r] for r in p), pair_load[p]))
+        out[tid] = list(best)
+        load.update(best)
+        pair_load[best] += 1
+    return out
+
+
+def extend_queue(q: NavQueue, bundle_root: Path, tasks: Sequence[dict], split_of: Dict[str, str],
+                 reviewers: Sequence[str]) -> Tuple[NavQueue, List[str]]:
+    """Add every dev/val task not yet in the queue (e.g. a new task approved into dev/val, WORK_PLAN C30).
+
+    Queued tasks, their reviewers and the bundle hash stay exactly as they are; the bundle must still
+    have the queue's hash. Returns the extended queue and the added task ids ([] = nothing to add).
+    """
+    from knowledge.okf.bundle import OKFBundle
+
+    b = OKFBundle(bundle_root)
+    if b.content_hash() != q.bundle_sha256:
+        raise NavLabelError(f"bundle '{q.bundle}' changed since the queue was built ({q.bundle_sha256}); "
+                            "a queue is extended only against the same frozen bundle")
+    recs = _dev_val_records(tasks, split_of)
+    queued = {t.task_id for t in q.tasks}
+    new_ids = sorted(set(recs) - queued)
+    if not new_ids:
+        return q, []
+    round_no = max(t.added_in for t in q.tasks) + 1
+    pairs = assign_extension(q.tasks, new_ids, reviewers, q.seed, round_no)
+    ids = list(b.concepts)
+    added = [_nav_task(recs[tid], split_of[tid], ids, pairs[tid], round_no) for tid in new_ids]
+    return q.model_copy(update={"tasks": list(q.tasks) + added}), new_ids
+
+
+def coverage(q: NavQueue, tasks: Sequence[dict], split_of: Dict[str, str]) -> Dict[str, List[str]]:
+    """Dev/val tasks missing from the queue, queued tasks no longer dev/val, queued tasks whose text changed."""
+    recs = _dev_val_records(tasks, split_of)
+    queued = {t.task_id: t for t in q.tasks}
+    return {
+        "not_in_queue": sorted(set(recs) - set(queued)),
+        "no_longer_dev_val": sorted(set(queued) - set(recs)),
+        "changed_since_queued": sorted(tid for tid, t in queued.items()
+                                       if tid in recs and t.task_sha256 and t.task_sha256 != task_sha(recs[tid])),
+    }
+
+
+def load_dev_val(tasks_path: Path, splits_path: Path,
+                 review_store: Optional[ReviewStore] = None) -> Tuple[List[dict], Dict[str, str]]:
+    """dev/val task records and their split, from both sources E+OKF runs on:
+
+    * the frozen pilot benchmark (`splits_v1.0.json` + `meib_phase1_tasks.json`, 36 dev/val tasks);
+    * new tasks approved into dev/val (`benchmark.drafting.approved_tasks`, split from
+      `split_assignments.json`, set eih-swe-v2; WORK_PLAN C30). A drafted task has no split until
+      its first approval, so unapproved drafts are never included.
+
+    Test task records are dropped as soon as they are read.
+    """
     splits = json.loads(Path(splits_path).read_text(encoding="utf-8"))["splits"]
     split_of = {t: s for s in LABEL_SPLITS for t in splits.get(s, [])}
     tasks = [t for t in json.loads(Path(tasks_path).read_text(encoding="utf-8"))["tasks"] if t["task_id"] in split_of]
+    if review_store is not None:
+        from benchmark.drafting import approved_tasks
+
+        for t in approved_tasks(review_store):
+            if t["split"] in LABEL_SPLITS:
+                if t["task_id"] in split_of:
+                    raise NavLabelError(f"{t['task_id']} is both a pilot task and an approved new task")
+                split_of[t["task_id"]] = t["split"]
+                tasks.append(t)
     return tasks, split_of
 
 
@@ -289,6 +393,18 @@ class NavLabelStore:
             raise NavLabelError(f"queue reviewers {sorted(set(q.reviewers) - roster)} are not in reviewers.yaml")
         self.dir.mkdir(parents=True, exist_ok=True)
         self.queue_path.write_text(q.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        return self.queue_path
+
+    def save_extension(self, extended: NavQueue) -> Path:
+        """Write an extended queue: every queued task, its reviewers and the bundle hash must be unchanged."""
+        old = self.queue()
+        keep = {k: getattr(old, k) for k in ("queue_id", "created_at", "bundle", "bundle_sha256", "concept_count",
+                                              "seed", "reviewers", "reviewers_per_task", "agreement_scope")}
+        if any(getattr(extended, k) != v for k, v in keep.items()):
+            raise NavLabelError("an extension may only add tasks; the queue header changed")
+        if [t.model_dump() for t in extended.tasks[:len(old.tasks)]] != [t.model_dump() for t in old.tasks]:
+            raise NavLabelError("an extension may only add tasks; a queued task or its reviewers changed")
+        self.queue_path.write_text(extended.model_dump_json(indent=2) + "\n", encoding="utf-8")
         return self.queue_path
 
     def current_bundle_sha(self, q: NavQueue) -> str:
@@ -443,3 +559,39 @@ def agreement(store: NavLabelStore) -> Dict[str, object]:
         "none_needed_agreement": f"{none_agree}/{len(q.tasks)}",
         "categories": [NEEDED, NOT_NEEDED],
     }
+
+
+# ---------------------------------------------------------------------------
+# Reference sets for navigation precision / recall (ASK_ME N1, decided 2026-12-02)
+# ---------------------------------------------------------------------------
+
+PRIMARY_REFERENCE, SENSITIVITY_REFERENCE = "union", "intersection"
+
+
+def reference_sets(store: NavLabelStore) -> Dict[str, Dict[str, List[str]]]:
+    """Per task, the needed concepts under both references; both are always reported.
+
+    union (primary): needed by at least one of the two reviewers. intersection (sensitivity): needed
+    by both. Only once every task has both labels (same rule as agreement).
+    """
+    q = store.check_bundle()
+    cur = store.current_labels(q)
+    open_tasks = [t.task_id for t in q.tasks if len(cur.get(t.task_id, {})) < q.reviewers_per_task]
+    if open_tasks:
+        raise NavLabelError(f"{len(open_tasks)} task(s) still lack their labels; reference sets need all labels")
+    out: Dict[str, Dict[str, List[str]]] = {}
+    for t in q.tasks:
+        sets = [set(lab.needed) for lab in cur[t.task_id].values()]
+        out[t.task_id] = {PRIMARY_REFERENCE: sorted(set.union(*sets)),
+                          SENSITIVITY_REFERENCE: sorted(set.intersection(*sets))}
+    return out
+
+
+def precision_recall(chosen: Sequence[str], needed: Sequence[str]) -> Dict[str, Optional[float]]:
+    """Navigation precision = |chosen ∩ needed| / |chosen|, recall = |chosen ∩ needed| / |needed|.
+
+    None where undefined (nothing chosen, or no concept needed: those tasks are reported on their own).
+    """
+    c, n = set(chosen), set(needed)
+    hit = len(c & n)
+    return {"precision": hit / len(c) if c else None, "recall": hit / len(n) if n else None}
