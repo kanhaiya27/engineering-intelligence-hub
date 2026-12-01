@@ -8,6 +8,34 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-01 — RQ9 approved as exploratory, decisions recorded, docs only (C49) · branch `docs/rq9-decisions`
+
+PR 1 of 4 (C49 → C52). **Docs only: nothing was run** (no tests, no producer, no model, no experiment). No new
+numbers. `docs/original_plan.md` is not edited.
+
+**Done**
+- `ASK_ME.md`: Q1–Q6 moved to "Decided" (2026-12-01), decided by Aryan Gupta (guide) and Avaneesh Kumar Verma.
+  Q1 = (a) exploratory, dev/val first, reported apart from A–E, test split once at the end; Q2 = (a) two manifests,
+  no new system id, **navigation-off control is run**; Q3 = all dev/val tasks labelled, two of three reviewers per
+  task, blind, before any E+OKF run, against the frozen hash, with a double-labelled agreement set; Q4 = (b)
+  research bundle from wave-1 code only; Q5 = approve/reject only; Q6 = budget and citation width fixed first.
+  The RQ9 section now reads "None open".
+- `EXPERIMENT_PLAN.md`: heading is now "RQ9 (approved 2026-12-01, exploratory)"; added the navigation-off control,
+  all-dev/val labelling, the code-only research bundle, the two-manifest harness and the Q6 prerequisites.
+  **Threats to validity unchanged** (byte-identical; checked by script).
+- `docs/WORK_PLAN.md`: C49 in the change register; D18 decided; step 10b updated with the C50–C52 prerequisites.
+- Paper docs: `docs/PROJECT_REPORT.md` §3 and `docs/RQ_READINESS.md` say RQ9 was added after the plan was frozen.
+  `docs/okf.md` pointer updated.
+
+**Tests**: not run (docs only, no code changed).
+
+**Next**: PR 2 (C50, `feat/okf-research-bundle`): code-only research bundle, citation token budget, cited-range
+width cap, then the 5-module dry run with real Ollama output.
+
+**Blocked**: nothing. No E+OKF run until C50–C52 are merged, the bundle is frozen and labelling is done.
+
+---
+
 ## 2026-11-29 (late night) — RQ9 research-plan proposal, docs only (C48) · branch `docs/okf-research-plan`
 
 Part 5 of the OKF task. **Docs only: nothing was run** (no tests, no producer, no model, no experiment), as
