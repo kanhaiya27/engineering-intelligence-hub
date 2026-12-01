@@ -8,6 +8,51 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-01 (night) — citation pass in 40-line blocks, 20-concept dry run (C50a) · branch `fix/okf-citation-blocks`
+
+Follow-up to C50 (merged as PR #27). App feature; Systems A–E, `system_e_routed`, `system_e_okf` and the harness are untouched.
+No real enrichment, no E+OKF run, nothing synced.
+
+**Done**
+- `knowledge/okf/enrichment.py`: pass 2 shows the module source (code and docstring excerpts) in blocks of at most 40 lines,
+  each with its own `[src:…#La-Lb]` header (`code_blocks()`). Cap unchanged at 40; wider citations still rejected, not split.
+  Budget cuts, splits, then counts (headers counted). Citations across two adjacent shown blocks are accepted. An empty
+  module is skipped instead of crashing prompt building (found in the run below).
+- Tests: block headers correct, last block shorter, none wider than the cap, contiguous cover; cite prompt shows the blocks;
+  cross-block citation accepted while the cap still rejects; the token budget holds with the headers (fake counter, and the
+  real Qwen tokenizer on `fastapi/applications.py`); empty module skipped without a model call.
+- `scripts/okf_dryrun_sample.py` (seeded, stratified sample); the dry-run driver takes `--bundle`/`--concepts-file` and
+  records the code commit. The 20-concept list was committed (`7b221ee`) before any run used it.
+- Docs: dry-run README (C50a section), `docs/okf.md` §2c, WORK_PLAN C50a.
+
+**Measured (real Ollama output, app not research)**: Docker and Ollama 0.35.1 up; `qwen2.5-coder:7b` digest
+`dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364` in every run.
+- Sample: 216 eligible thin modules in `eih_research` minus the 5 used before; strata 0–23 / 25–97 / 100–223 / 228–4,432 lines;
+  5 each, seed 42 (pylint 11, pytest 4, fastapi 4, flask 1).
+- 5 concepts, C50 `after` → C50a `blocks_5`: overflows 0 → 0; widest accepted citation 14 → 40 lines; invalid-citation rate
+  0.250 → 0.000 (sentences), 0.442 → 0.000 (tags); kept 36 → 55 of 76; status 3 dry_run + 2 nothing_kept → 5 dry_run.
+- 20 concepts, C50 `c50_20` (run at `7b221ee`, before the change) → C50a `blocks_20`: overflows 0 → 0 (1 prompt trimmed in each);
+  widest accepted 39 → 40; invalid-citation rate 0.073 → 0.016 (sentences), 0.173 → 0.038 (tags); kept 133 → 147 of 247; status
+  17 dry_run + 2 nothing_kept + 1 failed (empty-module crash) → 19 dry_run + 1 skipped.
+- Caveat: 38 of 71 accepted citations in `blocks_20` (15 of 33 in `blocks_5`) are a whole copied block, many exactly 40 lines:
+  capped, not line-precise. 75 of 247 sentences are still dropped for having no citation.
+- GPU: `blocks_5` peak 84.93 °C, no pause. `c50_20` peak **86.82 °C**, 19 samples > 85 °C, **11 pauses**; `blocks_20` peak
+  **85.27 °C**, 1 sample > 85 °C, **1 pause**. Each pause followed a concept whose peak was over 85 °C (a pause cannot happen
+  inside a model call); by the check the GPU was already at 54.7–60.5 °C, so each lasted 0.2 s. Nothing over 90 °C, no repeat.
+  No energy reported (temperature polling ran alongside).
+
+**Tests**: `python -m pytest` 605 passed, 0 skipped, 0 failed (20 min 32 s; real `.env` in the process, Docker and Ollama up).
+Research data before and after the suite: `eih_knowledge_v2` 53,905 points, `:Entity` 37,066 nodes / 58,982 edges, `eih_okf`
+2,807 (unchanged). Web (unchanged): `npm test` 4 of 4
+runs 13 passed (13); `npx vitest run --pool=vmThreads` 12 passed, 1 failed (the existing SSE test).
+
+**Next**: Avaneesh reviews and merges C50a; PR 3 (C51) only when he says so.
+
+**Blocked**: nothing. Open for Avaneesh: citations are often whole 40-line blocks; whether that precision is enough for
+"enriched" text in ablation 2, or whether to cap lower, is his call (nothing changed here).
+
+---
+
 ## 2026-12-01 (evening) — RQ9 research bundle, enrichment token budget, citation width cap (C50) · branch `feat/okf-research-bundle`
 
 PR 2 of 4 (ASK_ME Q4, Q6). App feature: Systems A–E, `system_e_routed`, `system_e_okf` and the harness are untouched.
