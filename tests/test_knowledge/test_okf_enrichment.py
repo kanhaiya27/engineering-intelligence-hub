@@ -151,7 +151,19 @@ def _files(root: Path):
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
 
 
+class FakeCounter:
+    """Stands in for the real tokenizer in unit tests: one 'token' per 4 characters."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def count(self, model_id, messages):
+        self.calls += 1
+        return sum(len(m["content"]) for m in messages) // 4
+
+
 def _enricher(env, llm=None, **kw):
+    kw.setdefault("token_counter", FakeCounter())
     return OKFEnricher(env["ws"], llm or FakeLLM(), env["sources"], meter_factory=FakeMeter, machine_id="laptop-a", **kw)
 
 
@@ -367,3 +379,164 @@ def test_enrichment_run_never_writes_log_md(env):
     env["ws"].approve(pid, "human:ava")
     text = log.read_text(encoding="utf-8")
     assert text.count("\n* ") == 1 and f"proposed by `{ACTOR}`, approved by `human:ava`" in text
+
+
+# ---------------------------------------------------------------------- C50: width cap and token budget
+
+
+def _audit(env):
+    return [json.loads(l) for l in (env["ws"].state_dir / "audit.jsonl").read_text(encoding="utf-8").splitlines()]
+
+
+def test_width_cap_rejects_wide_citations_and_records_them_in_the_run_report(env):
+    """A tag wider than max_citation_lines is rejected (not split); every rejection is in the run log."""
+    llm = FakeLLM()
+    run = _enricher(env, llm, max_citation_lines=5).run(concept_ids=[UTIL_ID], dry_run=True)
+    util = run.concepts[0]
+    # The pass-2 prompt states the cap.
+    cite_req = next(r for r in llm.requests if r.system_prompt.startswith("You add citations"))
+    assert "at most 5 lines" in cite_req.system_prompt
+    # "pkg.util provides ... [src:demo/pkg/util.py#L4-L10]" covers 7 lines > 5: dropped as too wide.
+    dropped = {d["sentence"].split(" [")[0]: d["reason"] for d in util.check["dropped_sentences"]}
+    assert dropped["pkg.util provides helpers for URL slugs and file paths."] == (
+        "invalid citation: too wide: demo/pkg/util.py#L4-L10 covers 7 lines > max 5")
+    assert "demo/pkg/util.py#L4-L10" not in util.check["citations"]
+    assert util.check["kept_sentences"] == 4 and util.check["tags_too_wide"] == 1
+    # Every evaluated tag is recorded with its width, also the valid ones.
+    widths = {t["ref"]: t["lines"] for t in util.check["citation_tags"]}
+    assert widths["demo/docs/usage.rst#L4-L5"] == 2 and widths["demo/pkg/util.py#L4-L10"] == 7
+    # Run log: the run, the run report file and the audit entry all carry the rejection.
+    d = run.to_dict()
+    assert d["max_citation_lines"] == 5
+    assert d["width_rejections"] == [{"concept_id": UTIL_ID, "ref": "demo/pkg/util.py#L4-L10", "lines": 7,
+                                      "section": "Purpose",
+                                      "problem": "too wide: demo/pkg/util.py#L4-L10 covers 7 lines > max 5"}]
+    report = next((env["ws"].state_dir / "enrichment_runs").glob(f"*_{run.run_id}.json"))
+    assert json.loads(report.read_text(encoding="utf-8"))["width_rejections"] == d["width_rejections"]
+    assert '"citation_width_rejections": 1' in json.dumps(_audit(env)[-1])
+
+
+def test_width_cap_off_keeps_the_old_behaviour(env):
+    run = _enricher(env, max_citation_lines=None).run(concept_ids=[UTIL_ID], dry_run=True)
+    assert "demo/pkg/util.py#L4-L10" in run.concepts[0].check["citations"]
+    assert run.to_dict()["width_rejections"] == []
+    assert enr.cite_system(None) == enr.CITE_SYSTEM
+
+
+def test_checker_width_cap_boundary(env):
+    spans = [SourceSpan("demo", "pkg/util.py", 1, 10, "code")]
+    chk = CitationChecker(env["sources"], env["ws"].bundle, spans, max_lines=3)
+    assert chk.citation_problem("demo", "pkg/util.py", 4, 6) is None          # exactly 3 lines
+    assert chk.citation_problem("demo", "pkg/util.py", 4, 7).startswith("too wide: ")
+    tags = []
+    why, refs = chk.check_sentence(UTIL_ID, "Two tags [src:demo/pkg/util.py#L1-L2] [src:demo/pkg/util.py#L1-L9].",
+                                   False, tags=tags)
+    # The sentence fails on the wide tag, and both tags are recorded (not only the first failure).
+    assert why.startswith("invalid citation: too wide") and refs == []
+    assert [(t["lines"], t["problem"] is None) for t in tags] == [(2, True), (9, False)]
+
+
+def test_budget_trims_excerpts_and_only_shown_lines_are_citable(env):
+    """Over budget: excerpts are cut until prompt <= num_ctx - max_output; citations must be in what was shown."""
+    full = _enricher(env).run(concept_ids=[UTIL_ID], dry_run=True).concepts[0]
+    assert full.budget["cite"]["trimmed"] is False
+    need = full.budget["cite"]["tokens_full"]
+
+    counter = FakeCounter()
+    llm = FakeLLM()
+    e = _enricher(env, llm, token_counter=counter)
+    e.prompt_budget = need - 1   # the full cite prompt no longer fits; the draft prompt still does
+    rec = e.run(concept_ids=[UTIL_ID], dry_run=True).concepts[0]
+    cite = rec.budget["cite"]
+    assert rec.budget["draft"]["trimmed"] is False
+    assert cite["trimmed"] is True and cite["tokens_sent"] <= need - 1 < cite["tokens_full"]
+    assert cite["line_cap"] >= 1 and cite["spans_shown"] != cite["spans_planned"]
+    # The prompt that was sent is exactly the one that was counted, and it fits.
+    cite_req = next(r for r in llm.requests if r.system_prompt.startswith("You add citations"))
+    assert counter.count(e.model_id, [{"role": "system", "content": cite_req.system_prompt},
+                                      {"role": "user", "content": cite_req.prompt}]) == cite["tokens_sent"]
+    # A line cut from the shown code excerpt can no longer be cited, though it was in the planned one.
+    shown_code = next(s for s in cite["spans_shown"] if s.startswith("demo/pkg/util.py#L1-"))
+    assert int(shown_code.rsplit("-L", 1)[1]) < 10
+    dropped = {d["sentence"].split(" [")[0]: d["reason"] for d in rec.check["dropped_sentences"]}
+    assert "not inside any excerpt" in dropped["join_parts takes two path parts and returns the joined path"]
+
+
+def test_budget_refuses_when_nothing_fits_or_the_prompt_cannot_be_counted(env):
+    llm = FakeLLM()
+    e = _enricher(env, llm)
+    e.prompt_budget = 10
+    rec = e.run(concept_ids=[UTIL_ID], dry_run=True).concepts[0]
+    assert rec.status == "failed" and rec.reason.startswith("over token budget: prompt is ")
+    assert llm.requests == []   # refused before any model call
+
+    class NoTokenizer:
+        def count(self, model_id, messages):
+            return None
+
+    llm = FakeLLM()
+    rec = _enricher(env, llm, token_counter=NoTokenizer()).run(concept_ids=[UTIL_ID], dry_run=True).concepts[0]
+    assert rec.status == "failed" and "cannot be counted" in rec.reason and llm.requests == []
+
+
+def test_budget_comes_from_inference_config(env):
+    from core.inference import inference_config
+
+    cfg = inference_config()
+    e = _enricher(env)
+    assert e.prompt_budget == cfg.num_ctx - cfg.max_output_tokens == 12288 - 2048
+    assert e.run(concept_ids=[UTIL_ID], dry_run=True).to_dict()["prompt_budget_tokens"] == 10240
+
+
+@pytest.mark.integration
+def test_real_tokenizer_budget_fits_fastapi_applications_py(tmp_path):
+    """fastapi/applications.py overflowed on 2026-11-29 (12,087 + 2,048 > 12,288). With the budget, both
+    prompts, counted with the real Qwen2.5-Coder tokenizer and chat template, leave room for the full
+    2,048-token output, even with a worst-case 2,048-token draft. No model is called."""
+    import yaml
+
+    from generation.tokens import ChatTokenCounter
+    from knowledge.okf.enrichment import pinned_sources
+
+    reg_path = PROJECT_ROOT / "datasets" / "registry.yaml"
+    cache = PROJECT_ROOT / ".corpus_cache"
+    if not (cache / "fastapi" / ".git").exists():
+        pytest.skip("no wave-1 fastapi checkout in .corpus_cache")
+    entry = next(e for e in yaml.safe_load(reg_path.read_text(encoding="utf-8"))["repositories"]
+                 if e["repo_id"] == "fastapi")
+    head = subprocess.run(["git", "-C", str(cache / "fastapi"), "rev-parse", "HEAD"], capture_output=True,
+                          text=True).stdout.strip()
+    if head != entry["selected_commit"]:
+        pytest.skip("fastapi checkout is not at the pinned commit")
+    counter = ChatTokenCounter()
+    model = "qwen2.5-coder:7b"
+    if counter.count(model, [{"role": "user", "content": "x"}]) is None:
+        pytest.skip("Qwen2.5-Coder tokenizer unavailable")
+    sources = pinned_sources(reg_path, cache, 1, PROJECT_ROOT)
+
+    produced = [p for p in produce_repository(entry, cache / "fastapi", "2026-12-01T00:00:00Z")
+                if p.concept_id in ("code/fastapi/fastapi/applications.py", "repositories/fastapi")]
+    (tmp_path / "b").mkdir()
+    bundle = OKFBundle(tmp_path / "b")
+    write_produced(bundle, produced)
+    bundle.regenerate_indexes()
+    bundle.reload()
+    ws = KnowledgeWorkspace(bundle, tmp_path / "state", "b")
+
+    # Worst-case draft: as long as the output limit allows (>= 2,048 tokens of plausible prose).
+    sentence = "The FastAPI class configures routing, middleware, exception handlers and the OpenAPI schema. "
+    draft = "# Purpose\n" + sentence * 120
+    while counter.count(model, [{"role": "user", "content": draft}]) < 2048:
+        draft += sentence * 10
+    llm = FakeLLM(draft=draft, cited="# Purpose\nIt builds the app [src:fastapi/fastapi/applications.py#L1-L3].\n")
+    e = OKFEnricher(ws, llm, sources, model_id=model, token_counter=counter)
+    rec = e.run(concept_ids=["code/fastapi/fastapi/applications.py"], dry_run=True).concepts[0]
+
+    assert rec.status in ("dry_run", "nothing_kept"), rec.reason
+    assert rec.budget["cite"]["tokens_full"] > e.prompt_budget        # it would overflow without the budget
+    assert rec.budget["cite"]["trimmed"] is True
+    assert len(llm.requests) == 2
+    for req in llm.requests:   # exactly what the Ollama provider counts in check_context
+        n = counter.count(model, [{"role": "system", "content": req.system_prompt},
+                                  {"role": "user", "content": req.prompt}])
+        assert n + 2048 <= 12288

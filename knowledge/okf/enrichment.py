@@ -30,6 +30,19 @@ output is **proposals only**:
    ``generated.by: eih_enrichment/<model>`` and ``verified: [{by: human:<id>, at}]``, and the
    producer never overwrites such a concept (``producer.producer_may_rewrite``).
 
+**Prompt token budget (C50, ASK_ME Q6).** Each prompt is counted with the model's own tokenizer and
+chat template (``generation.tokens.ChatTokenCounter``, the counter the Ollama provider uses) before it
+is sent, and must leave room for the full output limit: prompt + ``max_output_tokens`` <= ``num_ctx``
+(``configs/inference.yaml``). If it does not fit, every excerpt is cut to its first *L* lines, with
+the largest *L* that fits (binary search), so the longest excerpt (the module source) is cut first.
+The excerpts actually shown, not the planned ones, are what the checker accepts citations from.
+If no *L* fits, or the prompt cannot be counted, the concept fails without a model call.
+
+**Cited-range width cap (C50, ASK_ME Q6).** A ``[src:...]`` tag may cover at most
+``max_citation_lines`` lines (``EIH_OKF_ENRICHMENT_MAX_CITATION_LINES``, default 40). A wider tag is
+rejected, not split (a split range would not be more specific), so its sentence is dropped. Every
+rejection is listed in the concept's check report and in the run report's ``width_rejections``.
+
 Model and call options: the fixed model in ``configs/inference.yaml`` (the 7B); temperature and
 output limit from that file only. Tokens and latency are logged per concept; GPU energy per batch
 with ``NvmlEnergyMeter`` (counter read at batch start and end only, never polled). With the
@@ -49,12 +62,13 @@ import re
 import subprocess
 import time
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path, PurePosixPath
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from core.logging import get_logger
 from generation.base import BaseLLMProvider, GenerationRequest
+from generation.tokens import ChatTokenCounter
 from knowledge.okf.bundle import OKFBundle
 from knowledge.okf.collaboration import PENDING, CollaborationError, KnowledgeWorkspace
 from knowledge.okf.document import OKFDocument, utc_now_iso
@@ -70,6 +84,7 @@ MAX_DOC_EXCERPTS = 4
 DOC_WINDOW = (8, 12)        # lines before / after a doc hit
 MAX_TERMS = 8
 DOC_GLOBS = ("*.md", "*.rst", "*.txt")
+DEFAULT_MAX_CITATION_LINES = 40  # widest cited range accepted; overridable (core.config OKFSettings)
 
 # The project's benchmark package (questions, answers, retrieval labels, splits): never read.
 _FORBIDDEN_DIR = "benchmark"
@@ -102,8 +117,20 @@ Remove any sentence that no source supports. You may add detail that a source st
 section. Do not invent tags, files, line numbers or concept ids."""
 
 
+def cite_system(max_citation_lines: Optional[int]) -> str:
+    """The pass-2 system prompt, with the width rule when a cap is set."""
+    if not max_citation_lines:
+        return CITE_SYSTEM
+    return (CITE_SYSTEM + f"\nEach tag may cover at most {max_citation_lines} lines: narrow every tag to the few lines "
+            "that support its sentence. A wider tag is rejected and its sentence removed.")
+
+
 class ContaminationError(RuntimeError):
     """Enrichment tried to read EIH's benchmark data."""
+
+
+class PromptBudgetError(RuntimeError):
+    """A prompt cannot be made to fit num_ctx - max_output_tokens, or cannot be counted."""
 
 
 def _guard_path(path: Path, project_root: Optional[Path]) -> Path:
@@ -197,27 +224,41 @@ class SourceSpan:
 # ---------------------------------------------------------------------- checker
 
 
+TOO_WIDE = "too wide"
+
+
 @dataclass
 class CheckReport:
     kept: int = 0
     dropped: List[Dict[str, str]] = field(default_factory=list)
     citations: List[str] = field(default_factory=list)  # distinct valid refs, in order of use
+    # Every [src:] tag the checker evaluated: {ref, lines, section, problem (None if valid)}. A sentence's
+    # tags are all evaluated, so the invalid-tag count is complete, not only each sentence's first failure.
+    tags: List[Dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def width_rejections(self) -> List[Dict[str, Any]]:
+        return [t for t in self.tags if t["problem"] and t["problem"].startswith(TOO_WIDE)]
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"kept_sentences": self.kept, "dropped_sentences": self.dropped, "citations": self.citations}
+        return {"kept_sentences": self.kept, "dropped_sentences": self.dropped, "citations": self.citations,
+                "citation_tags": self.tags, "tags_total": len(self.tags),
+                "tags_invalid": sum(1 for t in self.tags if t["problem"]),
+                "tags_too_wide": len(self.width_rejections)}
 
 
 class CitationChecker:
     """Deterministic check of an enriched body. Drops every sentence that fails; keeps none that do."""
 
     def __init__(self, sources: Dict[str, PinnedSource], bundle: OKFBundle, offered: Sequence[SourceSpan],
-                 trusted_links: Iterable[str] = ()):
+                 trusted_links: Iterable[str] = (), max_lines: Optional[int] = None):
         self.sources = sources
         self.bundle = bundle
         self.offered = list(offered)
         # Links the producer already derived from the code (e.g. "Depends on"); a related-concept
         # item pointing at one of them is deterministic evidence even without a [src:] tag.
         self.trusted_links = set(trusted_links)
+        self.max_lines = max_lines  # None: no width cap
 
     def citation_problem(self, repo: str, path: str, a: int, b: int) -> Optional[str]:
         src = self.sources.get(repo)
@@ -228,6 +269,8 @@ class CitationChecker:
             return f"{repo}/{path} does not exist at {src.sha[:12]}"
         if a < 1 or b < a or b > len(lines):
             return f"lines {a}-{b} outside {repo}/{path} (1-{len(lines)}) at {src.sha[:12]}"
+        if self.max_lines and b - a + 1 > self.max_lines:
+            return f"{TOO_WIDE}: {repo}/{path}#L{a}-L{b} covers {b - a + 1} lines > max {self.max_lines}"
         if not any(s.contains(repo, path, a, b) for s in self.offered):
             return f"{repo}/{path}#L{a}-L{b} is not inside any excerpt the model was shown"
         return None
@@ -240,14 +283,22 @@ class CitationChecker:
             return f"link '{target}' does not resolve to a concept in the bundle", None
         return None, resolved
 
-    def check_sentence(self, concept_id: str, sentence: str, related: bool) -> Tuple[Optional[str], List[str]]:
+    def check_sentence(self, concept_id: str, sentence: str, related: bool,
+                       tags: Optional[List[Dict[str, Any]]] = None, section: str = "") -> Tuple[Optional[str], List[str]]:
         refs: List[str] = []
+        first: Optional[str] = None
         for m in _SRC_RX.finditer(sentence):
             repo, path, a, b = m.group(1), m.group(2), int(m.group(3)), int(m.group(4))
             why = self.citation_problem(repo, path, a, b)
+            if tags is not None:
+                tags.append({"ref": f"{repo}/{path}#L{a}-L{b}", "lines": b - a + 1, "section": section,
+                             "problem": why})
             if why:
-                return f"invalid citation: {why}", []
-            refs.append(f"{repo}/{path}#L{a}-L{b}")
+                first = first or why
+            else:
+                refs.append(f"{repo}/{path}#L{a}-L{b}")
+        if first:
+            return f"invalid citation: {first}", []
         if "[src:" in _SRC_RX.sub("", sentence):
             return "malformed citation tag", []
         targets = []
@@ -279,7 +330,8 @@ class CitationChecker:
                 for sent in _sentences(text):
                     if _strip_cites(sent).strip().rstrip(".").lower() in ("none", "n/a", ""):
                         continue
-                    why, refs = self.check_sentence(concept_id, sent, related=name == "Related concepts")
+                    why, refs = self.check_sentence(concept_id, sent, related=name == "Related concepts",
+                                                    tags=rep.tags, section=name)
                     if why:
                         rep.dropped.append({"section": name, "sentence": sent[:500], "reason": why})
                         continue
@@ -349,6 +401,8 @@ class ConceptRecord:
     check: Optional[Dict[str, Any]] = None
     proposal_id: Optional[str] = None
     model_digest: Optional[str] = None
+    # {"draft": {...}, "cite": {...}}: budget, counted tokens before/after trimming, line cap applied.
+    budget: Optional[Dict[str, Any]] = None
 
 
 @dataclass
@@ -365,8 +419,20 @@ class EnrichmentRun:
     batch_size: int
     finished_at: Optional[str] = None
     model_digest: Optional[str] = None
+    prompt_budget_tokens: Optional[int] = None   # num_ctx - max_output_tokens
+    max_citation_lines: Optional[int] = None
     concepts: List[ConceptRecord] = field(default_factory=list)
     batches: List[Dict[str, Any]] = field(default_factory=list)  # {batch, concepts, energy (NVML), duration_s}
+
+    @property
+    def width_rejections(self) -> List[Dict[str, Any]]:
+        """Every citation rejected for exceeding max_citation_lines, with its concept (the run log)."""
+        out = []
+        for c in self.concepts:
+            for t in (c.check or {}).get("citation_tags", []):
+                if t["problem"] and t["problem"].startswith(TOO_WIDE):
+                    out.append({"concept_id": c.concept_id, **t})
+        return out
 
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
@@ -374,6 +440,7 @@ class EnrichmentRun:
         for c in self.concepts:
             by[c.status] = by.get(c.status, 0) + 1
         d["summary"] = by
+        d["width_rejections"] = self.width_rejections
         return d
 
 
@@ -385,7 +452,8 @@ class OKFEnricher:
 
     def __init__(self, workspace: KnowledgeWorkspace, llm: BaseLLMProvider, sources: Dict[str, PinnedSource],
                  model_id: Optional[str] = None, project_root: Optional[Path] = None, meter_factory=None,
-                 machine_id: str = ""):
+                 machine_id: str = "", token_counter=None,
+                 max_citation_lines: Optional[int] = DEFAULT_MAX_CITATION_LINES):
         from core.inference import inference_config
 
         self.ws = workspace
@@ -397,6 +465,12 @@ class OKFEnricher:
         self.project_root = project_root
         self.meter_factory = meter_factory
         self.machine_id = machine_id
+        # Real tokenizer by default; anything with .count(model_id, messages) -> Optional[int].
+        self.token_counter = token_counter if token_counter is not None else ChatTokenCounter()
+        self.prompt_budget = self.cfg.num_ctx - self.cfg.max_output_tokens
+        if self.prompt_budget <= 0:
+            raise ValueError(f"num_ctx {self.cfg.num_ctx} leaves no room for {self.cfg.max_output_tokens} output tokens")
+        self.max_citation_lines = max_citation_lines
         self._digest: Optional[str] = None
 
     @property
@@ -447,7 +521,8 @@ class OKFEnricher:
         picked, skipped = self.select(types, limit, concept_ids)
         run = EnrichmentRun(run_id=uuid.uuid4().hex[:12], bundle=self.ws.name, model=self.model_id,
                             actor=self.actor, started_at=utc_now_iso(), machine_id=self.machine_id,
-                            dry_run=dry_run, types=list(types), limit=limit, batch_size=max(1, batch_size))
+                            dry_run=dry_run, types=list(types), limit=limit, batch_size=max(1, batch_size),
+                            prompt_budget_tokens=self.prompt_budget, max_citation_lines=self.max_citation_lines)
         run.concepts.extend(skipped)
         for b, start in enumerate(range(0, len(picked), run.batch_size)):
             chunk = picked[start:start + run.batch_size]
@@ -483,7 +558,10 @@ class OKFEnricher:
         self.ws._audit("enrichment_run", self.actor, {
             "run_id": run.run_id, "dry_run": run.dry_run, "model": run.model, "model_digest": run.model_digest,
             "concepts": [c.concept_id for c in run.concepts if c.status in ("proposed", "dry_run")],
-            "summary": run.to_dict()["summary"], "report": path.name})
+            "summary": run.to_dict()["summary"], "report": path.name,
+            "max_citation_lines": run.max_citation_lines, "citation_width_rejections": len(run.width_rejections)})
+        for w in run.width_rejections:
+            logger.info(f"enrichment {run.run_id}: rejected {w['ref']} in {w['concept_id']} ({w['problem']})")
         return path
 
     # ------------------------------------------------------------------ one concept
@@ -510,12 +588,23 @@ class OKFEnricher:
         code_span = SourceSpan(repo_id, path, 1, max(1, min(len(lines), MAX_CODE_LINES)), "code")
         facts, terms, doc_spans = _ast_facts(repo_id, path, lines)
         related = self._related_candidates(concept_id, repo_id)
+        cite_sys = cite_system(self.max_citation_lines)
+        rec.budget = {}
         try:
-            draft, r1 = self._call(DRAFT_SYSTEM, self._draft_prompt(c, facts, code_span, lines, related))
+            draft_prompt, shown, rec.budget["draft"] = self._fit(
+                DRAFT_SYSTEM, lambda sp: self._draft_prompt(c, facts, sp[0], lines, related), [code_span])
+            code_span = shown[0]  # pass 2 shows (at most) the code lines pass 1 saw
+            draft, r1 = self._call(DRAFT_SYSTEM, draft_prompt)
             rec.draft_input_tokens, rec.draft_output_tokens, rec.draft_ms = r1
-            spans = [code_span] + doc_spans + self._doc_excerpts(src, terms)
-            cited, r2 = self._call(CITE_SYSTEM, self._cite_prompt(c, draft, spans, src))
+            planned = [code_span] + doc_spans + self._doc_excerpts(src, terms)
+            cite_prompt, spans, rec.budget["cite"] = self._fit(
+                cite_sys, lambda sp: self._cite_prompt(c, draft, sp, src), planned)
+            cited, r2 = self._call(cite_sys, cite_prompt)
             rec.cite_input_tokens, rec.cite_output_tokens, rec.cite_ms = r2
+        except PromptBudgetError as exc:
+            rec.reason = f"over token budget: {exc}"[:300]
+            rec.model_digest = self._digest
+            return rec
         except Exception as exc:  # noqa: BLE001 - recorded per concept, the run continues
             rec.reason = f"model call failed: {exc}"[:300]
             rec.model_digest = self._digest
@@ -523,7 +612,9 @@ class OKFEnricher:
         rec.model_digest = self._digest
 
         trusted = {l.target for l in self.bundle.outgoing(concept_id) if l.target}
-        checker = CitationChecker(self.sources, self.bundle, spans, trusted_links=trusted)
+        # `spans` are the excerpts as actually shown (after any budget trim): citations must fall inside them.
+        checker = CitationChecker(self.sources, self.bundle, spans, trusted_links=trusted,
+                                  max_lines=self.max_citation_lines)
         kept, report = checker.clean(concept_id, split_sections(cited))
         rec.check = report.to_dict()
         if not report.kept or not any(k != "Related concepts" for k in kept):
@@ -548,6 +639,55 @@ class OKFEnricher:
             return rec
         rec.status, rec.proposal_id, rec.reason = "proposed", p.id, why_thin
         return rec
+
+    # ------------------------------------------------------------------ token budget
+
+    def _count(self, system: str, prompt: str) -> int:
+        """Exact prompt tokens as the provider sends them: [system, user] with the chat template."""
+        n = self.token_counter.count(self.model_id, [{"role": "system", "content": system},
+                                                     {"role": "user", "content": prompt}])
+        if n is None:
+            raise PromptBudgetError(f"no tokenizer for {self.model_id}: refusing to send a prompt that cannot be counted")
+        return int(n)
+
+    def _fit(self, system: str, build: Callable[[List[SourceSpan]], str], spans: List[SourceSpan]
+             ) -> Tuple[str, List[SourceSpan], Dict[str, Any]]:
+        """Return (prompt, spans as shown, budget record) with prompt tokens <= self.prompt_budget.
+
+        If the full prompt is too long, every span is cut to its first L lines, with the largest L that
+        fits (binary search; tokens grow with L). Raises PromptBudgetError if even L = 1 does not fit.
+        """
+        full = build(spans)
+        n_full = self._count(system, full)
+        info: Dict[str, Any] = {"budget_tokens": self.prompt_budget, "max_output_tokens": self.cfg.max_output_tokens,
+                                "num_ctx": self.cfg.num_ctx, "tokens_full": n_full, "tokens_sent": n_full,
+                                "trimmed": False, "line_cap": None,
+                                "spans_planned": [s.ref for s in spans], "spans_shown": [s.ref for s in spans]}
+        if n_full <= self.prompt_budget:
+            return full, spans, info
+
+        def capped(cap: int) -> List[SourceSpan]:
+            return [replace(s, end=min(s.end, s.start + cap - 1)) for s in spans]
+
+        lo, hi = 1, max(s.end - s.start + 1 for s in spans) - 1
+        best: Optional[Tuple[int, str, List[SourceSpan], int]] = None
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            cand = capped(mid)
+            prompt = build(cand)
+            n = self._count(system, prompt)
+            if n <= self.prompt_budget:
+                best, lo = (mid, prompt, cand, n), mid + 1
+            else:
+                hi = mid - 1
+        if best is None:
+            raise PromptBudgetError(f"prompt is {n_full} tokens and does not fit {self.prompt_budget} "
+                                    f"(num_ctx {self.cfg.num_ctx} - output {self.cfg.max_output_tokens}) "
+                                    "even with every excerpt cut to one line")
+        cap, prompt, shown, n = best
+        info.update(tokens_sent=n, trimmed=True, line_cap=cap, spans_shown=[s.ref for s in shown])
+        logger.info(f"enrichment budget: prompt {n_full} -> {n} tokens (excerpts cut to {cap} lines)")
+        return prompt, shown, info
 
     # ------------------------------------------------------------------ prompts
 

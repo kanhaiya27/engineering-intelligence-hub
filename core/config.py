@@ -285,6 +285,13 @@ class OKFSettings(BaseSettings):
                             description="Proposals + audit trail (not part of any bundle)")
     collection_name: str = Field(default="eih_okf", description="Qdrant collection for OKF concepts")
     default_bundle: str = Field(default="eih", description="Bundle the agent and UI use by default")
+    # RQ9 research bundle (ASK_ME Q4 = (b), WORK_PLAN C50): wave-1 code only, no EIH project documents.
+    research_bundle: str = Field(default="eih_research",
+                                 description="Bundle built with `okf_produce produce --source code-only`")
+    # Enrichment (C50, ASK_ME Q6): widest cited range, in lines, the citation checker accepts. A wider
+    # [src:...] tag is rejected (its sentence is dropped) and recorded in the run report.
+    enrichment_max_citation_lines: int = Field(default=40, ge=1,
+                                               description="Maximum lines one enrichment citation may cover")
     agent_actor_prefix: str = Field(default="eih_agent", description="OKF §7 actor prefix for the EIH agent")
     # Model the OKF navigator (knowledge/okf/navigator.py) uses to choose which index entries
     # and links to open. Defaults to the routing ladder's small tier in configs/inference.yaml;

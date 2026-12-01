@@ -2,10 +2,13 @@
 Produce, validate and sync OKF bundles (WORK_PLAN step 24a, change C33).
 
     python -m scripts.okf_produce produce            # build/refresh okf_bundles/eih from wave-1 + contract + docs
+    python -m scripts.okf_produce produce --source code-only --no-sync
+        # RQ9 research bundle (okf_bundles/eih_research): wave-1 code only, no EIH documents or API contract (C50)
     python -m scripts.okf_produce validate PATH      # conformance report for any bundle (external ones too)
     python -m scripts.okf_produce sync [--bundle eih]   # full re-projection into Qdrant (eih_okf) and Neo4j
     python -m scripts.okf_produce import PATH [--name NAME]  # copy an external bundle in, validate, sync
     python -m scripts.okf_produce enrich --bundle eih [--types "Python Module"] [--limit N] [--dry-run]
+                                         [--max-citation-lines N]
         # two-pass LLM enrichment of thin producer concepts -> proposals only (knowledge/okf/enrichment.py)
     python -m scripts.okf_produce visualize --bundle eih --out okf_eih.html   # one self-contained HTML graph
     python -m scripts.okf_produce snapshot --bundle eih   # content hash -> experiments/results/okf/<date>/
@@ -53,13 +56,16 @@ def _enrich(args) -> int:
     sources = pinned_sources(PROJECT_ROOT / "datasets" / "registry.yaml", PROJECT_ROOT / ".corpus_cache",
                              args.wave, PROJECT_ROOT)
     enricher = OKFEnricher(ws, build_provider(), sources, project_root=PROJECT_ROOT,
-                           meter_factory=NvmlEnergyMeter, machine_id=settings.machine_id)
+                           meter_factory=NvmlEnergyMeter, machine_id=settings.machine_id,
+                           max_citation_lines=args.max_citation_lines)
     types = [t.strip() for t in args.types.split(",") if t.strip()]
     run = enricher.run(types=types, limit=args.limit, dry_run=args.dry_run, batch_size=args.batch_size,
                        concept_ids=args.concept)
     d = run.to_dict()
     print(json.dumps({k: d[k] for k in ("run_id", "bundle", "model", "model_digest", "machine_id", "dry_run",
-                                        "summary")} | {"batches": len(run.batches)}, indent=2))
+                                        "prompt_budget_tokens", "max_citation_lines", "summary")}
+                     | {"batches": len(run.batches), "citation_width_rejections": len(d["width_rejections"])},
+                     indent=2))
     return 0
 
 
@@ -107,7 +113,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("produce")
-    p.add_argument("--bundle", default=settings.okf.default_bundle)
+    p.add_argument("--bundle", default=None,
+                   help=f"default: {settings.okf.default_bundle} (full) or {settings.okf.research_bundle} (code-only)")
+    p.add_argument("--source", choices=("full", "code-only"), default="full",
+                   help="full: code + API contract + EIH docs (app); code-only: wave code only (RQ9 research bundle)")
     p.add_argument("--wave", type=int, default=1)
     p.add_argument("--no-sync", action="store_true")
     v = sub.add_parser("validate")
@@ -126,6 +135,8 @@ def main() -> int:
     e.add_argument("--wave", type=int, default=1)
     e.add_argument("--concept", action="append", default=None, help="only this concept id (repeatable)")
     e.add_argument("--dry-run", action="store_true", help="run both passes and the checker, file nothing")
+    e.add_argument("--max-citation-lines", type=int, default=settings.okf.enrichment_max_citation_lines,
+                   help="widest cited range (lines) the checker accepts; wider citations are rejected and logged")
     vz = sub.add_parser("visualize", help="write one self-contained HTML graph of the bundle (no backend)")
     vz.add_argument("--bundle", default=settings.okf.default_bundle)
     vz.add_argument("--out", default="okf_eih.html")
@@ -153,18 +164,21 @@ def main() -> int:
     if args.cmd == "produce":
         from knowledge.okf.producer import produce_eih_bundle
 
-        docs = [PROJECT_ROOT / d for d in DOCS if (PROJECT_ROOT / d).exists()]
-        bundle, rep = produce_eih_bundle(settings.okf.root / args.bundle, PROJECT_ROOT,
+        code_only = args.source == "code-only"
+        name = args.bundle or (settings.okf.research_bundle if code_only else settings.okf.default_bundle)
+        docs = [] if code_only else [PROJECT_ROOT / d for d in DOCS if (PROJECT_ROOT / d).exists()]
+        bundle, rep = produce_eih_bundle(settings.okf.root / name, PROJECT_ROOT,
                                          PROJECT_ROOT / "datasets" / "registry.yaml",
-                                         PROJECT_ROOT / ".corpus_cache", args.wave, docs)
+                                         PROJECT_ROOT / ".corpus_cache", args.wave, docs, source=args.source)
         conf = bundle.conformance()
-        print(json.dumps({"produce": rep.to_dict(), "concepts": conf.concepts, "conformant": conf.conformant,
+        print(json.dumps({"bundle": name, "source": args.source, "produce": rep.to_dict(), "concepts": conf.concepts,
+                          "conformant": conf.conformant,
                           "errors": len(conf.errors), "broken_links": len(conf.broken_links),
                           "edges": len(bundle.concept_edges()), "types": bundle.types()}, indent=2))
         if not conf.conformant:
             return 1
         if not args.no_sync:
-            print(json.dumps(_sync(bundle, args.bundle), indent=2))
+            print(json.dumps(_sync(bundle, name), indent=2))
         return 0
 
     if args.cmd == "sync":

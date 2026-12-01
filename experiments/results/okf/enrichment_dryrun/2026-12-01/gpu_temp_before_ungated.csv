@@ -1,0 +1,73 @@
+timestamp, temperature.gpu, utilization.gpu [%], clocks_event_reasons.hw_thermal_slowdown, clocks_event_reasons.sw_thermal_slowdown
+2026/12/01 20:15:32.540, 53.35, 0 %, Not Active, Not Active
+2026/12/01 20:15:37.574, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:15:42.588, 40.90, 0 %, Not Active, Not Active
+2026/12/01 20:15:47.970, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:15:52.981, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:15:57.990, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:03.000, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:08.010, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:13.014, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:18.021, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:23.030, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:28.033, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:33.042, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:38.057, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:43.061, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:48.064, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:53.071, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:16:58.076, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:17:03.080, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:17:08.090, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:17:13.104, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:17:18.116, 40.90, [Unknown Error], [Unknown Error], [Unknown Error]
+2026/12/01 20:17:23.130, 54.29, 0 %, Not Active, Not Active
+2026/12/01 20:17:28.146, 56.83, 0 %, Not Active, Not Active
+2026/12/01 20:17:33.158, 40.90, 0 %, Not Active, Not Active
+2026/12/01 20:17:38.563, 57.68, 0 %, Not Active, Not Active
+2026/12/01 20:17:43.568, 58.90, 0 %, Not Active, Not Active
+2026/12/01 20:17:48.581, 59.89, 25 %, Not Active, Not Active
+2026/12/01 20:17:53.584, 85.12, 94 %, Not Active, Active
+2026/12/01 20:17:58.588, 86.29, 93 %, Not Active, Active
+2026/12/01 20:18:03.591, 64.00, 0 %, Not Active, Not Active
+2026/12/01 20:18:08.598, 87.02, 93 %, Not Active, Not Active
+2026/12/01 20:18:13.601, 87.33, 97 %, Not Active, Active
+2026/12/01 20:18:18.608, 86.77, 98 %, Not Active, Active
+2026/12/01 20:18:23.618, 71.79, 0 %, Not Active, Not Active
+2026/12/01 20:18:28.622, 61.34, 0 %, Not Active, Not Active
+2026/12/01 20:18:33.629, 82.23, 100 %, Not Active, Active
+2026/12/01 20:18:38.642, 86.74, 97 %, Not Active, Active
+2026/12/01 20:18:43.648, 86.20, 97 %, Not Active, Active
+2026/12/01 20:18:48.657, 67.88, 94 %, Not Active, Not Active
+2026/12/01 20:18:53.669, 84.93, 100 %, Not Active, Not Active
+2026/12/01 20:18:58.676, 86.43, 98 %, Not Active, Active
+2026/12/01 20:19:03.680, 86.85, 97 %, Not Active, Active
+2026/12/01 20:19:08.682, 85.97, 97 %, Not Active, Active
+2026/12/01 20:19:13.698, 63.18, 0 %, Not Active, Not Active
+2026/12/01 20:19:18.707, 74.16, 100 %, Not Active, Not Active
+2026/12/01 20:19:23.719, 84.73, 99 %, Not Active, Not Active
+2026/12/01 20:19:28.733, 86.62, 98 %, Not Active, Active
+2026/12/01 20:19:33.740, 63.52, 0 %, Not Active, Not Active
+2026/12/01 20:19:38.745, 84.76, 100 %, Not Active, Active
+2026/12/01 20:19:43.751, 83.51, 97 %, Not Active, Not Active
+2026/12/01 20:19:48.766, 86.20, 95 %, Not Active, Active
+2026/12/01 20:19:53.776, 67.00, 0 %, Not Active, Not Active
+2026/12/01 20:19:58.782, 56.15, 0 %, Not Active, Not Active
+2026/12/01 20:20:03.787, 83.43, 100 %, Not Active, Not Active
+2026/12/01 20:20:08.801, 84.36, 98 %, Not Active, Active
+2026/12/01 20:20:13.816, 84.67, 96 %, Not Active, Active
+2026/12/01 20:20:18.824, 81.05, 100 %, Not Active, Active
+2026/12/01 20:20:23.834, 85.95, 97 %, Not Active, Active
+2026/12/01 20:20:28.846, 83.93, 96 %, Not Active, Active
+2026/12/01 20:20:33.857, 86.23, 97 %, Not Active, Not Active
+2026/12/01 20:20:38.868, 57.96, 0 %, Not Active, Not Active
+2026/12/01 20:20:43.882, 82.35, 100 %, Not Active, Active
+2026/12/01 20:20:48.882, 83.14, 98 %, Not Active, Active
+2026/12/01 20:20:53.883, 68.64, 0 %, Not Active, Not Active
+2026/12/01 20:20:58.884, 54.88, 0 %, Not Active, Not Active
+2026/12/01 20:21:03.885, 52.59, 0 %, Not Active, Not Active
+2026/12/01 20:21:08.893, 51.20, 0 %, Not Active, Not Active
+2026/12/01 20:21:13.900, 50.09, 0 %, Not Active, Not Active
+2026/12/01 20:21:18.912, 49.24, 0 %, Not Active, Not Active
+2026/12/01 20:21:23.917, 48.42, 0 %, Not Active, Not Active
+2026/12/01 20:21:28.918, 47.63, 0 %, Not Active, Not Active

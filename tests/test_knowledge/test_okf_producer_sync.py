@@ -149,3 +149,104 @@ def test_live_sync_is_incremental_and_leaves_research_counts_untouched(tmp_path:
         graph.query("MATCH (c:OKFConcept {bundle: $b}) DETACH DELETE c", {"b": name})
         vec.client.delete_collection(coll)
     assert (vs.count(research), graph.count_nodes(), graph.count_edges()) == before
+
+
+# ---------------------------------------------------------------------- C50: code-only research bundle
+
+_EIH_DOC_MARKER = "EIH-PROJECT-DOC-SENTINEL-7f3a"
+
+
+def _eih_project(tmp_path: Path):
+    """A fake EIH project root: registry + one wave-1 checkout + project docs + API contract."""
+    import json as _json
+
+    import yaml
+
+    root = tmp_path / "proj"
+    (root / "docs" / "api").mkdir(parents=True)
+    sha = _git_repo(root / ".corpus_cache" / "demo")
+    (root / "datasets").mkdir()
+    (root / "datasets" / "registry.yaml").write_text(yaml.safe_dump({"repositories": [
+        {"repo_id": "demo", "owner": "acme", "name": "demo", "language": "Python", "selected_tag": "v1",
+         "selected_commit": sha, "wave": 1}]}), encoding="utf-8")
+    (root / "README.md").write_text(f"# EIH\n\nEngineering Intelligence Hub. {_EIH_DOC_MARKER}\n", encoding="utf-8")
+    (root / "docs" / "okf.md").write_text(f"# OKF\n\nThe OKF layer. {_EIH_DOC_MARKER}\n", encoding="utf-8")
+    (root / "docs" / "api" / "openapi-v1.json").write_text(_json.dumps({"info": {"version": "1.1.0"}, "paths": {
+        "/query": {"post": {"operationId": "query", "summary": f"Ask. {_EIH_DOC_MARKER}",
+                            "responses": {"200": {"description": "ok"}}}}}}), encoding="utf-8")
+    docs = [root / "README.md", root / "docs" / "okf.md"]
+    return root, docs
+
+
+def _produce(root: Path, name: str, **kw):
+    from knowledge.okf.producer import produce_eih_bundle
+
+    return produce_eih_bundle(root / "okf_bundles" / name, root, root / "datasets" / "registry.yaml",
+                              root / ".corpus_cache", 1, **kw)
+
+
+def test_code_only_bundle_contains_no_eih_document_or_api_contract(tmp_path: Path):
+    """RQ9 research bundle (ASK_ME Q4 = (b)): wave-1 code only, nothing from EIH's own docs or contract."""
+    root, docs = _eih_project(tmp_path)
+    bundle, rep = _produce(root, "eih_research", source="code-only")
+    ids = set(bundle.concepts)
+    assert ids == {"repositories/demo", "code/demo/pkg/__init__.py", "code/demo/pkg/index.py",
+                   "code/demo/pkg/core.py"}
+    assert set(bundle.types()) == {"Repository", "Python Module"}
+    assert not any(cid.startswith("eih/") for cid in ids)
+    # No byte of any EIH document or of the contract anywhere in the bundle tree (concepts, indexes, log).
+    for p in (root / "okf_bundles" / "eih_research").rglob("*"):
+        if p.is_file():
+            text = p.read_text(encoding="utf-8")
+            assert _EIH_DOC_MARKER not in text, p
+            assert "Engineering Intelligence Hub" not in text and "openapi-v1.json" not in text, p
+    assert not (root / "okf_bundles" / "eih_research" / "eih").exists()
+    for cid in ids:
+        for s in bundle.get(cid).doc.frontmatter.get("sources") or []:
+            assert not str(s.get("resource", "")).startswith(("docs/", "README")), (cid, s)
+    log = (root / "okf_bundles" / "eih_research" / "log.md").read_text(encoding="utf-8")
+    assert "code-only research bundle: no EIH project documents, no API contract" in log
+    assert bundle.conformance().conformant
+
+
+def test_full_bundle_still_mirrors_docs_and_contract(tmp_path: Path):
+    """The app's bundle is unchanged by C50: same sources as before (code + contract + docs)."""
+    root, docs = _eih_project(tmp_path)
+    bundle, _ = _produce(root, "eih", docs=docs)
+    ids = set(bundle.concepts)
+    assert {"eih/docs/README", "eih/docs/okf", "eih/api/query"} <= ids
+    assert "code/demo/pkg/core.py" in ids
+
+
+def test_code_only_refuses_docs_and_a_bundle_holding_other_concepts(tmp_path: Path):
+    from knowledge.okf.producer import CodeOnlyViolation
+
+    root, docs = _eih_project(tmp_path)
+    with pytest.raises(CodeOnlyViolation):
+        _produce(root, "eih_research", docs=docs, source="code-only")
+    _produce(root, "eih", docs=docs)                      # the full app bundle
+    with pytest.raises(CodeOnlyViolation, match="non-code concepts"):
+        _produce(root, "eih", source="code-only")         # must not be mixed into it
+    with pytest.raises(ValueError):
+        _produce(root, "x", source="docs-only")
+
+
+def test_cli_code_only_passes_no_docs_and_uses_the_research_bundle(monkeypatch, tmp_path: Path):
+    import sys as _sys
+
+    import knowledge.okf.producer as producer
+    from core.config import settings
+    from scripts import okf_produce
+
+    seen = {}
+
+    def fake(bundle_dir, project_root, registry, cache, wave, docs, source="full"):
+        seen.update(bundle_dir=bundle_dir, docs=docs, source=source)
+        raise SystemExit(0)
+
+    monkeypatch.setattr(producer, "produce_eih_bundle", fake)
+    monkeypatch.setattr(_sys, "argv", ["okf_produce", "produce", "--source", "code-only", "--no-sync"])
+    with pytest.raises(SystemExit):
+        okf_produce.main()
+    assert seen["source"] == "code-only" and seen["docs"] == []
+    assert seen["bundle_dir"] == settings.okf.root / settings.okf.research_bundle == settings.okf.root / "eih_research"

@@ -163,18 +163,36 @@ a deterministic draft for every entity, then LLM passes over the authoritative s
    link the producer already derived from the code. Failing sentences are **dropped, never kept**, and
    listed with the reason. The `# Sources` section and the `sources:` frontmatter are built from the
    surviving citations; the model's own "Sources" text is discarded. The producer's text is kept as is.
+   **Width cap (C50, ASK_ME Q6):** a tag may cover at most `max_citation_lines` lines
+   (`EIH_OKF_ENRICHMENT_MAX_CITATION_LINES`, CLI `--max-citation-lines`, default 40; pass 2's system
+   prompt states the cap). A wider tag is **rejected, not split** (a split range is no more specific), so its
+   sentence is dropped with the reason `invalid citation: too wide: … covers N lines > max M`. Every tag the
+   checker evaluates is recorded with its width and verdict (`check.citation_tags`, `tags_total`,
+   `tags_invalid`, `tags_too_wide`); every rejection is listed in the run report's `width_rejections`, counted
+   in the `enrichment_run` audit record and logged.
 5. **Propose.** One `update` proposal per concept through `KnowledgeWorkspace.propose()`, actor
    `eih_enrichment/<model>` (e.g. `eih_enrichment/qwen2.5-coder-7b`), with the checker report and every
    cited source as evidence. The bundle is not written. Approval on the Review page sets
    `generated.by: eih_enrichment/<model>` and `verified: [{by: human:<id>, at}]` (if the reviewer edits
    first, the reviewer becomes the author, as for every proposal). The producer never rewrites such a
    concept (`producer_may_rewrite`: only its own text, and never one with a `verified` entry).
-6. **Model and measurement.** The fixed model in `configs/inference.yaml` (the 7B), with that file's
+6. **Prompt token budget (C50, ASK_ME Q6).** Both prompts are counted before they are sent, with the
+   real Qwen2.5-Coder tokenizer and chat template (`generation/tokens.py`, the counter the Ollama provider
+   uses in `check_context`), as `[system, user]`. Each must satisfy prompt + `max_output_tokens` (2,048) ≤
+   `num_ctx` (12,288), i.e. ≤ 10,240 prompt tokens, all from `configs/inference.yaml`. If a prompt is
+   longer, every excerpt is cut to its first *L* lines with the largest *L* that fits (binary search), so the
+   module source, the longest excerpt, is cut first. Pass 2 shows at most the code lines pass 1 saw, and the
+   checker accepts citations only inside the excerpts **as shown**. If even *L* = 1 does not fit, or no
+   tokenizer can count the prompt, the concept fails with `over token budget: …` and no model call is made.
+   The concept record's `budget` holds, per pass, the full and sent token counts, whether it was trimmed,
+   *L*, and the planned and shown excerpts. Before C50, `fastapi/applications.py` was refused by the provider
+   (12,087 + 2,048 > 12,288 on 2026-11-29).
+7. **Model and measurement.** The fixed model in `configs/inference.yaml` (the 7B), with that file's
    temperature and output limit. Tokens and latency per concept and pass; GPU energy per batch with
    `NvmlEnergyMeter` (counter at batch start and end only, never polled); default batch = 1 concept.
    Each run writes a report outside the bundle (`okf_bundles/.eih_state/<bundle>/enrichment_runs/`,
    with `machine_id` and the model digest) and one `enrichment_run` audit record.
-7. **Contamination guard.** Enrichment reads only the bundle and the pinned repository checkouts. It
+8. **Contamination guard.** Enrichment reads only the bundle and the pinned repository checkouts. It
    never imports or reads `benchmark/` (questions, answers, retrieval labels, splits): `PinnedSource`
    refuses any path inside it, and `tests/test_knowledge/test_okf_enrichment.py` fails if the module
    imports or names it, if importing it loads a `benchmark` module, or if a run opens any path under it.
@@ -213,6 +231,19 @@ the test that implements it, and lists what is not implemented and why.
   Project Document copied from one file, **Propose refresh** files an `update` proposal
   (`eih_okf_refresh/0.1`, no model) with the file's current text, which a person then reviews.
 
+## 2e. RQ9 research bundle: wave-1 code only (C50)
+
+ASK_ME Q4 = (b) (2026-12-01): the bundle used for RQ9 is built from the wave-1 repositories only.
+`python -m scripts.okf_produce produce --source code-only --no-sync` writes `okf_bundles/eih_research`
+(`EIH_OKF_RESEARCH_BUNDLE`): `repositories/` and `code/` concepts only. **No EIH project document and no
+EIH API contract** enters it, since they describe EIH, not the benchmark repositories, and are a possible
+leakage path. The producer refuses `code-only` with project documents, and refuses to write code-only output
+into a bundle that already holds anything else (e.g. the app's `eih` bundle). Its `log.md` entry says
+"code-only research bundle". The app keeps the full `eih` bundle (`--source full`, the default), unchanged.
+Tests: `tests/test_knowledge/test_okf_producer_sync.py` (`test_code_only_bundle_contains_no_eih_document_or_api_contract`
+checks every file of the produced tree for a sentinel planted in the EIH docs and the contract).
+The research bundle is not frozen here: freezing (snapshot + manifest) comes after C51 and C52.
+
 ## 3. Where it lives in the code
 
 | Module | Role |
@@ -239,10 +270,12 @@ research edges.
 
 ```powershell
 python -m scripts.okf_produce produce                 # build/refresh okf_bundles/eih and index it
+python -m scripts.okf_produce produce --source code-only --no-sync   # RQ9 research bundle okf_bundles/eih_research (§2e)
 python -m scripts.okf_produce validate path\to\bundle # conformance report for any bundle
 python -m scripts.okf_produce import path\to\bundle --name other
 python -m scripts.okf_produce sync --bundle eih       # full re-projection into Qdrant + Neo4j
 python -m scripts.okf_produce enrich --bundle eih [--types "Python Module"] [--limit N] [--concept ID] [--dry-run]
+                                      [--max-citation-lines N]
                                                       # two-pass enrichment -> proposals only (§2c)
 python -m scripts.okf_produce visualize --bundle eih --out okf_eih.html   # self-contained HTML graph (§2d)
 python -m scripts.okf_produce snapshot --bundle eih   # hash -> experiments/results/okf/<date>/bundle_snapshot.json

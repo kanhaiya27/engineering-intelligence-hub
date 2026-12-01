@@ -8,6 +8,51 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-01 (evening) — RQ9 research bundle, enrichment token budget, citation width cap (C50) · branch `feat/okf-research-bundle`
+
+PR 2 of 4 (ASK_ME Q4, Q6). App feature: Systems A–E, `system_e_routed`, `system_e_okf` and the harness are untouched.
+No E+OKF run, no real enrichment, nothing synced to Qdrant or Neo4j.
+
+**Done**
+- `okf_produce produce --source code-only` (`knowledge/okf/producer.py`): research bundle `okf_bundles/eih_research` from
+  wave-1 code only (no EIH docs, no API contract); refuses docs and refuses to mix into another bundle. Built live
+  (`--no-sync`): 542 concepts (536 Python Module, 6 Repository), conformant, 0 broken links, 3,435 edges; a grep of
+  the tree for EIH text found nothing.
+- Enrichment token budget (`knowledge/okf/enrichment.py`): both prompts counted with the real tokenizer, prompt + 2,048
+  ≤ 12,288; excerpts cut to fit; citations only inside what was shown; uncountable/unfittable → failed, no call.
+- Cited-range width cap (default 40 lines, `EIH_OKF_ENRICHMENT_MAX_CITATION_LINES` / `--max-citation-lines`): wider tags
+  rejected (not split), each in the run report `width_rejections`, the audit record and the log.
+- Dry-run tooling `scripts/okf_dryrun_thermal.py`, `scripts/okf_dryrun_compare.py`; docs `docs/okf.md` §2c, §2e, §4; WORK_PLAN C50.
+
+**Measured (real Ollama output, app not research)**: `experiments/results/okf/enrichment_dryrun/2026-12-01/README.md`.
+Docker and Ollama 0.35.1 up; `qwen2.5-coder:7b` digest `dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364`.
+Same 5 concepts as run `54d2c1ab2c4b`, one at a time, GPU temperature logged every 5 s.
+- Overflows 1 → 0: `fastapi/applications.py` was refused (11,995 + 2,048 > 12,288); now trimmed 12,024 → 10,230 tokens
+  (excerpts cut to 254 lines) and completes. Counted tokens = Ollama `prompt_eval_count` in all 10 prompts.
+- Accepted citation widths: max 400 → 14 lines; accepted citations wider than 40 lines: 5 → 0.
+- Invalid-citation rate: 0.000 → 0.250 of checked sentences (19 of 76); 0.442 of tags (19 of 43). All 19 are width
+  rejections: the model copied the whole code-excerpt header (18 × `#L1-L400`, 1 × `#L1-L69`) although told "at most 40".
+  `people/app/main.py` now keeps 0 sentences, `_compat.py` only related-concept items; on the four modules that completed
+  before, kept sentences fell 36 → 21.
+- Temperatures: `before` peak 83.99 °C, `after` peak 84.70 °C, never above 85 °C, so no pause; software thermal slowdown
+  in 5 and 11 samples. **An earlier `before` run had a faulty gate (start-only check): it reached 87.33 °C (14 samples
+  > 85 °C) and did not pause.** It is kept as `before_ungated` and the run was repeated with the gate fixed.
+- No energy reported (temperature polling ran alongside, so NVML energy would be observer-affected).
+- Run-to-run variation, identical code, temp 0 / seed 42: `people/app/main.py` kept 11 vs 7 sentences.
+
+**Tests**: `python -m pytest` 600 passed, 0 skipped, 0 failed (20 min 57 s; real `.env` loaded into the process, Docker and
+Ollama up). Research data after the suite: `eih_knowledge_v2` 53,905 points, `:Entity` 37,066 nodes / 58,982 edges, `eih_okf`
+2,807 (unchanged). Web (no web change): `npm test` 4 runs, 2 collected no tests and 2 passed 13 of 13 (vitest 5.1.1 / Node
+26.13.1, the known problem); `npx vitest run --pool=vmThreads` 12 passed, 1 failed (the existing SSE `ReadableStream` test).
+
+**Next**: decide how to get narrow citations (see Blocked), then PR 3 (C51, `feat/okf-ablation-harness`).
+
+**Blocked / for Avaneesh**: the width cap filters correctly, but the 7B ignores the width instruction, so the cap costs
+yield. Option (not built): offer the module source to pass 2 in blocks of at most 40 lines, each with its own header, so a
+copied header is already narrow. Needs your OK before any real enrichment run.
+
+---
+
 ## 2026-12-01 — RQ9 approved as exploratory, decisions recorded, docs only (C49) · branch `docs/rq9-decisions`
 
 PR 1 of 4 (C49 → C52). **Docs only: nothing was run** (no tests, no producer, no model, no experiment). No new

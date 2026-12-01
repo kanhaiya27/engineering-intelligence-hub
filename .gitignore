@@ -93,6 +93,9 @@ experiments/results/**/*.npz
 !experiments/results/power/**/*.json
 !experiments/results/routing_effect/**/*.json
 !experiments/results/okf/**/bundle_snapshot*.json
+# C50 enrichment dry runs: small run records + GPU temperature logs (real Ollama output, app not research).
+!experiments/results/okf/enrichment_dryrun/**/*.json
+!experiments/results/okf/enrichment_dryrun/**/*.csv
 !experiments/results/queue/**/summary.json
 !experiments/results/queue/**/run.json
 !experiments/results/queue/machine_A/modeq-*/results.jsonl
