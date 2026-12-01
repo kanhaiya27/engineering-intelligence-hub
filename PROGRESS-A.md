@@ -8,6 +8,55 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-02 (late) — C53: research bundle frozen, navigation-label queue built · branch `chore/freeze-research-bundle`
+
+PR 4 (C52) was merged as #30; this branch starts from master `3442d75`. No enrichment or experiment run, no label
+recorded, nothing synced.
+
+**Done**
+- **Bundle frozen:** `python -m scripts.okf_produce snapshot --bundle eih_research` →
+  `experiments/results/okf/2026-12-02/bundle_snapshot_eih_research.json` (the tool's name for non-app bundles).
+  - content hash **sha256:3e63221fe58119c9dd6c298f3ebfcbf3fa8cc18b6b869b1a3a93811139a02bcc**, **542 concepts**
+    (536 Python Module, 6 Repository), all `eih_okf_producer`, all unverified;
+  - machine laptop-a, EIH commit 3442d75;
+  - this **equals the expected hash and count**, so there was nothing to stop for. The producer-only check passed.
+- **Queue built** with `review.py nav-build` → `benchmark/data/review/nav_labels/queue.json`,
+  against that bundle hash:
+  - 36 tasks (24 dev, 12 val; 18 Flask, 18 FastAPI), 72 labels;
+  - 24 per reviewer (Sanvi Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma);
+  - 12 tasks per pair: Aryan + Sanvi 12, Avaneesh + Sanvi 12, Aryan + Avaneesh 12;
+  - `nav-report` coverage complete: 0 dev/val tasks missing, 0 changed.
+- **Hold for open audit fixes** (Avaneesh's rule, enforced in the tool):
+  - `NavLabelStore.holds()`: a task with an audit fix (`<task_id>-fix-*`) is held while the fix is pending, and
+    after approval until the queue has the fixed text;
+  - `nav-next` skips held tasks, `nav-label` refuses them, `nav-report` shows `held` and `labellable_now`;
+  - `review.py nav-refresh` takes an applied fix into the queue, only while the task has no label; a rejected fix
+    releases the hold.
+- **Held: 20 tasks.** All 20 fixes in `audit-fixes-01` are pending, and the same 20 are the lead_researcher tasks in
+  the pending R5 re-review: eih-phase1-code-015, code-016, code-017, dev-021, dev-023, dev-026, dev-028, dev-030,
+  ops-054, ops-058, ops-059, req-002, req-005, req-008, req-010, rev-043, rev-046, rev-047, test-034, test-038.
+- **Labellable now: 16 tasks** (32 labels: Sanvi 13, Avaneesh 10, Aryan 9): eih-phase1-code-011, code-014, code-018,
+  dev-025, ops-051, ops-052, ops-053, req-003, req-009, rev-044, rev-045, rev-048, test-032, test-033, test-035,
+  test-037.
+- One-page reviewer guide in `docs/REVIEW_GUIDE.md`: commands, what a needed concept is, blindness rules. It replaces
+  the longer C52 section.
+- WORK_PLAN C53 and §3 row 10b updated.
+- Tests: 2 new in `test_nav_labels.py` (pending fix held → approved fix held until refresh → refresh → labellable;
+  rejected fix releases the hold; a labelled task is never refreshed).
+
+**Tests**: `python -m pytest` **666 passed, 0 skipped, 0 failed** (1 warning: the existing statsmodels
+ConvergenceWarning; 20 min 32 s; main checkout's `.env` exported, Docker and Ollama 0.35.1 up). Research data before and
+after: `eih_knowledge_v2` 53,905, `:Entity` 37,066 / 58,982, `eih_okf` 2,807, `eih_research` sha256:3e63221f… / 542
+(unchanged). The queue file is byte-identical before and after the suite. No web change, so `npm test` was not rerun.
+
+**Next**: reviewers label the 16 open tasks (`nav-next`). The audit fixes for the 20 held tasks are reviewed; approved
+fixes are applied to `meib_phase1_tasks.json`, then `nav-refresh`, then labelled. No E+OKF run before all labels are in.
+
+**Blocked**: the 20 held tasks wait for `audit-fixes-01`. Still open for Avaneesh: the stale uncommitted `reviewers.yaml`
+in the main checkout.
+
+---
+
 ## 2026-12-02 (review follow-up) — C52: why 36 tasks, extendable queue, N1 decided · branch `feat/okf-nav-labels`
 
 Avaneesh asked before merging PR 4 why the queue has only 36 tasks (Flask/FastAPI only). No experiment or
