@@ -20,8 +20,8 @@ recorded, nothing synced.
     (536 Python Module, 6 Repository), all `eih_okf_producer`, all unverified;
   - machine laptop-a, EIH commit 3442d75;
   - this **equals the expected hash and count**, so there was nothing to stop for. The producer-only check passed.
-- **Queue built** with `review.py nav-build` → `benchmark/data/review/nav_labels/queue.json` (sha256 of the file:
-  0e6e6aab…), against that bundle hash:
+- **Queue built** with `review.py nav-build` → `benchmark/data/review/nav_labels/queue.json`,
+  against that bundle hash:
   - 36 tasks (24 dev, 12 val; 18 Flask, 18 FastAPI), 72 labels;
   - 24 per reviewer (Sanvi Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma);
   - 12 tasks per pair: Aryan + Sanvi 12, Avaneesh + Sanvi 12, Aryan + Avaneesh 12;
