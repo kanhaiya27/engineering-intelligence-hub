@@ -118,6 +118,60 @@ If a test task is wrong, use `fix` and write the correction in the note: exact f
 (e.g. `src/flask/app.py L966-1090`) plus the corrected answer. Claude does not read test tasks. A
 person, not Claude, turns your note into a proposal, and two *other* reviewers must approve it.
 
+## Navigation labels (RQ9, WORK_PLAN C52)
+
+RQ9 asks whether System E+OKF's navigator opens the right parts of the OKF knowledge bundle. To
+measure that, people first say which parts are needed. For each dev/val task you mark the
+**concepts** (one per source file, plus one per repository) of the research bundle `eih_research`
+that a person would need to read to answer the question.
+
+**How many (real counts, 2026-12-02):** all **36 dev/val tasks** (24 dev, 12 val; 18 Flask, 18
+FastAPI), no subset. Each task is labelled by **two** of you, independently: 72 labels, **24 each**,
+assigned with seed 42 and balanced over the three pairs (12 tasks per pair). Agreement (kappa) is
+computed over all 36 tasks; there is no separate agreement subset (ASK_ME Q3 clarification).
+
+**Time (ESTIMATED, not measured):** about 6–10 minutes per label (read the task, scan the 25 Flask or
+47 FastAPI concept lines, open the 2–4 concept files that matter), so about **2.4–4 hours each**
+(24 labels) and **7–12 reviewer-hours in total**, about one to one and a half days at 3 hours a day.
+`review.py nav-report` shows the real minutes; this estimate is reset from them after the first
+day.
+
+```
+python scripts/review.py nav-next  --reviewer <name>
+python scripts/review.py nav-label <task_id> --reviewer <name> --concepts code/flask/src/flask/ctx.py,repositories/flask
+python scripts/review.py nav-label <task_id> --reviewer <name> --none --note "general Python question, no file helps"
+```
+
+`nav-next` shows the question, the reference answer, the files the task cites, and every concept of
+that task's repository with its one-line description. Open a concept with
+`okf_bundles/eih_research/<concept id>.md`. You may also mark a concept of another repository. Mark
+what is **needed**, not everything related. Use `--none` only if no concept in the bundle would help.
+
+Rules (the tool enforces them):
+
+- **You never see navigation output.** Labels come before any E+OKF run, and the tool never runs
+  the navigator. Do not run E+OKF, or look at its traces in the app, until all 72 labels are in.
+- **Labels are tied to one bundle.** The queue records the sha256 of the frozen producer-only
+  `eih_research` bundle, and each label stores it. A label made against another hash is refused,
+  and labelling stops if the bundle on disk changes. Never edit or re-produce `eih_research` while
+  labels are open.
+- **One label per task per person, independently.** Don't discuss a task with the other person who
+  labels it, and don't open `benchmark/data/review/nav_labels/labels/` before all labels are in.
+  `review.py nav-kappa` refuses to report until every task has both labels.
+
+Lead only: `python scripts/review.py nav-build` builds the queue **once**, after the research bundle
+is frozen (`--dry-run` prints the assignment and writes nothing). It refuses a bundle that is not
+code-only or not producer-only (enriched, edited or `verified` concepts).
+
+## Reviewing research enrichment: approve or reject only (ASK_ME Q5)
+
+In the app's Review page, proposals for the research bundles (`eih_research`, `eih_research_*`) can
+only be **approved as proposed** or **rejected with a note**. There is no "Edit before approving",
+"Edit" or "New concept" for these bundles, and the API refuses edits (WORK_PLAN C52). If one
+sentence is wrong or its citation block does not support it, reject the proposal and say which
+sentence. The enriched bundle must be exactly what the model proposed and a person accepted. The
+app bundle `eih` keeps its edit buttons.
+
 ## Blind answer rating (M1)
 
 These 40 answers decide how answer correctness is measured. You never see which system wrote an

@@ -22,9 +22,17 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 - Before any E+OKF run, the bundle must be frozen: the manifest stores `okf.bundle_sha256`, and the
   run refuses to start if the bundle changed since then.
 
-## RQ9: OKF as a research question (WORK_PLAN C48, C49)
+## RQ9: OKF as a research question (WORK_PLAN C48, C49, C52)
 
-- None open (Q1–Q6 answered 2026-12-01; see Decided).
+- None open from Q1–Q6 (answered 2026-12-01; see Decided).
+- [ ] **N1 (navigation-label reference set, C52)**: each dev/val task gets two independent navigation
+  labels. Navigation precision/recall needs one "needed" set per task. Which one?
+  (a) **union** (a concept is needed if either reviewer marked it), with the intersection reported as a
+  sensitivity analysis; (b) intersection, with the union as sensitivity; (c) the two reviewers settle
+  disagreements in a short adjudication after agreement is computed. **Recommended: (a)**, because it
+  needs no extra reviewer time and does not penalise navigation for a concept one person judged needed.
+  Agreement (kappa) is computed first, on the raw labels, whatever is chosen. Needed before the
+  precision/recall analysis, not before labelling.
 
 ## Plan decisions still open (WORK_PLAN §4)
 
@@ -59,6 +67,11 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
   - [x] **Q3 = as proposed, but ALL dev/val tasks are labelled (no subset)**. Two of the three reviewers label
     each task, blind to navigation output, before any E+OKF run, against the frozen bundle hash. A
     double-labelled set measures agreement.
+    - **Clarification (2026-12-02, WORK_PLAN C52; not a new decision):** Q3 is read strictly as "two
+      reviewers per task, all tasks". Every dev/val task (36: 24 dev, 12 val) gets two independent
+      labels from two of the three reviewers (seed 42, load-balanced: 24 labels per reviewer, 12 tasks
+      per pair). Because every task is double-labelled, the double-labelled set **is all tasks**:
+      agreement (kappa) is computed over all tasks, and there is no separate agreement subset.
   - [x] **Q4 = (b)**: the research bundle is built from wave-1 code only. The app keeps the full bundle.
   - [x] **Q5 = yes**: enrichment review for research is approve/reject only, with no reviewer edits.
   - [x] **Q6 = yes**: fix the token budget and the citation width before any real enrichment run.

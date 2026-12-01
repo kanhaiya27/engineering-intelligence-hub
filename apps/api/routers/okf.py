@@ -69,7 +69,9 @@ def list_bundles() -> List[Dict[str, Any]]:
                     "errors": len(rep.errors), "broken_links": len(rep.broken_links),
                     "declared_okf_version": rep.declared_version, "types": ws.bundle.types(),
                     "pending_proposals": len(ws.list_proposals(status="pending")),
-                    "default": name == settings.okf.default_bundle})
+                    "default": name == settings.okf.default_bundle,
+                    # RQ9 research bundles: approve/reject only, no edits (ASK_ME Q5, C52)
+                    "approve_reject_only": ws.approve_reject_only})
     return out
 
 

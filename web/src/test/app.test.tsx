@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { parseSSE, streamChat } from '../api/client'
 import { IdentityProvider, Markdown, MeasurementPanel, TrustBadge } from '../components/common'
@@ -181,6 +181,51 @@ describe('review page: batch review', () => {
     const sent = JSON.parse(calls.find((c) => c.url.includes('/proposals/batch'))!.body!)
     expect(sent).toEqual({ reviewer: 'human:ava', action: 'approve', ids: ['a1'], note: '' })
     expect(await screen.findByRole('status')).toHaveTextContent('1 approved')
+  })
+})
+
+describe('review page: research bundles are approve/reject only (ASK_ME Q5, C52)', () => {
+  const proposal = (bundle: string) => ({
+    proposal: { id: 'p1', bundle, kind: 'update', concept_id: 'code/demo/core', proposed_frontmatter: { type: 'Python Module' },
+      proposed_body: 'enriched', rationale: 'r', proposed_by: 'eih_enrichment/qwen2.5-coder-7b', created_at: '2026-12-01T00:00:00Z',
+      base_hash: 'h', evidence: [], conflicts_with: [], status: 'pending', reviewed_by: null, reviewed_at: null, review_note: null },
+    current: null, stale: false,
+  })
+  const open = async (bundle: string) => {
+    localStorage.setItem('eih.reviewer', 'ava')
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/okf/bundles')) return new Response(JSON.stringify([
+        { name: 'eih', default: true, approve_reject_only: false }, { name: 'eih_research', default: false, approve_reject_only: true }]))
+      if (url.includes('/proposals/p1')) return new Response(JSON.stringify(proposal(bundle)))
+      if (url.includes('/proposals')) return new Response(JSON.stringify([proposal(bundle).proposal]))
+      return new Response('{}')
+    })
+    const ReviewPage = (await import('../pages/ReviewPage')).default
+    const view = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[`/review/p1?bundle=${bundle}`]}>
+          <IdentityProvider><Routes><Route path="/review/:proposalId" element={<ReviewPage />} /></Routes></IdentityProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const ui = within(view.container)
+    await ui.findByText('Approve')
+    await ui.findByText(bundle === 'eih' ? /you become its author/ : /Edits are not allowed/) // bundle list loaded
+    return { ui, unmount: view.unmount }
+  }
+
+  it('offers only approve and reject on a research bundle', async () => {
+    const { ui, unmount } = await open('eih_research')
+    expect(ui.queryByText('Edit before approving')).toBeNull()
+    expect(ui.getByText('Reject')).toBeInTheDocument()
+    unmount()
+  })
+
+  it('keeps the edit button on the app bundle', async () => {
+    const { ui, unmount } = await open('eih')
+    expect(ui.getByText('Edit before approving')).toBeInTheDocument()
+    unmount()
   })
 })
 

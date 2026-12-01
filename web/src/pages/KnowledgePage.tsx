@@ -86,7 +86,7 @@ function Editor({ bundle, concept, isNew, onDone }: { bundle: string; concept?: 
   )
 }
 
-function ConceptView({ bundle, id, onOpen }: { bundle: string; id: string; onOpen: (id: string) => void }) {
+function ConceptView({ bundle, id, onOpen, readOnly = false }: { bundle: string; id: string; onOpen: (id: string) => void; readOnly?: boolean }) {
   const [editing, setEditing] = useState(false)
   const [tab, setTab] = useState<'doc' | 'graph' | 'history'>('doc')
   const q = useQuery({ queryKey: ['okf', bundle, 'concept', id], queryFn: () => api.concept(bundle, id) })
@@ -95,7 +95,7 @@ function ConceptView({ bundle, id, onOpen }: { bundle: string; id: string; onOpe
   if (q.isLoading) return <Loading />
   if (q.isError) return <ErrorBox error={q.error} />
   const c = q.data!
-  if (editing) return <Editor bundle={bundle} concept={c} isNew={false} onDone={() => setEditing(false)} />
+  if (editing && !readOnly) return <Editor bundle={bundle} concept={c} isNew={false} onDone={() => setEditing(false)} />
   const known = new Set(['type', 'title', 'description', 'tags', 'resource', 'generated', 'verified', 'status', 'stale_after', 'sources'])
   return (
     <article className="concept">
@@ -108,7 +108,7 @@ function ConceptView({ bundle, id, onOpen }: { bundle: string; id: string; onOpe
           {c.tags.map((t) => <span key={t} className="badge tag">#{t}</span>)}
           {c.pending_proposals.length > 0 && <Link className="badge status-draft" to={`/review/${c.pending_proposals[0]}`}>{c.pending_proposals.length} pending proposal(s)</Link>}
           <span className="spacer" />
-          <button onClick={() => setEditing(true)}>Edit</button>
+          {readOnly ? <span className="fine">research bundle: no edits</span> : <button onClick={() => setEditing(true)}>Edit</button>}
         </div>
       </header>
       <nav className="tabs">
@@ -207,7 +207,7 @@ export default function KnowledgePage() {
         </label>
         <div className="row small">
           <button onClick={() => setView('overview')}>Overview</button>
-          <button onClick={() => setView('new')}>New concept</button>
+          {!b?.approve_reject_only && <button onClick={() => setView('new')}>New concept</button>}
         </div>
         <input type="search" placeholder="Search concepts…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search concepts" />
         <div className="row small">
@@ -221,8 +221,8 @@ export default function KnowledgePage() {
         ) : tree.isLoading ? <Loading /> : tree.isError ? <ErrorBox error={tree.error} /> : <Tree node={tree.data!} onOpen={open} current={concept} />}
       </aside>
       <section className="kb-main">
-        {view === 'new' && <Editor bundle={bundle} isNew onDone={(id) => (id ? open(id) : setView('concept'))} />}
-        {view === 'concept' && (concept ? <ConceptView bundle={bundle} id={concept} onOpen={open} /> : <Empty>Pick a concept from the tree, search, or open the overview.</Empty>)}
+        {view === 'new' && !b?.approve_reject_only && <Editor bundle={bundle} isNew onDone={(id) => (id ? open(id) : setView('concept'))} />}
+        {view === 'concept' && (concept ? <ConceptView bundle={bundle} id={concept} onOpen={open} readOnly={!!b?.approve_reject_only} /> : <Empty>Pick a concept from the tree, search, or open the overview.</Empty>)}
         {view === 'overview' && b && (
           <div className="overview">
             <h2>{b.name}</h2>

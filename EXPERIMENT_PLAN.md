@@ -293,8 +293,14 @@ navigation from the effect of extra OKF text in the prompt. A–E are untouched.
 **Navigation labels (decided 2026-12-01, ASK_ME Q3).** **All** dev/val tasks are labelled (no subset). Two
 of the three reviewers label each task: they mark which concepts of the frozen research bundle (concept ids,
 keyed to the bundle hash) are needed to answer it. Labels are made blind to any navigation output, before
-any E+OKF run, against the frozen bundle hash. A double-labelled set, fixed before labelling starts,
-measures agreement. The queue and assignment (seed 42, load-balanced) are built in C52.
+any E+OKF run, against the frozen bundle hash. Every task is double-labelled, so agreement is computed
+over **all** tasks: there is no separate agreement subset (clarification of Q3, 2026-12-02, C52).
+Agreement unit: one (task, concept) needed/not-needed decision over the task's shown concepts plus
+any other concept either reviewer marked; Fleiss' kappa (2 ratings per unit) pooled over all tasks,
+Cohen's kappa per reviewer pair, and the mean per-task Jaccard of the two needed sets. The queue and
+assignment (seed 42, load-balanced) are built in C52 (`benchmark/nav_labels.py`, `review.py nav-*`):
+36 dev/val tasks (24 dev, 12 val; 18 Flask, 18 FastAPI), 72 labels, 24 per reviewer. How the two
+labels form the reference set for precision/recall is ASK_ME N1.
 Precision = |chosen ∩ needed| / |chosen|; recall = |chosen ∩ needed| / |needed|. Tasks with no
 needed concept are reported on their own. The label file lives with the benchmark labels: it never enters
 the bundle, and enrichment never reads it (C46 guard).

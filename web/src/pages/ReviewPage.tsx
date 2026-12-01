@@ -19,7 +19,7 @@ function Diff({ before, after }: { before: string; after: string }) {
 
 const doc = (fm: Record<string, unknown>, body: string) => `---\n${YAML.stringify(fm)}---\n\n${body}`
 
-function ProposalReview({ bundle, id }: { bundle: string; id: string }) {
+function ProposalReview({ bundle, id, reviewOnly = false }: { bundle: string; id: string; reviewOnly?: boolean }) {
   const { actor } = useIdentity()
   const qc = useQueryClient()
   const nav = useNavigate()
@@ -69,11 +69,13 @@ function ProposalReview({ bundle, id }: { bundle: string; id: string }) {
           <div className="review-actions">
             <label>Review note<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Required to reject" /></label>
             <div className="row">
-              {edit === null ? <button onClick={() => setEdit(proposed)}>Edit before approving</button> : <button onClick={() => setEdit(null)}>Discard my edits</button>}
+              {reviewOnly ? null : edit === null ? <button onClick={() => setEdit(proposed)}>Edit before approving</button> : <button onClick={() => setEdit(null)}>Discard my edits</button>}
               <button className="primary" disabled={approve.isPending} onClick={() => approve.mutate()}>{edit === null ? 'Approve' : 'Approve with my edits'}</button>
               <button className="danger" disabled={!note.trim() || reject.isPending} onClick={() => reject.mutate()}>Reject</button>
             </div>
-            <p className="fine">Approval writes the concept as <code>verified by {actor}</code>; with edits, you become its author.</p>
+            {reviewOnly
+              ? <p className="fine">Research bundle: approve as proposed or reject with a note. Edits are not allowed (ASK_ME Q5).</p>
+              : <p className="fine">Approval writes the concept as <code>verified by {actor}</code>; with edits, you become its author.</p>}
           </div>
         ) : <div className="state error">Set your reviewer id (top right) to approve or reject.</div>
       ) : (
@@ -121,6 +123,7 @@ export default function ReviewPage() {
   const bundles = useQuery({ queryKey: ['okf', 'bundles'], queryFn: api.bundles })
   const bundle = params.get('bundle') ?? bundles.data?.find((b) => b.default)?.name ?? bundles.data?.[0]?.name
   const status = params.get('status') ?? 'pending'
+  const reviewOnly = !!bundles.data?.find((b) => b.name === bundle)?.approve_reject_only
   const list = useQuery({ queryKey: ['proposals', bundle, status], queryFn: () => api.proposals(bundle!, status === 'all' ? undefined : status), enabled: !!bundle })
   const [actorFilter, setActorFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
@@ -164,7 +167,7 @@ export default function ReviewPage() {
         )}
       </aside>
       <section className="kb-main">
-        {proposalId && bundle ? <ProposalReview bundle={bundle} id={proposalId} /> : <Empty>Agent-proposed knowledge changes wait here for a person to approve, edit or reject. Nothing an agent writes reaches the bundle without approval.</Empty>}
+        {proposalId && bundle ? <ProposalReview bundle={bundle} id={proposalId} reviewOnly={reviewOnly} /> : <Empty>Agent-proposed knowledge changes wait here for a person to approve, edit or reject. Nothing an agent writes reaches the bundle without approval.</Empty>}
       </section>
     </div>
   )
