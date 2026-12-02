@@ -45,7 +45,7 @@ Every benchmark task follows a strict validation lifecycle:
 **Note 2026-11-25 (ASK_ME R5, WORK_PLAN C37).** The 44 pilot tasks with `human_approved_by: "lead_researcher"`
 were approved jointly by the three reviewers (Sanvi Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma). Their
 `human_approved_by` is **not** edited now. It is updated after the blind, independent re-review by all three
-(`docs/REVIEW_GUIDE.md`, batches `calibration-01`, `r5-independent-01`, `test-correctness-01..04`), to the
+(`docs/REVIEW_GUIDE_BENCHMARK.md`, batches `calibration-01`, `r5-independent-01`, `test-correctness-01..04`), to the
 names of the reviewers who approved each task in that re-review.
 
 ---

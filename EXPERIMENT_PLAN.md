@@ -295,11 +295,14 @@ of the three reviewers label each task: they mark which concepts of the frozen r
 keyed to the bundle hash) are needed to answer it. Labels are made blind to any navigation output, before
 any E+OKF run, against the frozen bundle hash. Every task is double-labelled, so agreement is computed
 over **all** tasks: there is no separate agreement subset (clarification of Q3, 2026-12-02, C52).
+**Labellers (clarification of Q3, 2026-12-02, C53a):** the same two reviewers label every task, Sanvi
+Bhardwaj and Avaneesh Kumar Verma (36 labels each); Aryan Gupta does not label navigation.
 Agreement unit: one (task, concept) needed/not-needed decision over the task's shown concepts plus
-any other concept either reviewer marked; Fleiss' kappa (2 ratings per unit) pooled over all tasks,
-Cohen's kappa per reviewer pair, and the mean per-task Jaccard of the two needed sets. The queue and
-assignment (seed 42, load-balanced) are built in C52 (`benchmark/nav_labels.py`, `review.py nav-*`):
-36 dev/val tasks (24 dev, 12 val; 18 Flask, 18 FastAPI), 72 labels, 24 per reviewer. The queue is
+any other concept either reviewer marked; the headline is **Cohen's kappa over all tasks** (one fixed
+pair of raters), with Fleiss' kappa and the mean per-task Jaccard of the two needed sets alongside. The
+queue was built in C52/C53 (`benchmark/nav_labels.py`, `review.py nav-*`; 36 dev/val tasks: 24 dev,
+12 val; 18 Flask, 18 FastAPI; 72 labels) with a seed-42 assignment over three reviewers, and reassigned
+to the fixed pair before any label (C53a; the old assignment is kept in the queue file). The queue is
 extendable: a new task approved into dev/val later (WORK_PLAN C30) is added with `review.py nav-extend`
 against the same bundle hash, and labelled before any E+OKF run. **Reference set (ASK_ME N1, decided
 2026-12-02):** the union of the two labels is the primary "needed" set, the intersection is a
@@ -367,8 +370,11 @@ Dev/val results are exploratory. RQ9 is reported as an added question, apart fro
      task. Long runs follow the existing rule (log temperatures; above 90 °C, cool to 65 °C and repeat).
 5. **The same people review, label and rate.** The navigation labels and the enrichment approvals would be
    done by the benchmark reviewers, one of whom developed the system and one of whom is the supervisor
-   (ASK_ME R3 disclosure). Mitigations: labelling blind to navigation output, approve/reject only (no edits),
-   and the audit trail recording every reviewer.
+   (ASK_ME R3 disclosure). The navigation labels are made by Sanvi Bhardwaj and Avaneesh Kumar Verma on every
+   task (C53a), so **one of the two labellers is the system's developer** (disclosed in the paper). Mitigations:
+   labelling blind to navigation and other system output, before any E+OKF run, against the frozen bundle;
+   neither labeller sees the other's labels; approve/reject only (no edits); and the audit trail recording
+   every reviewer.
 6. **More context, not better knowledge.** E+OKF adds prompt tokens. A quality change may come from more
    context, not from OKF's structure or navigation. Tokens are reported, but this is not controlled. A
    control would separate it: E+OKF with navigation switched off, i.e. search plus one link hop, the

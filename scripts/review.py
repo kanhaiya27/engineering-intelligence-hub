@@ -1,5 +1,5 @@
 """
-Review queue command line (docs/REVIEW_GUIDE.md).
+Review queue command line (docs/REVIEW_GUIDE_BENCHMARK.md; navigation labels: docs/REVIEW_GUIDE.md).
 
 Reviewer commands (one command per decision):
   python scripts/review.py next    --reviewer Sanvi              show your next item, start its timer
@@ -21,6 +21,9 @@ Navigation labels (RQ9, WORK_PLAN C52; docs/REVIEW_GUIDE.md):
   python scripts/review.py nav-build [--dry-run]                 lead: queue ALL dev/val tasks, once
   python scripts/review.py nav-extend [--dry-run]                lead: add tasks approved into dev/val later
   python scripts/review.py nav-refresh [--dry-run]               lead: take an applied audit fix into the queue
+  python scripts/review.py nav-progress --reviewer Sanvi        your own progress (counts only)
+  python scripts/review.py nav-reassign --reviewers A,B --decided-by .. --reason .. [--dry-run]
+                                                                 lead: same two reviewers on every task (before any label)
   python scripts/review.py nav-report | nav-kappa | nav-reference
         lead: progress + coverage / agreement (all tasks) / union + intersection reference sets
 """
@@ -149,6 +152,13 @@ def main(argv=None) -> int:
     ne.add_argument("--dry-run", action="store_true", help="print what would be added, write nothing")
     nr = sub.add_parser("nav-refresh")
     nr.add_argument("--dry-run", action="store_true", help="list changed unlabelled tasks, write nothing")
+    np_ = sub.add_parser("nav-progress", help="your own navigation-label progress (counts only)")
+    np_.add_argument("--reviewer", required=True)
+    na = sub.add_parser("nav-reassign", help="lead: the same two reviewers on every task, only before any label")
+    na.add_argument("--reviewers", required=True, help="comma list of exactly two reviewers")
+    na.add_argument("--decided-by", required=True)
+    na.add_argument("--reason", required=True)
+    na.add_argument("--dry-run", action="store_true")
     sub.add_parser("nav-report")
     sub.add_parser("nav-kappa")
     sub.add_parser("nav-reference")
@@ -274,6 +284,20 @@ def main(argv=None) -> int:
                 print("labels per reviewer after:", dict(Counter(r for t in ext.tasks for r in t.assigned_to)))
                 if not args.dry_run:
                     print(f"Wrote {ns.save_extension(ext)}")
+            elif args.cmd == "nav-progress":
+                q = ns.check_bundle()      # refuses if the bundle on disk is not the frozen one
+                me = ns.my_progress(args.reviewer)
+                print(f"Bundle OK: {q.bundle} @ {q.bundle_sha256[:15]}...")
+                print(f"{me['reviewer']}: {me['done']} of {me['assigned']} tasks labelled "
+                      f"({me['minutes']} min). Open now: {me['open_now']}. On hold: {me['on_hold']}.")
+            elif args.cmd == "nav-reassign":
+                q2 = ns.reassign([r for r in args.reviewers.split(",") if r.strip()], args.decided_by, args.reason,
+                                 dry_run=args.dry_run)
+                print(f"{len(q2.tasks)} tasks, each labelled by {' and '.join(q2.reviewers)} "
+                      f"({len(q2.tasks) * q2.reviewers_per_task} labels); headline agreement {q2.agreement_statistic}; "
+                      f"bundle {q2.bundle} @ {q2.bundle_sha256}")
+                print("per reviewer:", dict(Counter(r for t in q2.tasks for r in t.assigned_to)))
+                print("Dry run: nothing written." if args.dry_run else f"Wrote {ns.queue_path}")
             elif args.cmd == "nav-report":
                 rep = ns.progress()
                 tasks, split_of = dev_val()
