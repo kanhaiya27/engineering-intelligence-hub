@@ -97,50 +97,54 @@ git pull
 python scripts\review.py nav-next --reviewer Sanvi
 ```
 
-It shows, for example:
+It shows something like this. **This example is made up: it is not a real task, and the ids
+`eih-phase1-example-000`, `code/example/a.py` and `code/example/b.py` do not exist.** Your screen shows a
+real task with real ids.
 
 ```
-NAVIGATION LABEL eih-phase1-code-011   split val   labelled by 2 people, independently (blind)
+NAVIGATION LABEL eih-phase1-example-000   split dev   labelled by 2 people, independently (blind)
 bundle eih_research @ sha256:3e63221fe58119c9dd6c298f3ebfcbf3fa8cc18b6b869b1a3a93811139a02bcc
-repository pallets/flask   stage=architecture  type=code_explanation
+repository example/example   stage=development  type=code_explanation
 QUESTION
-Explain how the RequestContext.push() and pop() methods work in Flask's ctx.py.
+(the question)
 REFERENCE ANSWER
-In `src/flask/ctx.py`, `RequestContext.push()` pushes the request context ...
+(the correct answer)
 THE TASK CITES
-  - src/flask/ctx.py L367-L394
-CONCEPTS OF pallets/flask IN THE BUNDLE (25; ...)
-  code/flask/src/flask/app.py   - ...
-  code/flask/src/flask/ctx.py   - ...
+  - (file and lines the answer comes from)
+CONCEPTS OF example/example IN THE BUNDLE (...)
+  code/example/a.py   - (one-line description)
+  code/example/b.py   - (one-line description)
   ...
-  repositories/flask   - ...
+  repositories/example   - (one-line description)
 ```
 
 Each line under CONCEPTS is one file of the project ("concept"), with a short description.
 
-**Step 3. Read the concepts you are unsure about.** Add `.md` to the concept id and change `/` to `\`:
+**Step 3. Read the concepts you are unsure about.** Add `.md` to the concept id and change `/` to `\`.
+For the made-up concept `code/example/a.py` that would be:
 
 ```
-notepad okf_bundles\eih_research\code\flask\src\flask\ctx.py.md
+notepad okf_bundles\eih_research\code\example\a.py.md
 ```
 
 **Step 4. Record your label** for that task. Copy the concept ids **exactly** as listed, separated by
-commas, **no spaces**:
+commas, **no spaces**. With the made-up example above:
 
 ```
-python scripts\review.py nav-label eih-phase1-code-011 --reviewer Sanvi --concepts code/flask/src/flask/ctx.py,code/flask/src/flask/globals.py
+python scripts\review.py nav-label eih-phase1-example-000 --reviewer Sanvi --concepts code/example/a.py,code/example/b.py
 ```
 
-> The concepts in this example only show **how to type** the command. They are not the answer for
-> this task. Decide your own.
+> **Not a real task.** `eih-phase1-example-000`, `code/example/a.py` and `code/example/b.py` only show
+> **how to type** the command; typed as they are, the tool refuses them. Use the task id and concept ids
+> that `nav-next` shows you, and decide the concepts yourself.
 
-If really no concept helps, use `--none` and say why:
+If really no concept helps, use `--none` and say why (again with the made-up task id):
 
 ```
-python scripts\review.py nav-label eih-phase1-code-011 --reviewer Sanvi --none --note "the answer is general Python, no project file needed"
+python scripts\review.py nav-label eih-phase1-example-000 --reviewer Sanvi --none --note "why no concept helps"
 ```
 
-It answers `Recorded: Sanvi Bhardwaj labelled eih-phase1-code-011 (...)`. Then go back to Step 2.
+It answers `Recorded: Sanvi Bhardwaj labelled <task id> (...)`. Then go back to Step 2.
 When it says `No navigation labels left for you.`, you are done for now (the rest are on hold).
 
 **Step 5. Check your own progress** at any time:
