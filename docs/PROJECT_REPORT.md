@@ -734,6 +734,14 @@ neither is independent of the project. The 44 pilot tasks recorded as approved b
 comes only from a later blind re-review in which each of the three decides on every task alone
 (agreement reported as Fleiss' kappa over 3 raters).
 
+**Navigation labels for RQ9 (disclosed 2026-12-02, WORK_PLAN C53a).** The concepts needed for each
+dev/val task, the reference for navigation precision and recall, are labelled by two people,
+Sanvi Bhardwaj and Avaneesh Kumar Verma, each labelling every task independently (agreement: Cohen's
+kappa over all tasks). **One of the two labellers, Avaneesh Kumar Verma, is the system's developer.**
+He labels blind to system output: the labels are made against the frozen producer-only bundle
+before any E+OKF run, and the labelling tool never shows navigation output or the other labeller's
+labels. Aryan Gupta (the supervisor) does not label navigation.
+
 **Blind-rating key (disclosed 2026-11-28, WORK_PLAN C42, C43).** The key that maps the 40 blind
 answers used to choose the correctness measure to their systems was lost in a disk failure. It was
 rebuilt by re-sampling with the same seed (42), and its sha256 matched the checksum committed before

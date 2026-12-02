@@ -18,10 +18,12 @@ Rules enforced here, not by convention:
     while the fix (`<task_id>-fix-*` in the review queue) is not yet decided, and after an approved fix
     until the queue carries the fixed text (`nav-refresh`, allowed only while the task has no label).
     A rejected fix releases the hold;
-  * ALL dev/val tasks are in the queue (no subset) and each gets exactly two labels, from two
-    different reviewers of the three (seed 42, load-balanced over reviewer pairs). The agreement
-    set is the whole queue: kappa is computed over all tasks, never a separate subset (Q3, strict
-    reading of "two reviewers per task, all tasks");
+  * ALL dev/val tasks are in the queue (no subset) and each gets exactly two labels from two
+    different reviewers. Built (C52/C53) with two of three reviewers per task (seed 42, load-balanced
+    over pairs); reassigned before any label (C53a, `nav-reassign`) so that the SAME two reviewers
+    label every task (Sanvi Bhardwaj and Avaneesh Kumar Verma). The agreement set is the whole
+    queue: kappa is computed over all tasks, never a separate subset (Q3, strict reading of "two
+    reviewers per task, all tasks"); with one fixed pair the headline is Cohen's kappa;
   * reviewers see the task and the bundle's concepts (ids, titles, descriptions, files), never
     navigation output: nothing here imports or calls the navigator;
   * a label is tied to the bundle hash the queue was built against. A label made against another
@@ -51,6 +53,7 @@ SEED = 42
 REVIEWERS_PER_TASK = 2
 LABEL_SPLITS = ("dev", "val")
 NEEDED, NOT_NEEDED = "needed", "not_needed"
+AGREEMENT_STATISTICS = ("fleiss_kappa", "cohen_kappa")
 PRODUCER_PREFIX = "eih_okf_producer/"
 
 
@@ -105,6 +108,12 @@ class NavQueue(BaseModel):
     reviewers_per_task: int = REVIEWERS_PER_TASK
     agreement_scope: str = Field(default="all_tasks",
                                  description="kappa over every task in the queue; no separate agreement subset")
+    agreement_statistic: str = Field(default="fleiss_kappa",
+                                     description="headline kappa: fleiss_kappa (pairs vary by task) | cohen_kappa "
+                                                 "(the same two reviewers label every task, C53a)")
+    reassignments: List[dict] = Field(default_factory=list,
+                                      description="changes of who labels, made before any label: when, by whom, "
+                                                  "why, and the previous assignment of every task")
     tasks: List[NavTask]
 
     @model_validator(mode="after")
@@ -119,6 +128,12 @@ class NavQueue(BaseModel):
             raise ValueError(f"tasks assigned to people not in the roster: {sorted(stray)}")
         if self.agreement_scope != "all_tasks":
             raise ValueError("agreement is computed over all tasks (ASK_ME Q3 clarification, C52)")
+        if self.agreement_statistic not in AGREEMENT_STATISTICS:
+            raise ValueError(f"agreement_statistic must be one of {AGREEMENT_STATISTICS}")
+        if self.agreement_statistic == "cohen_kappa":
+            pair = sorted(self.reviewers)
+            if len(pair) != REVIEWERS_PER_TASK or any(sorted(t.assigned_to) != pair for t in self.tasks):
+                raise ValueError("cohen_kappa needs the same two reviewers on every task")
         return self
 
     def task(self, task_id: str) -> NavTask:
@@ -306,6 +321,29 @@ def extend_queue(q: NavQueue, bundle_root: Path, tasks: Sequence[dict], split_of
     return q.model_copy(update={"tasks": list(q.tasks) + added}), new_ids
 
 
+def reassign_all(q: NavQueue, reviewers: Sequence[str], decided_by: str, reason: str,
+                 now: Optional[datetime] = None) -> NavQueue:
+    """The same two reviewers on every task (C53a). Tasks, their text, candidates and the bundle hash stay.
+
+    Only the roster, each task's `assigned_to` and the headline statistic (Cohen's kappa, one fixed pair)
+    change; the previous assignment is kept in `reassignments`. The caller checks that no label exists.
+    """
+    pair = sorted(set(reviewers))
+    if len(pair) != REVIEWERS_PER_TASK:
+        raise NavLabelError(f"name exactly {REVIEWERS_PER_TASK} different reviewers, got {pair}")
+    if not reason.strip() or not decided_by.strip():
+        raise NavLabelError("a reassignment needs --decided-by and --reason")
+    record = {"at": (now or datetime.now(timezone.utc)).isoformat(), "decided_by": decided_by, "reason": reason,
+              "from_reviewers": list(q.reviewers), "to_reviewers": pair,
+              "from_agreement_statistic": q.agreement_statistic, "to_agreement_statistic": "cohen_kappa",
+              "previous_assignment": {t.task_id: list(t.assigned_to) for t in q.tasks}}
+    data = q.model_dump()
+    data.update(reviewers=pair, agreement_statistic="cohen_kappa", reassignments=list(q.reassignments) + [record])
+    for t in data["tasks"]:
+        t["assigned_to"] = list(pair)
+    return NavQueue.model_validate(data)
+
+
 def coverage(q: NavQueue, tasks: Sequence[dict], split_of: Dict[str, str]) -> Dict[str, List[str]]:
     """Dev/val tasks missing from the queue, queued tasks no longer dev/val, queued tasks whose text changed."""
     recs = _dev_val_records(tasks, split_of)
@@ -403,13 +441,30 @@ class NavLabelStore:
         """Write an extended queue: every queued task, its reviewers and the bundle hash must be unchanged."""
         old = self.queue()
         keep = {k: getattr(old, k) for k in ("queue_id", "created_at", "bundle", "bundle_sha256", "concept_count",
-                                              "seed", "reviewers", "reviewers_per_task", "agreement_scope")}
+                                              "seed", "reviewers", "reviewers_per_task", "agreement_scope",
+                                              "agreement_statistic", "reassignments")}
         if any(getattr(extended, k) != v for k, v in keep.items()):
             raise NavLabelError("an extension may only add tasks; the queue header changed")
         if [t.model_dump() for t in extended.tasks[:len(old.tasks)]] != [t.model_dump() for t in old.tasks]:
             raise NavLabelError("an extension may only add tasks; a queued task or its reviewers changed")
         self.queue_path.write_text(extended.model_dump_json(indent=2) + "\n", encoding="utf-8")
         return self.queue_path
+
+    def reassign(self, reviewers: Sequence[str], decided_by: str, reason: str, dry_run: bool = False,
+                 now: Optional[datetime] = None) -> NavQueue:
+        """Give every task to the same two reviewers (C53a). Refused once any label exists (against any
+        hash), or if the bundle on disk no longer has the queue's hash. Holds are not touched: they come
+        from the review batches, not from the assignment."""
+        q = self.check_bundle()
+        existing = self.labels()
+        if existing:
+            raise NavLabelError(f"{len(existing)} label(s) already recorded; reassignment is allowed only "
+                                "before any label")
+        names = [self.review.resolve_reviewer(r) for r in reviewers]
+        q2 = reassign_all(q, names, decided_by, reason, now=now)
+        if not dry_run:
+            self.queue_path.write_text(q2.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        return q2
 
     def current_bundle_sha(self, q: NavQueue) -> str:
         from knowledge.okf.bundle import OKFBundle
@@ -583,12 +638,27 @@ class NavLabelStore:
         }
 
 
+    def my_progress(self, reviewer: str) -> Dict[str, object]:
+        """One reviewer's own progress (counts only), never anyone else's labels."""
+        reviewer = self.review.resolve_reviewer(reviewer)
+        q = self.queue()
+        cur = self.current_labels(q)
+        held = self.holds(q)
+        mine = [t.task_id for t in q.tasks if reviewer in t.assigned_to]
+        done = [tid for tid in mine if reviewer in cur.get(tid, {})]
+        todo = [tid for tid in mine if tid not in done]
+        return {"reviewer": reviewer, "assigned": len(mine), "done": len(done),
+                "open_now": sum(1 for t in todo if t not in held), "on_hold": sum(1 for t in todo if t in held),
+                "minutes": round(sum(cur[tid][reviewer].minutes_spent for tid in done), 1)}
+
+
 def agreement(store: NavLabelStore) -> Dict[str, object]:
     """Agreement over ALL tasks of the queue (no subset). Shown only once every task has both labels.
 
     Unit: one (task, concept) decision, needed / not needed, over the task's shown candidates plus any
-    other concept either reviewer marked. Headline: Fleiss' kappa with 2 ratings per unit, pooled over
-    all tasks (each task's pair of reviewers may differ; Fleiss allows that). Also Cohen's kappa per
+    other concept either reviewer marked. Headline (`q.agreement_statistic`): Cohen's kappa over all
+    units of all tasks when the same two reviewers label every task (C53a); otherwise Fleiss' kappa
+    with 2 ratings per unit, pooled over all tasks (pairs may differ; Fleiss allows that). Also Cohen's kappa per
     reviewer pair (over the tasks that pair labelled), mean per-task Jaccard of the two needed sets
     (both empty = 1), and agreement on "no concept needed".
     """
@@ -612,6 +682,7 @@ def agreement(store: NavLabelStore) -> Dict[str, object]:
         jaccard.append(1.0 if not (a | b) else len(a & b) / len(a | b))
         none_agree += cur[t.task_id][r1].none_needed == cur[t.task_id][r2].none_needed
     fk = fleiss_kappa(units)
+    ck = cohen_kappa([u[0] for u in units], [u[1] for u in units]) if q.agreement_statistic == "cohen_kappa" else None
     pairs = {}
     for (r1, r2), (xs, ys) in sorted(per_pair.items()):
         k = cohen_kappa(xs, ys)
@@ -619,7 +690,9 @@ def agreement(store: NavLabelStore) -> Dict[str, object]:
                                   "units": len(xs), "kappa": None if k is None else round(k, 3)}
     return {
         "bundle": q.bundle, "bundle_sha256": q.bundle_sha256, "scope": "all tasks", "tasks": len(q.tasks),
-        "units": len(units), "fleiss_kappa": None if fk is None else round(fk, 3),
+        "units": len(units), "headline": q.agreement_statistic,
+        "cohen_kappa": None if ck is None else round(ck, 3),
+        "fleiss_kappa": None if fk is None else round(fk, 3),
         "pairwise_cohen_kappa": pairs,
         "mean_jaccard": round(sum(jaccard) / len(jaccard), 3),
         "none_needed_agreement": f"{none_agree}/{len(q.tasks)}",

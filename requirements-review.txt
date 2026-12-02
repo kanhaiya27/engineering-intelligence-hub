@@ -1,0 +1,9 @@
+# Minimal install for reviewers and labellers (scripts/review.py: benchmark review, navigation labels,
+# blind rating). Checked in a fresh Python 3.11 venv on 2026-12-02 (WORK_PLAN C53a, docs/REVIEW_GUIDE.md).
+# The full system needs requirements.txt instead.
+pydantic>=2.6.0
+pydantic-settings>=2.2.0
+pyyaml>=6.0.1
+python-dotenv>=1.0.0
+loguru>=0.7.2
+psutil>=5.9.8

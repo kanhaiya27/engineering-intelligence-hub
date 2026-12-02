@@ -8,6 +8,64 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-02 (night) — C53a: navigation labels by Sanvi and Avaneesh on every task; plain Windows guide · branch `chore/nav-labels-two-reviewers`
+
+From up-to-date master `c987c3e` (PR #31 merged). No enrichment or experiment run, no label recorded.
+
+**Done**
+- **Checked first:** 0 of 72 labels recorded (`nav-report`), no `nav_labels/labels/` folder, no timers.
+- **Reassigned** with the new `review.py nav-reassign --reviewers Sanvi,Avaneesh` (refused once any label exists
+  or the bundle hash changed):
+  - all 36 tasks are labelled by Sanvi Bhardwaj and Avaneesh Kumar Verma (36 each, 72 in total);
+  - Aryan Gupta does not label (he has been informed);
+  - the queue records `agreement_statistic: cohen_kappa` and keeps the previous seed-42 assignment of every task in
+    `reassignments`.
+- **Agreement:** `nav-kappa` now leads with Cohen's kappa over all tasks; Fleiss' kappa and Jaccard are printed alongside.
+- **Unchanged (compared before/after):** queue id and build time; bundle sha256:3e63221f… / 542 concepts; task text,
+  candidates and task hashes; holds (the same 20 ids); labellable now (the same 16 ids, 16 for each labeller).
+- **Recorded** as a clarification of Q3 in ASK_ME and WORK_PLAN C53a (+ §3 row 10b).
+- **Paper disclosure** (`PROJECT_REPORT.md` §12, `EXPERIMENT_PLAN.md` threat 5): one labeller is the system's developer
+  and labels blind to system output.
+- **New `review.py nav-progress --reviewer <name>`:** shows your own counts only, and checks the bundle hash.
+- **`docs/REVIEW_GUIDE.md` rewritten** as a step-by-step for Windows cmd for non-developers:
+  - setup, nav-next / nav-label with an example, progress, backup, hand-back (git branch or file), blindness rules,
+    troubleshooting;
+  - the old benchmark-checking and M1-rating guide was moved unchanged to `docs/REVIEW_GUIDE_BENCHMARK.md`
+    (references updated).
+- **New `requirements-review.txt`** (pydantic, pydantic-settings, pyyaml, python-dotenv, loguru, psutil). A fresh
+  venv first failed on `loguru`, then `psutil`, so both were added.
+- **Bundle hand-over copy:** `C:\EIH_share\eih_research_3e63221f.zip` (561,326 bytes, file sha256 33cfb4da…). The
+  bundle is gitignored and had no other copy.
+- **Guide checked end to end in `cmd.exe`** on a throwaway fresh clone (Python 3.11.9, new `.venv`,
+  `requirements-review.txt`, `tar -xf` of the zip):
+  - `nav-progress` gave "Bundle OK", 0 of 36, open 16, on hold 20; `nav-next` showed eih-phase1-code-011;
+  - `nav-label` recorded, after which progress showed 1 of 36 and open 15;
+  - a held task was refused; Aryan got "No navigation labels left";
+  - the label file is not gitignored;
+  - the clone was then deleted (its throwaway label with it).
+
+**Tests**: `python -m pytest` **669 passed, 0 failed** (1 warning: the existing statsmodels ConvergenceWarning; 22 min
+22 s; main checkout's `.env` exported, Docker Qdrant/Neo4j and Ollama 0.35.1 up). 3 new tests in `test_nav_labels.py`:
+- reassignment keeps everything but the reviewers (holds included);
+- reassignment is refused after a label or with a wrong roster;
+- Cohen headline over all tasks.
+
+After the suite the queue was unchanged: 0/36, 16 open, 20 held.
+
+**Next**:
+- merge this PR;
+- give Sanvi GitHub access and the zip;
+- both label the 16 open tasks (`docs/REVIEW_GUIDE.md`);
+- audit fixes for the 20 held tasks reviewed → applied → `nav-refresh`;
+- labels handed over only when both have finished all 36.
+
+**Blocked**:
+- the 20 held tasks wait for `audit-fixes-01`;
+- until this PR is merged, master still has the old three-reviewer queue, so labelling starts after the merge;
+- still open: the stale uncommitted `reviewers.yaml` in the main checkout.
+
+---
+
 ## 2026-12-02 (late) — C53: research bundle frozen, navigation-label queue built · branch `chore/freeze-research-bundle`
 
 PR 4 (C52) was merged as #30; this branch starts from master `3442d75`. No enrichment or experiment run, no label

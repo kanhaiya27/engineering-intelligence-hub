@@ -430,3 +430,69 @@ def test_rejected_fix_releases_the_hold_and_labelled_tasks_are_never_refreshed(e
     tasks = [{**x, "query": "Changed?"} if x["task_id"] == u.task_id else x for x in tasks]
     with pytest.raises(NavLabelError, match="changed after being labelled"):
         store.refresh(tasks, split_of)
+
+
+# --- C53a: the same two reviewers on every task, Cohen's kappa over all tasks -----------------
+
+PAIR = ["Avaneesh Kumar Verma", "Sanvi Bhardwaj"]
+
+
+def test_reassign_gives_every_task_the_same_two_reviewers_and_keeps_everything_else(env):
+    from scripts import review as cli
+
+    store, _, _ = env
+    q = _queue(env)
+    _fix(store, q.tasks[0])
+    holds_before = store.holds()
+    before = store.queue_path.read_text(encoding="utf-8")
+    assert cli.main(["--root", str(store.root), "nav-reassign", "--reviewers", "Sanvi,Avaneesh",
+                     "--decided-by", "Avaneesh Kumar Verma", "--reason", "Aryan does not label", "--dry-run"]) == 0
+    assert store.queue_path.read_text(encoding="utf-8") == before                  # dry run wrote nothing
+    q2 = store.reassign(["Sanvi", "Avaneesh"], "Avaneesh Kumar Verma", "Aryan Gupta does not label", now=T0)
+    assert store.queue() == q2
+    assert q2.reviewers == PAIR and all(t.assigned_to == PAIR for t in q2.tasks)
+    assert q2.agreement_statistic == "cohen_kappa" and q2.agreement_scope == "all_tasks"
+    assert (q2.bundle_sha256, q2.concept_count, q2.queue_id, q2.created_at, q2.seed) == \
+           (q.bundle_sha256, q.concept_count, q.queue_id, q.created_at, q.seed)
+    strip = lambda t: {k: v for k, v in t.model_dump().items() if k != "assigned_to"}
+    assert [strip(t) for t in q2.tasks] == [strip(t) for t in q.tasks]               # tasks, text, candidates
+    rec = q2.reassignments[-1]
+    assert rec["previous_assignment"] == {t.task_id: t.assigned_to for t in q.tasks}
+    assert rec["from_reviewers"] == q.reviewers and rec["to_reviewers"] == PAIR
+    assert store.holds() == holds_before                                             # holds unchanged
+    assert store.my_progress("Sanvi") == {"reviewer": "Sanvi Bhardwaj", "assigned": 6, "done": 0, "open_now": 5,
+                                          "on_hold": 1, "minutes": 0}
+    assert store.my_progress("Aryan")["assigned"] == 0
+    t = q2.tasks[1]
+    with pytest.raises(NavLabelError, match="assigned to"):
+        store.label(t.task_id, "Aryan Gupta", [t.candidates[0]], q2.bundle_sha256, minutes=1)
+
+
+def test_reassign_refused_once_a_label_exists_or_with_a_wrong_roster(env):
+    store, _, _ = env
+    q = _queue(env)
+    with pytest.raises(NavLabelError, match="exactly 2"):
+        store.reassign(["Sanvi"], "Avaneesh Kumar Verma", "x")
+    with pytest.raises(NavLabelError, match="--reason"):
+        store.reassign(["Sanvi", "Avaneesh"], "Avaneesh Kumar Verma", " ")
+    t = q.tasks[0]
+    store.label(t.task_id, t.assigned_to[0], [t.candidates[0]], q.bundle_sha256, minutes=1)
+    with pytest.raises(NavLabelError, match="before any label"):
+        store.reassign(["Sanvi", "Avaneesh"], "Avaneesh Kumar Verma", "x")
+    assert store.queue() == q
+
+
+def test_cohen_kappa_is_the_headline_over_all_tasks_after_reassignment(env):
+    store, _, _ = env
+    _queue(env)
+    q = store.reassign(["Sanvi", "Avaneesh"], "Avaneesh Kumar Verma", "two fixed reviewers", now=T0)
+    with pytest.raises(ValueError, match="same two reviewers"):
+        NavQueue.model_validate({**q.model_dump(), "reviewers": sorted(ROSTER), "tasks": [{
+            **q.tasks[0].model_dump(), "assigned_to": ["Aryan Gupta", "Sanvi Bhardwaj"]}] + [
+            t.model_dump() for t in q.tasks[1:]]})
+    _label_all(store, q, lambda t, r: [t.candidates[0]] if r == PAIR[0] or t.task_id != "t0" else [t.candidates[-1]])
+    rep = agreement(store)
+    assert rep["headline"] == "cohen_kappa" and rep["tasks"] == 6
+    pair = rep["pairwise_cohen_kappa"]
+    assert list(pair) == ["Avaneesh Kumar Verma vs Sanvi Bhardwaj"] and pair[list(pair)[0]]["tasks"] == 6
+    assert rep["cohen_kappa"] == pair[list(pair)[0]]["kappa"] and 0 < rep["cohen_kappa"] < 1

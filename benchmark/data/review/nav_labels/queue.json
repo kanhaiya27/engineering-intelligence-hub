@@ -6,12 +6,176 @@
   "concept_count": 542,
   "seed": 42,
   "reviewers": [
-    "Aryan Gupta",
     "Avaneesh Kumar Verma",
     "Sanvi Bhardwaj"
   ],
   "reviewers_per_task": 2,
   "agreement_scope": "all_tasks",
+  "agreement_statistic": "cohen_kappa",
+  "reassignments": [
+    {
+      "at": "2026-12-02T08:47:45.072103+00:00",
+      "decided_by": "Avaneesh Kumar Verma",
+      "reason": "Aryan Gupta does not label (he has been informed); Sanvi Bhardwaj and Avaneesh Kumar Verma label all tasks; clarification of ASK_ME Q3, WORK_PLAN C53a",
+      "from_reviewers": [
+        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
+      ],
+      "to_reviewers": [
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
+      ],
+      "from_agreement_statistic": "fleiss_kappa",
+      "to_agreement_statistic": "cohen_kappa",
+      "previous_assignment": {
+        "eih-phase1-code-011": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-code-014": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-code-015": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-code-016": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-code-017": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-code-018": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-dev-021": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-dev-023": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-dev-025": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-dev-026": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-dev-028": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-dev-030": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-ops-051": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-ops-052": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-ops-053": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-ops-054": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-ops-058": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-ops-059": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-req-002": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-req-003": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-req-005": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-req-008": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-req-009": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-req-010": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-rev-043": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-rev-044": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-rev-045": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-rev-046": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-rev-047": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-rev-048": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-test-032": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-test-033": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-test-034": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-test-035": [
+          "Avaneesh Kumar Verma",
+          "Sanvi Bhardwaj"
+        ],
+        "eih-phase1-test-037": [
+          "Aryan Gupta",
+          "Avaneesh Kumar Verma"
+        ],
+        "eih-phase1-test-038": [
+          "Aryan Gupta",
+          "Sanvi Bhardwaj"
+        ]
+      }
+    }
+  ],
   "tasks": [
     {
       "task_id": "eih-phase1-code-011",
@@ -53,7 +217,7 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -168,8 +332,8 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:447dcd096b7c5564297a4958e2a099589a80a6c639e8a3defe374d82ac2a1702",
@@ -282,8 +446,8 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:58b7cacd566ea668a0edb84a217b8b4721103b84a863a53680ec051cecb873e2",
@@ -350,7 +514,7 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -396,8 +560,8 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:a9b88dab6c5d3e4c33a1be91cd303dfb7225610583cda4b7ab1d61cb410396f6",
@@ -442,7 +606,7 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -489,7 +653,7 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -557,8 +721,8 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:8c8453ef6fea07e382c263d2579e7a68e941663aa49f45affa31ee8950943cc8",
@@ -625,7 +789,7 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -693,8 +857,8 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:37dde6e22c0efdef3f327e70fad74faf372846a8050b204fc1e5cc2c8c488591",
@@ -923,7 +1087,7 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -1037,8 +1201,8 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:9429c3427a965d73f7264fa81c08410338116e2f33c3eab107eb9f6dba32dab9",
@@ -1105,7 +1269,7 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -1154,7 +1318,7 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -1200,8 +1364,8 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:d82a8b563105e380f5836c014ad814b34af7e97de543b1493765babc063b6372",
@@ -1268,8 +1432,8 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:ff7b7fe9f42060eceb15f77faf0d38e988201db2bbd7e249778dcdc8a2c924ca",
@@ -1315,7 +1479,7 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -1383,7 +1547,7 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -1546,8 +1710,8 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:17175fe497a39fe0b4f614a8dee90b14f5085c5651a650b12b3aff5dd1aa8d16",
@@ -1614,8 +1778,8 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:2d5cf2e646324169d13e9f795d2a8c1ca05cc1399ef750d963bdcf01dd90edc7",
@@ -1729,7 +1893,7 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
@@ -1798,8 +1962,8 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:6ef3c2ab1f3055c47957da0118762b8c9a3c793a98bb42b875aaa3641ee7c419",
@@ -2008,8 +2172,8 @@
         "repositories/flask"
       ],
       "assigned_to": [
-        "Aryan Gupta",
-        "Avaneesh Kumar Verma"
+        "Avaneesh Kumar Verma",
+        "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
       "task_sha256": "sha256:655bfe8ae5272da4172b85c5ce2a93c0dea7a30f2e1af14317b1beb74bf4901f",
@@ -2076,7 +2240,7 @@
         "repositories/fastapi"
       ],
       "assigned_to": [
-        "Aryan Gupta",
+        "Avaneesh Kumar Verma",
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",

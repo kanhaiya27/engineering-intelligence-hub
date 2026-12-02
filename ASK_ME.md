@@ -75,6 +75,14 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
       labels from two of the three reviewers (seed 42, load-balanced: 24 labels per reviewer, 12 tasks
       per pair). Because every task is double-labelled, the double-labelled set **is all tasks**:
       agreement (kappa) is computed over all tasks, and there is no separate agreement subset.
+    - **Clarification (2026-12-02, WORK_PLAN C53a; decided by Avaneesh Kumar Verma, not a new decision):**
+      "two of the three reviewers" means **the same two for every task**: **Sanvi Bhardwaj and Avaneesh
+      Kumar Verma** label all 36 tasks (36 labels each, 72 in total). **Aryan Gupta does not label**
+      navigation, and he has been informed. Agreement is **Cohen's kappa over all tasks** (one fixed pair
+      of raters), still with no separate subset. The queue was reassigned before any label existed (0
+      labels recorded, checked first). The bundle hash (sha256:3e63221f…) and the 20 holds are unchanged.
+      Disclosed in the paper: one labeller is the system's developer and labels blind to system output
+      (`docs/PROJECT_REPORT.md` §12).
   - [x] **Q4 = (b)**: the research bundle is built from wave-1 code only. The app keeps the full bundle.
   - [x] **Q5 = yes**: enrichment review for research is approve/reject only, with no reviewer edits.
   - [x] **Q6 = yes**: fix the token budget and the citation width before any real enrichment run.
@@ -97,7 +105,7 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
   - [x] **K2**: the key holder is **Abdon William Luiz**, who is not a rater and not on the team. The raters stay
     Avaneesh Kumar Verma, Sanvi Bhardwaj and Aryan Gupta. Hand-off: the key file goes to the key holder,
     every local copy is deleted, and the key holder runs `review.py verify-key` once
-    (`docs/M1_PROTOCOL.md`, `docs/REVIEW_GUIDE.md`).
+    (`docs/M1_PROTOCOL.md`, `docs/REVIEW_GUIDE_BENCHMARK.md`).
 
 - 2026-11-25 (team answers to all open items): decided by CODE RAD for the team, with Avaneesh.
   - [x] **G1**: closed by C31.
@@ -107,7 +115,7 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
     correctness pass first. No extra reviewer hours (C36). With 3 reviewers instead of 4 the review
     takes longer. At 3 × ~25 reviews/day (~75/day), R1's ~1,000 reviews take about 13–14 working
     days instead of ~10 (ESTIMATED). With R5 and F2 added (~1,250 reviews) it is about 17 working
-    days (ESTIMATED; `docs/REVIEW_GUIDE.md`).
+    days (ESTIMATED; `docs/REVIEW_GUIDE_BENCHMARK.md`).
   - [x] **R3**: the reviewers are **Sanvi Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma**. Aayan and
     Radhesh are removed (C36). **Disclosure for the paper:** one of the three benchmark reviewers,
     Aryan Gupta, is the project's supervisor (Mr. Aryan Gupta, UPES, the project guide), and Avaneesh
@@ -123,7 +131,7 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
     over 3 raters. `human_approved_by` is updated only after the re-review (C37). Queue:
     `calibration-01` (10), `r5-independent-01` (10), `test-correctness-01..04` (24; see C37 for the
     third test-task review).
-  - [x] **L2**: the drafted-task approval rules in `docs/REVIEW_GUIDE.md` (four checks;
+  - [x] **L2**: the drafted-task approval rules in `docs/REVIEW_GUIDE_BENCHMARK.md` (four checks;
     approve/fix/reject) are confirmed as written.
   - [x] **F2**: EIH-Fresh goes back to ~150 tasks (~300 reviews at 2 each). Reverses C27 (C38).
   - [x] **P2**: Mode P runs a seeded random sample of ~50 bugs per set, across all 8 Mode P sets and
