@@ -8,6 +8,66 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-02 (after midnight) — C54: audit-hold gaps closed, reviewer team changed · branch `fix/audit-hold-gaps`
+
+From master `75f42a7` (PR #33 merged). No review decision, label, rating or task changed. Avaneesh's untracked
+navigation-label file in this checkout was not opened, changed or committed.
+
+**Checked first:** 0 review decisions in git, on any branch or in history (no `decisions/` folder), so none for R5;
+0 M1 ratings.
+
+**A. Tool gaps**
+- **Evidence hash:** every queued navigation task stores `evidence_sha256`.
+  - `nav-refresh` now also updates citations, but only while the task is unlabelled.
+  - A task whose question, answer or citations differ from the task file is held, so `nav-next` never serves it.
+  - Run on the real queue: refreshed 0 tasks and stored 36 evidence hashes. Nothing else in `queue.json` changed.
+    Before and after: 20 held, 16 open, same per-reviewer counts, same bundle hash.
+- **`review.py audit-apply <task> --applied-by <name> [--dry-run]`** (new `benchmark/audit_fixes.py`):
+  - writes the approved fix into `meib_phase1_tasks.json` exactly as approved, in the file's own byte format;
+  - records `audit_fix_history`: approvers, approval time, applied by/at, superseded proposals, previous values;
+  - then refreshes the queue for that task;
+  - refuses an unapproved fix, a test-split task, an already applied fix, or a labelled task;
+  - leaves `human_approved_by` for R5;
+  - an approved evidence-only fix now stays held until applied.
+- **Supersede:** the highest fix version governs a task's hold, so an approved `-fix-v1.3` releases a hold left by a
+  `fix` decision on v1.2. History is kept.
+
+**B. Team** (team decision)
+- `reviewers.yaml`:
+  - reviewers: Avaneesh, Sanvi, Aayan Mehrotra (id `mehrotra`; his first name is not accepted);
+  - `former_reviewers`: Aryan Gupta;
+  - separate M1 `raters`: unchanged.
+- New `review.py reassign-batch`: refused once a blind batch has a decision; history goes to `assignment_history`.
+  All 12 batch files have byte-identical items.
+- Assignments:
+  - R5 (6 batches): Avaneesh, Sanvi, Aayan;
+  - `audit-fixes-01`: Sanvi, Aayan;
+  - drafts: r1-01 Sanvi/Aayan, r1-02 Avaneesh/Aayan, r1-03 all three (Aayan requested it, so he is barred from it);
+  - `labels-L1` and navigation labels: unchanged.
+- ASK_ME: 2026-12-02 decision recorded; new open **K3**. Aryan rates 28 of 40 M1 answers; options (a) keep him,
+  (b) Aayan takes his slots (recommended), (c) Avaneesh + Sanvi take them.
+- Docs: WORK_PLAN C54 (+ row 10b), PROJECT_REPORT §12, EXPERIMENT_PLAN threat 5, AUDIT_R5_GUIDE (rewritten for the
+  new team and `audit-apply`), AUDIT_FIXES_01_CHANGES, REVIEW_GUIDE, REVIEW_GUIDE_BENCHMARK, M1_PROTOCOL, SCHEDULE.
+
+**Tests**: `python -m pytest` **680 passed, 0 failed** (1 warning: the existing statsmodels ConvergenceWarning;
+21 min 0 s; `.env` exported, Docker and Ollama up). There are 11 new tests:
+- 6 in `test_nav_labels.py`: evidence-only fix, stale citations, backfill, audit-apply refusals, labelled refusal,
+  supersede;
+- 5 in `test_review.py`: ids/former/raters, history kept, reassign-batch blind/non-blind, requester and
+  second-approver rules.
+
+Two existing tests were updated for the new rules. One run was blocked once by Windows Application Control on torch's
+`shm.dll` (transient; it passed on rerun).
+
+**Next**:
+- Avaneesh decides K3;
+- reviewers do R5 dev/val first, then Sanvi/Aayan decide `audit-fixes-01`;
+- Avaneesh runs `audit-apply` per approved fix.
+
+**Blocked**: the 20 held tasks wait for the fix decisions; M1 rating assignment waits for K3.
+
+---
+
 ## 2026-12-02 (late night) — audit fixes + R5: reviewer guide, nothing decided · branch `docs/audit-r5-guide`
 
 From master `e1d9bc2` (PR #32 merged). Docs only: no task, decision, label or queue changed. The commands were

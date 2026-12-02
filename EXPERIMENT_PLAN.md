@@ -369,8 +369,8 @@ Dev/val results are exploratory. RQ9 is reported as an added question, apart fro
      one-off build cost: it is reported apart from per-task energy and never added to CO₂e per successful
      task. Long runs follow the existing rule (log temperatures; above 90 °C, cool to 65 °C and repeat).
 5. **The same people review, label and rate.** The navigation labels and the enrichment approvals would be
-   done by the benchmark reviewers, one of whom developed the system and one of whom is the supervisor
-   (ASK_ME R3 disclosure). The navigation labels are made by Sanvi Bhardwaj and Avaneesh Kumar Verma on every
+   done by the benchmark reviewers (since 2026-12-02, C54: Avaneesh Kumar Verma, the system's developer,
+   Sanvi Bhardwaj and Aayan Mehrotra; the supervisor, Aryan Gupta, no longer reviews; ASK_ME R3, C54). The navigation labels are made by Sanvi Bhardwaj and Avaneesh Kumar Verma on every
    task (C53a), so **one of the two labellers is the system's developer** (disclosed in the paper). Mitigations:
    labelling blind to navigation and other system output, before any E+OKF run, against the frozen bundle;
    neither labeller sees the other's labels; approve/reject only (no edits); and the audit trail recording

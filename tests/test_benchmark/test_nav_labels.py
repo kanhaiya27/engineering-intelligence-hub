@@ -349,7 +349,8 @@ def test_extension_refused_after_the_bundle_changed_and_changed_tasks_are_report
     tasks, split_of = load_dev_val(tmp / "tasks.json", tmp / "splits.json")
     tasks[0] = {**tasks[0], "query": "Reworded by an audit fix?"}
     cov = coverage(q, tasks, split_of)
-    assert cov == {"not_in_queue": [], "no_longer_dev_val": [], "changed_since_queued": [tasks[0]["task_id"]]}
+    assert cov == {"not_in_queue": [], "no_longer_dev_val": [], "changed_since_queued": [tasks[0]["task_id"]],
+                   "citations_changed_since_queued": []}
     p = bundles / "eih_research" / "repositories" / "flask.md"
     p.write_text(p.read_text(encoding="utf-8") + "x\n", encoding="utf-8")
     with pytest.raises(NavLabelError, match="changed since the queue was built"):
@@ -404,11 +405,14 @@ def test_task_with_pending_audit_fix_is_held_then_refreshed_after_the_fix(env):
         store.label(t.task_id, who, [t.candidates[0]], q.bundle_sha256, minutes=1)
     # the fix is approved by someone who did not request it: still held while the queue has the old text
     store.review.decide(f"{t.task_id}-fix-v1.2", "Sanvi", "approve", minutes=2, now=T0)
-    assert "old text" in store.holds()[t.task_id]
+    assert "not applied" in store.holds()[t.task_id]
     # a person applies the fix to the task file; nav-refresh takes it into the queue
     tasks, split_of = load_dev_val(tmp / "tasks.json", tmp / "splits.json")
     tasks = [{**x, "query": "Fixed question?", "ground_truth": "Fixed answer."} if x["task_id"] == t.task_id else x
              for x in tasks]
+    raw = json.loads((tmp / "tasks.json").read_text(encoding="utf-8"))     # the task file holds the fix (C54)
+    raw["tasks"] = [next((y for y in tasks if y["task_id"] == x["task_id"]), x) for x in raw["tasks"]]
+    (tmp / "tasks.json").write_text(json.dumps(raw), encoding="utf-8")
     assert store.refresh(tasks, split_of, dry_run=True) == [t.task_id]
     assert store.queue().task(t.task_id).query == t.query                     # dry run wrote nothing
     assert store.refresh(tasks, split_of) == [t.task_id]
@@ -496,3 +500,180 @@ def test_cohen_kappa_is_the_headline_over_all_tasks_after_reassignment(env):
     pair = rep["pairwise_cohen_kappa"]
     assert list(pair) == ["Avaneesh Kumar Verma vs Sanvi Bhardwaj"] and pair[list(pair)[0]]["tasks"] == 6
     assert rep["cohen_kappa"] == pair[list(pair)[0]]["kappa"] and 0 < rep["cohen_kappa"] < 1
+
+
+# --- C54: evidence refresh, audit-apply, a later corrected fix supersedes a "fix" decision ------------------
+
+
+def _fixv(store, task, version="1.2", query=None, answer=None, ev=("src/flask/ctx.py", 3, 9), batch=None):
+    from benchmark.review import EvidenceSnippet, ReviewBatch, ReviewItem
+
+    item = ReviewItem(item_id=f"{task.task_id}-fix-v{version}", kind="fix_proposal", split=task.split,
+                      repository=task.repository, commit_sha="c" * 40, sdlc_stage=task.sdlc_stage,
+                      task_type=task.task_type, query=query or task.query,
+                      proposed_answer=answer or task.reference_answer, acceptable_alternatives=["also fine"],
+                      evidence=[EvidenceSnippet(file=ev[0], start_line=ev[1], end_line=ev[2], text="line a\nline b",
+                                                span_sha256="sha256:0")],
+                      drafted_by="Claude Opus 5.5 (benchmark audit 2026-10-06)", requested_by="Avaneesh Kumar Verma")
+    store.review.save_batch(ReviewBatch(batch_id=batch or f"audit-{task.task_id}-{version}", created_at=T0.isoformat(),
+                                        purpose="fix_proposal", items=[item]))
+    return item
+
+
+def _apply(env, task_id, who="Avaneesh", **kw):
+    from benchmark.audit_fixes import apply_fix
+
+    store, _, tmp = env
+    return apply_fix(task_id, who, store.review, tmp / "tasks.json", tmp / "splits.json", nav_store=store, now=T0, **kw)
+
+
+def _task_file(tmp, task_id):
+    return next(t for t in json.loads((tmp / "tasks.json").read_text(encoding="utf-8"))["tasks"] if t["task_id"] == task_id)
+
+
+def _set_evidence(tmp, task_id, ev):
+    data = json.loads((tmp / "tasks.json").read_text(encoding="utf-8"))
+    for rec in data["tasks"]:
+        if rec["task_id"] == task_id:
+            rec["source_evidence"] = [{"file_path": ev[0], "line_start": ev[1], "line_end": ev[2]}]
+    (tmp / "tasks.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_evidence_only_fix_holds_until_applied_then_shows_the_new_citations(env, capsys):
+    from scripts import review as cli
+
+    store, _, tmp = env
+    q = _queue(env)
+    t = q.tasks[0]
+    assert t.evidence_sha256 and t.cited_evidence == ["src/flask/ctx.py L3-L9"]
+    item = _fixv(store, t, ev=("src/flask/app.py", 10, 20))                       # question and answer unchanged
+    store.review.decide(item.item_id, "Sanvi", "approve", minutes=1, now=T0)
+    assert "not applied" in store.holds()[t.task_id]                              # no longer opens on approval
+    with pytest.raises(NavLabelError, match="on hold"):
+        store.label(t.task_id, t.assigned_to[0], [t.candidates[0]], q.bundle_sha256, minutes=1)
+    before = (tmp / "tasks.json").read_text(encoding="utf-8")
+    assert _apply(env, t.task_id, dry_run=True)["item_id"] == item.item_id
+    assert (tmp / "tasks.json").read_text(encoding="utf-8") == before              # dry run wrote nothing
+    assert cli.main(["--root", str(store.root), "audit-apply", t.task_id, "--applied-by", "Avaneesh"]) == 0
+    assert "Applied" in capsys.readouterr().out
+    rec = _task_file(tmp, t.task_id)
+    assert rec["source_evidence"][0]["file_path"] == "src/flask/app.py" and rec["source_evidence"][0]["line_start"] == 10
+    assert rec["query"] == t.query and rec["acceptable_alternatives"] == ["also fine"] and rec["version"] == "1.2"
+    h = rec["audit_fix_history"][-1]
+    assert h["item_id"] == item.item_id and h["approved_by"] == ["Sanvi Bhardwaj"]
+    assert h["applied_by"] == "Avaneesh Kumar Verma" and h["applied_at"]
+    assert h["previous"]["source_evidence"][0]["line_start"] == 3                 # previous values kept
+    after = store.queue().task(t.task_id)
+    assert after.cited_evidence == ["src/flask/app.py L10-L20"] and after.evidence_sha256 != t.evidence_sha256
+    assert after.assigned_to == t.assigned_to and after.candidates == t.candidates
+    assert t.task_id not in store.holds()
+    assert store.next_task(t.assigned_to[0]).task_id == t.task_id
+
+
+def test_nav_next_never_serves_stale_citations_and_refresh_updates_them_until_labelled(env):
+    store, _, tmp = env
+    q = _queue(env)
+    t, u = q.tasks[0], q.tasks[2]
+    _set_evidence(tmp, t.task_id, ("src/flask/app.py", 1, 5))
+    _set_evidence(tmp, u.task_id, ("src/flask/app.py", 1, 5))
+    held = store.holds()
+    assert "citations" in held[t.task_id] and "citations" in held[u.task_id]
+    for r in ROSTER:
+        nxt = store.next_task(r)
+        assert nxt is None or nxt.task_id not in (t.task_id, u.task_id)
+    tasks, split_of = load_dev_val(tmp / "tasks.json", tmp / "splits.json")
+    assert store.refresh(tasks, split_of, dry_run=True) == sorted([t.task_id, u.task_id])
+    assert store.refresh(tasks, split_of, only=[t.task_id]) == [t.task_id]
+    assert store.queue().task(t.task_id).cited_evidence == ["src/flask/app.py L1-L5"]
+    assert t.task_id not in store.holds() and u.task_id in store.holds()
+    # back to what was queued: open again; once labelled, a later change cannot be refreshed
+    _set_evidence(tmp, u.task_id, ("src/flask/ctx.py", 3, 9))
+    assert u.task_id not in store.holds()
+    store.label(u.task_id, u.assigned_to[0], [u.candidates[0]], q.bundle_sha256, minutes=1)
+    _set_evidence(tmp, u.task_id, ("src/flask/app.py", 7, 8))
+    tasks, split_of = load_dev_val(tmp / "tasks.json", tmp / "splits.json")
+    with pytest.raises(NavLabelError, match="changed after being labelled"):
+        store.refresh(tasks, split_of)
+    with pytest.raises(NavLabelError, match="on hold"):
+        store.label(u.task_id, u.assigned_to[1], [u.candidates[0]], q.bundle_sha256, minutes=1)
+
+
+def test_old_queue_entries_get_their_evidence_hash_backfilled_without_changes(env):
+    store, _, tmp = env
+    q = _queue(env)
+    raw = json.loads(store.queue_path.read_text(encoding="utf-8"))
+    for t in raw["tasks"]:
+        t.pop("evidence_sha256")                                                   # a queue built before C54
+    store.queue_path.write_text(json.dumps(raw), encoding="utf-8")
+    assert store.holds() == {}                                                     # citations compared directly
+    tasks, split_of = load_dev_val(tmp / "tasks.json", tmp / "splits.json")
+    assert store.refresh(tasks, split_of) == [] and len(store.backfilled) == 6
+    assert [t.model_dump() for t in store.queue().tasks] == [t.model_dump() for t in q.tasks]
+
+
+def test_audit_apply_refuses_unapproved_test_split_and_already_applied(env):
+    from benchmark.review import ReviewError
+
+    store, _, tmp = env
+    q = _queue(env)
+    t, u, v = q.tasks[0], q.tasks[1], q.tasks[2]
+    item = _fixv(store, t, answer="Fixed answer.")
+    with pytest.raises(ReviewError, match="pending, not approved"):
+        _apply(env, t.task_id)
+    store.review.decide(item.item_id, "Sanvi", "fix", failed=["answer_correct"], note="still wrong", minutes=1)
+    with pytest.raises(ReviewError, match="needs_fix, not approved"):
+        _apply(env, t.task_id)
+    with pytest.raises(ReviewError, match="no audit fix"):
+        _apply(env, u.task_id)
+    fx = _fixv(store, v, answer="Other answer.")
+    store.review.decide(fx.item_id, "Aryan", "approve", minutes=1)
+    splits = json.loads((tmp / "splits.json").read_text(encoding="utf-8"))
+    splits["splits"]["test"].append(v.task_id)
+    (tmp / "splits.json").write_text(json.dumps(splits), encoding="utf-8")
+    before = (tmp / "tasks.json").read_text(encoding="utf-8")
+    with pytest.raises(ReviewError, match="held-out test task"):
+        _apply(env, v.task_id)
+    assert (tmp / "tasks.json").read_text(encoding="utf-8") == before
+    splits["splits"]["test"].remove(v.task_id)
+    (tmp / "splits.json").write_text(json.dumps(splits), encoding="utf-8")
+    _apply(env, v.task_id)
+    assert _task_file(tmp, v.task_id)["ground_truth"] == "Other answer."
+    assert store.queue().task(v.task_id).reference_answer == "Other answer."
+    with pytest.raises(ReviewError, match="already carries"):
+        _apply(env, v.task_id)
+
+
+def test_audit_apply_refused_when_the_task_already_has_a_navigation_label(env):
+    from benchmark.review import ReviewError
+
+    store, _, tmp = env
+    q = _queue(env)
+    t = q.tasks[3]
+    store.label(t.task_id, t.assigned_to[0], [t.candidates[0]], q.bundle_sha256, minutes=1)
+    fx = _fixv(store, t, answer="Later fix.")
+    store.review.decide(fx.item_id, "Sanvi", "approve", minutes=1)
+    before = (tmp / "tasks.json").read_text(encoding="utf-8")
+    with pytest.raises(ReviewError, match="already has navigation label"):
+        _apply(env, t.task_id)
+    assert (tmp / "tasks.json").read_text(encoding="utf-8") == before
+
+
+def test_later_approved_fix_supersedes_an_earlier_fix_decision_and_keeps_history(env):
+    store, _, tmp = env
+    q = _queue(env)
+    t = q.tasks[0]
+    v12 = _fixv(store, t, answer="First try.")
+    store.review.decide(v12.item_id, "Sanvi", "fix", failed=["answer_correct"], note="cite L5", minutes=1)
+    assert "needs_fix" in store.holds()[t.task_id]
+    v13 = _fixv(store, t, version="1.3", answer="Second try.", ev=("src/flask/ctx.py", 5, 9))
+    held = store.holds()[t.task_id]
+    assert "v1.3 is pending" in held and f"supersedes {v12.item_id} (needs_fix)" in held
+    store.review.decide(v13.item_id, "Aryan", "approve", minutes=1)
+    assert "not applied" in store.holds()[t.task_id]
+    out = _apply(env, t.task_id)
+    assert out["item_id"] == v13.item_id and out["superseded"] == [{"item_id": v12.item_id, "status": "needs_fix"}]
+    assert t.task_id not in store.holds()
+    assert store.queue().task(t.task_id).reference_answer == "Second try."
+    assert _task_file(tmp, t.task_id)["audit_fix_history"][-1]["superseded"][0]["item_id"] == v12.item_id
+    assert store.review.status(v12) == "needs_fix"                                 # the old decision is untouched
+    assert len(store.review.decisions()) == 2

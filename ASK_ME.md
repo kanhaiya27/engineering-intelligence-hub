@@ -14,7 +14,22 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 
 ## Blind ratings (M1 key)
 
-- None open (K1, K2 answered 2026-11-28; see Decided).
+- [ ] **K3 (open, 2026-12-02, WORK_PLAN C54): who rates `m1-rating-01` now that Aryan Gupta does no more
+  review work?** The batch's raters are unchanged: **Aryan Gupta 28, Avaneesh Kumar Verma 27, Sanvi
+  Bhardwaj 25** of the 40 answers, 2 raters per answer (pairs: Aryan + Avaneesh 15, Aryan + Sanvi 13,
+  Avaneesh + Sanvi 12). **0 ratings recorded.** The key was verified on 2026-11-29, so rating is open.
+  Nothing is changed until you decide (`raters` in `reviewers.yaml` still lists Aryan Gupta).
+  - (a) **Keep Aryan Gupta as a rater for M1 only.** Rating is a separate, blind task (he never sees
+    which system wrote an answer). No change. His stepping back from review does not affect it, but he
+    must do 28 ratings.
+  - (b) **Give his 28 slots to Aayan Mehrotra** (`mehrotra`), unchanged otherwise. Raters become Avaneesh,
+    Sanvi, Aayan, with the same pairs. Possible because no rating exists yet. Aayan reads
+    `docs/M1_PROTOCOL.md` first and must not have seen the answers or the key.
+  - (c) **Spread his 28 slots over Avaneesh and Sanvi.** Every answer is then rated by Avaneesh and Sanvi
+    (40 each, 80 ratings), one fixed pair (Cohen's kappa). More work for two people; Avaneesh (developer)
+    rates every answer.
+  - Recommendation: **(b)**. It keeps three raters with balanced pairs and the planned workload, and
+    removes the supervisor from all rating, as from review. Answer K3 with a, b or c.
 
 ## System E+OKF (WORK_PLAN C45; built, never run)
 
@@ -48,6 +63,32 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 - Step 1c installs `statsmodels` (mixed-effects models for RQ5) and adds it to the requirements.
 
 ## Decided
+
+- 2026-12-02 (reviewer team, WORK_PLAN C54): **team decision**, recorded by Avaneesh Kumar Verma.
+  Supersedes the reviewer list of R3 (2026-11-25); R3 itself is kept below as it was.
+  - [x] **Aryan Gupta (project guide) does no more review work.** He recorded **no** review decision (0 in
+    git on 2026-12-02); any decision of his would stay as recorded history and keep counting. The tool
+    refuses new review decisions and navigation labels from him (`former_reviewers` in `reviewers.yaml`).
+    Whether he still rates M1 answers is open (K3 above).
+  - [x] **Aayan Mehrotra is re-added as a reviewer.** He was **removed on 2026-11-25 under R3** (WORK_PLAN
+    C36) and is **re-added by team decision on 2026-12-02**. His id is **`mehrotra`**: on the command line
+    he is named `mehrotra` or by his full name, never by first name, so he is never mixed up with Aryan
+    Gupta. No history is mixed up: no decision, label or rating exists under either name; the earlier
+    records that name him are his own (the original plan's author list, and "Aayan" as the requester of
+    `draft-r1-03`). Because he requested `draft-r1-03`, the no-self-approval rule keeps him off those 20
+    drafts.
+  - [x] **Navigation labels: unchanged** (Avaneesh Kumar Verma and Sanvi Bhardwaj on every task, C53a).
+  - [x] **R5 (dev/val and test): Avaneesh Kumar Verma, Sanvi Bhardwaj and Aayan Mehrotra**, each task blind
+    and by all three, agreement Fleiss' kappa over 3 raters. Checked first: no R5 decision existed (no
+    decision of any kind in git). Aayan took no part in the joint "lead_researcher" approval, so his R5
+    decisions are independent of it.
+  - [x] **Audit fixes: Sanvi Bhardwaj or Aayan Mehrotra** (never Avaneesh, who requested them).
+  - [x] **Drafts:** `draft-r1-01` Sanvi or Aayan; `draft-r1-02` Avaneesh or Aayan; `draft-r1-03` any of the
+    three (in practice Avaneesh or Sanvi: Aayan requested it). A second approval for a draft that lands in
+    the test split is never the requester and never the first approver (tool rules, tested).
+  - Batches were reassigned with `review.py reassign-batch` (refused once a blind batch has a decision);
+    every batch keeps its earlier `assigned_to` in `assignment_history`. `labels-L1-01/02` (Avaneesh, Sanvi)
+    are unchanged.
 
 - 2026-12-02 (RQ9 navigation labels, WORK_PLAN C52): decided by **Avaneesh Kumar Verma**.
   - [x] **N1 = union primary, intersection as sensitivity; both reported.** Each dev/val task has two
@@ -116,7 +157,8 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
     takes longer. At 3 × ~25 reviews/day (~75/day), R1's ~1,000 reviews take about 13–14 working
     days instead of ~10 (ESTIMATED). With R5 and F2 added (~1,250 reviews) it is about 17 working
     days (ESTIMATED; `docs/REVIEW_GUIDE_BENCHMARK.md`).
-  - [x] **R3**: the reviewers are **Sanvi Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma**. Aayan and
+  - [x] **R3** (reviewer list superseded on 2026-12-02 by C54, see above): the reviewers are **Sanvi
+    Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma**. Aayan and
     Radhesh are removed (C36). **Disclosure for the paper:** one of the three benchmark reviewers,
     Aryan Gupta, is the project's supervisor (Mr. Aryan Gupta, UPES, the project guide), and Avaneesh
     Kumar Verma is the system's developer (`docs/PROJECT_REPORT.md` §12). Every queue and rating slot
