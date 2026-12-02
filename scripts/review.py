@@ -25,12 +25,14 @@ Navigation labels (RQ9, WORK_PLAN C52; docs/REVIEW_GUIDE.md):
   python scripts/review.py nav-reassign --reviewers A,B --decided-by .. --reason .. [--dry-run]
                                                                  lead: same two reviewers on every task (before any label)
   python scripts/review.py nav-report | nav-kappa | nav-reference
+        lead: progress + coverage / agreement (all tasks) / union + intersection reference sets
 
 Audit fixes and roster (WORK_PLAN C54):
   python scripts/review.py audit-apply <task_id> --applied-by Avaneesh [--dry-run]
                                                                  lead: write an APPROVED fix into the task file
   python scripts/review.py reassign-batch --batch <id> --to A,B --decided-by .. --reason .. [--dry-run]
-        lead: progress + coverage / agreement (all tasks) / union + intersection reference sets
+  python scripts/review.py reassign-rater --batch <id> --from NAME --to NAME --decided-by .. --reason ..
+        [--dry-run]                                              lead: move a rater's blind-rating slots (before any rating)
 """
 
 from __future__ import annotations
@@ -174,6 +176,13 @@ def main(argv=None) -> int:
     rb.add_argument("--decided-by", required=True)
     rb.add_argument("--reason", required=True)
     rb.add_argument("--dry-run", action="store_true")
+    rr = sub.add_parser("reassign-rater", help="lead: give one rater's units in a rating batch to another (no rating yet)")
+    rr.add_argument("--batch", required=True)
+    rr.add_argument("--from", dest="old", required=True, help="the name exactly as recorded in the batch")
+    rr.add_argument("--to", dest="new", required=True)
+    rr.add_argument("--decided-by", required=True)
+    rr.add_argument("--reason", required=True)
+    rr.add_argument("--dry-run", action="store_true")
     sub.add_parser("nav-report")
     sub.add_parser("nav-kappa")
     sub.add_parser("nav-reference")
@@ -351,6 +360,14 @@ def main(argv=None) -> int:
             b = store.reassign_batch(args.batch, [r for r in args.to.split(",") if r.strip()], args.decided_by,
                                      args.reason, dry_run=args.dry_run)
             print(f"{b.batch_id}: {b.assignment_history[-1]['from']} -> {b.assigned_to}"
+                  + ("   (dry run: nothing written)" if args.dry_run else ""))
+        elif args.cmd == "reassign-rater":
+            from benchmark.rating import RatingStore
+
+            rs = RatingStore(Path(args.root)) if args.root else RatingStore()
+            b = rs.reassign_rater(args.batch, args.old, args.new, args.decided_by, args.reason, dry_run=args.dry_run)
+            h = b.rater_history[-1]
+            print(f"{b.batch_id}: {len(h['units'])} unit(s) moved from {h['from']} to {h['to']}"
                   + ("   (dry run: nothing written)" if args.dry_run else ""))
         elif args.cmd == "kappa":
             print(json.dumps(calibration_agreement(store, args.batch_id), indent=2))

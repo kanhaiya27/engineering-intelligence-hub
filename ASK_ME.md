@@ -14,22 +14,7 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 
 ## Blind ratings (M1 key)
 
-- [ ] **K3 (open, 2026-12-02, WORK_PLAN C54): who rates `m1-rating-01` now that Aryan Gupta does no more
-  review work?** The batch's raters are unchanged: **Aryan Gupta 28, Avaneesh Kumar Verma 27, Sanvi
-  Bhardwaj 25** of the 40 answers, 2 raters per answer (pairs: Aryan + Avaneesh 15, Aryan + Sanvi 13,
-  Avaneesh + Sanvi 12). **0 ratings recorded.** The key was verified on 2026-11-29, so rating is open.
-  Nothing is changed until you decide (`raters` in `reviewers.yaml` still lists Aryan Gupta).
-  - (a) **Keep Aryan Gupta as a rater for M1 only.** Rating is a separate, blind task (he never sees
-    which system wrote an answer). No change. His stepping back from review does not affect it, but he
-    must do 28 ratings.
-  - (b) **Give his 28 slots to Aayan Mehrotra** (`mehrotra`), unchanged otherwise. Raters become Avaneesh,
-    Sanvi, Aayan, with the same pairs. Possible because no rating exists yet. Aayan reads
-    `docs/M1_PROTOCOL.md` first and must not have seen the answers or the key.
-  - (c) **Spread his 28 slots over Avaneesh and Sanvi.** Every answer is then rated by Avaneesh and Sanvi
-    (40 each, 80 ratings), one fixed pair (Cohen's kappa). More work for two people; Avaneesh (developer)
-    rates every answer.
-  - Recommendation: **(b)**. It keeps three raters with balanced pairs and the planned workload, and
-    removes the supervisor from all rating, as from review. Answer K3 with a, b or c.
+- None open (K3 answered 2026-12-02; see Decided).
 
 ## System E+OKF (WORK_PLAN C45; built, never run)
 
@@ -64,12 +49,23 @@ until you answer. To answer, reply with the item ID and your choice. Answered it
 
 ## Decided
 
+- 2026-12-02 (M1 raters, WORK_PLAN C55): **K3 = (b)**, decided by **Avaneesh Kumar Verma**.
+  - [x] **Aayan Mehrotra (`mehrotra`) takes Aryan Gupta's 28 slots in `m1-rating-01`.** Raters are now
+    Avaneesh Kumar Verma 27, Sanvi Bhardwaj 25, Aayan Mehrotra 28 of the 40 answers; pairs Aayan +
+    Avaneesh 15, Aayan + Sanvi 13, Avaneesh + Sanvi 12 (the same slots, only the name changed).
+  - Checked first: **0 ratings** existed (no ratings file in git, on any branch or in its history).
+  - Done with `review.py reassign-rater` (refused once the old rater has a rating). The answers, the
+    blind ids, the key and `key_sha256` are unchanged; the batch records the move in `rater_history`.
+    Aryan Gupta no longer rates (`raters` in `reviewers.yaml`).
+  - Before he rates, Aayan reads `docs/M1_PROTOCOL.md`, and must not have seen the answers or the key
+    (not checked by the tool; the key stays with the key holder).
+
 - 2026-12-02 (reviewer team, WORK_PLAN C54): **team decision**, recorded by Avaneesh Kumar Verma.
   Supersedes the reviewer list of R3 (2026-11-25); R3 itself is kept below as it was.
   - [x] **Aryan Gupta (project guide) does no more review work.** He recorded **no** review decision (0 in
     git on 2026-12-02); any decision of his would stay as recorded history and keep counting. The tool
     refuses new review decisions and navigation labels from him (`former_reviewers` in `reviewers.yaml`).
-    Whether he still rates M1 answers is open (K3 above).
+    He no longer rates M1 answers either (K3 = b, 2026-12-02, entry above).
   - [x] **Aayan Mehrotra is re-added as a reviewer.** He was **removed on 2026-11-25 under R3** (WORK_PLAN
     C36) and is **re-added by team decision on 2026-12-02**. His id is **`mehrotra`**: on the command line
     he is named `mehrotra` or by his full name, never by first name, so he is never mixed up with Aryan

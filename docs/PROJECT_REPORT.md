@@ -738,6 +738,9 @@ task alone (agreement reported as Fleiss' kappa over 3 raters). Aayan Mehrotra t
 joint approval. Proposed corrections to benchmark tasks are approved by a reviewer other than the one
 who requested them (Sanvi Bhardwaj or Aayan Mehrotra for the 2026-10-06 audit), and are applied
 exactly as approved, with the approver, the person applying it and the date recorded in the task file.
+The blind answer ratings used to choose the correctness measure (M1) are made by Avaneesh Kumar Verma,
+Sanvi Bhardwaj and Aayan Mehrotra, two per answer, without knowing which system wrote it; Aryan Gupta's
+share moved to Aayan Mehrotra before any rating was made (C55).
 
 **Navigation labels for RQ9 (disclosed 2026-12-02, WORK_PLAN C53a).** The concepts needed for each
 dev/val task, the reference for navigation precision and recall, are labelled by two people,

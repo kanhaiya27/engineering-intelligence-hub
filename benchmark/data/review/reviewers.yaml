@@ -18,15 +18,16 @@ former_reviewers:
     role: project guide (supervisor)
     until: '2026-12-02'
     note: no more review work (team decision, WORK_PLAN C54)
-# M1 blind rating (m1-rating-01): the raters recorded in that batch, UNCHANGED pending Avaneesh's decision
-# (C54). Aryan Gupta still has 28 of the 40 answers assigned there (0 ratings recorded); see ASK_ME.
+# M1 blind rating. Decided 2026-12-02 (ASK_ME K3 option b, WORK_PLAN C55): Aayan Mehrotra takes the 28
+# m1-rating-01 answers that were Aryan Gupta's, before any rating existed (0 recorded). The batch keeps
+# the change in `rater_history`.
 raters:
   - Avaneesh Kumar Verma
   - Sanvi Bhardwaj
-  - Aryan Gupta
+  - Aayan Mehrotra
 # Informational only (the review tools read `reviewers`, `reviewer_ids`, `former_reviewers` and `raters`).
 roles:
   Avaneesh Kumar Verma: system developer; reviewer
   Sanvi Bhardwaj: reviewer
-  Aayan Mehrotra: reviewer (re-added 2026-12-02)
-  Aryan Gupta: project guide (supervisor); former reviewer; M1 rater pending decision
+  Aayan Mehrotra: reviewer (re-added 2026-12-02); M1 rater (ASK_ME K3)
+  Aryan Gupta: project guide (supervisor); former reviewer; no longer an M1 rater (ASK_ME K3)

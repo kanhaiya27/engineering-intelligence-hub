@@ -72,7 +72,7 @@ deadline every run keeps its full trials.
 
 ## 4. Review budget and quotas
 
-**Pace (C36, 2026-11-25):** 3 reviewers (Sanvi Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma; since 2026-12-02, C54: Aayan Mehrotra instead of Aryan Gupta) × ~3 h a
+**Pace (C36, 2026-11-25):** 3 reviewers (Sanvi Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma; since 2026-12-02, C54/C55: Aayan Mehrotra instead of Aryan Gupta, for review and M1 rating) × ~3 h a
 day at the current pace; no extra reviewer hours (ASK_ME R1).
 
 **Needed (planning figure ~8 min per review; replaced by the day-one measured mean):**

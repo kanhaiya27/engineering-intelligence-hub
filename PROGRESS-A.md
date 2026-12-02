@@ -8,6 +8,25 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-02 — C55: M1 raters (ASK_ME K3 = b) · branch `fix/m1-raters-k3`
+
+**Done**
+- Checked first: 0 ratings in git (no `benchmark/data/review/ratings/` on any branch or in history).
+- New `RatingStore.reassign_rater` + `review.py reassign-rater` (refused once the old rater has a rating,
+  or if the new rater already shares a unit; dry run; history in the batch's `rater_history`).
+- Ran it on `m1-rating-01`: Aryan Gupta's 28 slots -> Aayan Mehrotra. Verified: only the 56 name strings
+  changed plus `rater_history`; answers, blind ids, `key_sha256` and `key_verified_at` unchanged.
+  Raters now Avaneesh 27, Sanvi 25, Aayan 28; pairs Aayan+Avaneesh 15, Aayan+Sanvi 13, Avaneesh+Sanvi 12.
+- `PAIRS` and `raters` (reviewers.yaml) updated; rating files named by id when a person has one
+  (`mehrotra.jsonl`, never `aayan.jsonl`).
+- Docs: ASK_ME K3 -> Decided, WORK_PLAN C55, M1_PROTOCOL, REVIEW_GUIDE_BENCHMARK, PROJECT_REPORT §12,
+  EXPERIMENT_PLAN threat 5, SCHEDULE.
+- Tests: 4 new in `test_rating.py`; full suite **684 passed, 0 failed** (21 min 50 s).
+
+**Next**: raters start `rate-next` (Aayan as `mehrotra`); reviewers do R5 dev/val first.
+
+---
+
 ## 2026-12-02 (after midnight) — C54: audit-hold gaps closed, reviewer team changed · branch `fix/audit-hold-gaps`
 
 From master `75f42a7` (PR #33 merged). No review decision, label, rating or task changed. Avaneesh's untracked
@@ -60,7 +79,7 @@ Two existing tests were updated for the new rules. One run was blocked once by W
 `shm.dll` (transient; it passed on rerun).
 
 **Next**:
-- Avaneesh decides K3;
+- Avaneesh decides K3 (done 2026-12-02: b, C55);
 - reviewers do R5 dev/val first, then Sanvi/Aayan decide `audit-fixes-01`;
 - Avaneesh runs `audit-apply` per approved fix.
 

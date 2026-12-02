@@ -35,11 +35,11 @@ from benchmark.review import REVIEW_DIR, ReviewError, ReviewStore
 RATING_DIR = REVIEW_DIR / "rating"
 RATINGS_DIR = REVIEW_DIR / "ratings"
 KEY_DIR = Path("C:/EIH_keys")
-# Every pair of the three raters once (`raters` in reviewers.yaml; ASK_ME R3 / WORK_PLAN C36, C42). Raters are
-# kept apart from the review roster since C54 (Aryan Gupta stopped reviewing; whether he still rates is open).
+# Every pair of the three raters once (`raters` in reviewers.yaml; ASK_ME R3, K3 / WORK_PLAN C36, C42, C55).
+# Since C55 (ASK_ME K3 b, 2026-12-02) Aayan Mehrotra rates in place of Aryan Gupta, who does no more review work.
 # Batches built earlier keep the raters they record. tests/test_benchmark/test_rating.py checks this.
-PAIRS = (("Avaneesh Kumar Verma", "Sanvi Bhardwaj"), ("Avaneesh Kumar Verma", "Aryan Gupta"),
-         ("Sanvi Bhardwaj", "Aryan Gupta"))
+PAIRS = (("Avaneesh Kumar Verma", "Sanvi Bhardwaj"), ("Avaneesh Kumar Verma", "Aayan Mehrotra"),
+         ("Sanvi Bhardwaj", "Aayan Mehrotra"))
 
 
 class RatingUnit(BaseModel):
@@ -62,6 +62,7 @@ class RatingBatch(BaseModel):
     excluded_tasks: List[str] = Field(default_factory=list)
     exclusion_reason: str = ""
     units: List[RatingUnit]
+    rater_history: List[dict] = Field(default_factory=list)   # rater changes before any rating (ASK_ME K3)
 
 
 class Rating(BaseModel):
@@ -141,6 +142,38 @@ class RatingStore:
         path.write_text(batch.model_dump_json(indent=2) + "\n", encoding="utf-8")
         return batch
 
+    def reassign_rater(self, batch_id: str, old: str, new: str, decided_by: str, reason: str,
+                       dry_run: bool = False, now: Optional[datetime] = None) -> RatingBatch:
+        """Give every unit `old` rates in a batch to `new` (ASK_ME K3). Allowed only while `old` has no rating
+        in the batch. The units, the key and key_sha256 stay; each unit keeps its other rater and the
+        slot's position; the change is recorded in `rater_history`."""
+        path = self.batch_path(batch_id)
+        if not path.exists():
+            raise ReviewError(f"no rating batch '{batch_id}'")
+        if not reason.strip() or not decided_by.strip():
+            raise ReviewError("a rater change needs --decided-by and --reason")
+        batch = RatingBatch.model_validate_json(path.read_text(encoding="utf-8"))
+        names = {r for u in batch.units for r in u.raters}
+        if old not in names:
+            raise ReviewError(f"{old!r} rates nothing in {batch_id} (raters there: {sorted(names)})")
+        new = self.review.resolve_rater(new)
+        if new == old:
+            raise ReviewError("old and new rater are the same person")
+        rated = [r for r in self.ratings() if r.batch_id == batch_id and r.rater == old]
+        if rated:
+            raise ReviewError(f"{old} already rated {len(rated)} unit(s) in {batch_id}; slots are not moved")
+        moved = [u.blind_id for u in batch.units if old in u.raters]
+        clash = [u.blind_id for u in batch.units if old in u.raters and new in u.raters]
+        if clash:
+            raise ReviewError(f"{new} already rates {clash}; a unit needs two different raters")
+        units = [u.model_copy(update={"raters": [new if r == old else r for r in u.raters]}) for u in batch.units]
+        record = {"at": (now or datetime.now(timezone.utc)).isoformat(), "decided_by": decided_by, "reason": reason,
+                  "from": old, "to": new, "units": moved}
+        out = batch.model_copy(update={"units": units, "rater_history": list(batch.rater_history) + [record]})
+        if not dry_run:
+            path.write_bytes((out.model_dump_json(indent=2) + "\n").encode("utf-8"))   # LF, as committed
+        return out
+
     def unverified(self) -> List[str]:
         return [b.batch_id for b in self.batches() if not b.key_verified_at]
 
@@ -173,7 +206,9 @@ class RatingStore:
                                  completeness=completeness, accept=accept, note=note,
                                  rated_at=(now or datetime.now(timezone.utc)).isoformat())
                     self.ratings_dir.mkdir(parents=True, exist_ok=True)
-                    with (self.ratings_dir / f"{rater.split()[0].lower()}.jsonl").open("a", encoding="utf-8") as fh:
+                    # file stem: the person's id if they have one (Aayan Mehrotra -> mehrotra), else first name
+                    stem = self.review.reviewer_ids().get(rater) or rater.split()[0].lower()
+                    with (self.ratings_dir / f"{stem}.jsonl").open("a", encoding="utf-8") as fh:
                         fh.write(rec.model_dump_json() + "\n")
                     return rec
         raise ReviewError(f"no rating unit '{blind_id}'")
