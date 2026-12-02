@@ -4,7 +4,8 @@ Benchmark review queue (EIH-SWE human approval, plan §8.2; master prompt 2026-1
 Every task needs a named human approval against the pinned code before it counts. This module
 holds the review queue and the decisions:
 
-  benchmark/data/review/reviewers.yaml          the roster (only these names may decide)
+  benchmark/data/review/reviewers.yaml          the roster (only `reviewers` may decide; `reviewer_ids`,
+                                                `former_reviewers` and the M1 `raters` list, C54)
   benchmark/data/review/queue/<batch>.json      batches of <= 25 items, each with the exact
                                                 file+line snippets the reviewer checks
   benchmark/data/review/decisions/<who>.jsonl   append-only, one file per reviewer, so
@@ -105,6 +106,8 @@ class ReviewBatch(BaseModel):
         default=None, ge=1,
         description="Independent reviews each item needs in this batch (blind). None = the split default "
                     "(2 held-out, 1 otherwise); never lowers that default.")
+    assignment_history: List[dict] = Field(default_factory=list,
+                                           description="earlier `assigned_to` lists: when, who decided, why (C54)")
     items: List[ReviewItem]
 
     @property
@@ -182,18 +185,54 @@ class ReviewStore:
         return self.root / ".sessions"
 
     # --- roster
-    def reviewers(self) -> List[str]:
+    def _roster(self) -> dict:
         path = self.root / "reviewers.yaml"
         if not path.exists():
-            return []
-        return list((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("reviewers", []))
+            return {}
+        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+    def reviewers(self) -> List[str]:
+        """Active reviewers: only they may record review decisions or navigation labels."""
+        return list(self._roster().get("reviewers", []))
+
+    def reviewer_ids(self) -> Dict[str, str]:
+        """Full name -> short id. A person with an id is named by id or full name, never by first name
+        (C54: Aayan Mehrotra = `mehrotra`, so he is never confused with Aryan Gupta)."""
+        return dict(self._roster().get("reviewer_ids", {}) or {})
+
+    def former_reviewers(self) -> List[dict]:
+        """People who no longer review. Their recorded decisions stay as history and still count."""
+        return list(self._roster().get("former_reviewers", []) or [])
+
+    def raters(self) -> List[str]:
+        """M1 blind-rating roster (`raters` in reviewers.yaml; the active reviewers if not given)."""
+        roster = self._roster()
+        return list(roster["raters"]) if "raters" in roster else self.reviewers()
+
+    def _resolve(self, name: str, people: Sequence[str], what: str) -> str:
+        n, ids = _norm(name), self.reviewer_ids()
+        by_id = {_norm(v): k for k, v in ids.items()}
+        if n in by_id and by_id[n] in people:
+            return by_id[n]
+        hits = [r for r in people if _norm(r) == n or (r not in ids and _norm(r).split()[0] == n)]
+        if len(hits) == 1:
+            return hits[0]
+        for f in self.former_reviewers():
+            if _norm(f["name"]) == n or _norm(f["name"]).split()[0] == n:
+                raise ReviewError(f"{f['name']} no longer reviews (since {f.get('until', '?')}; {f.get('note', '')}). "
+                                  f"Active {what}s: {list(people)}")
+        hint = [f"'{ids[r]}'" for r in people if r in ids and _norm(r).split()[0] == n]
+        raise ReviewError(f"'{name}' is not exactly one {what} in reviewers.yaml: {list(people)}"
+                          + (f". Use the id {hint[0]} or the full name" if hint else ""))
 
     def resolve_reviewer(self, name: str) -> str:
-        """Roster name matching `name` (case-insensitive, full name or first name)."""
-        hits = [r for r in self.reviewers() if _norm(r) == _norm(name) or _norm(r).split()[0] == _norm(name)]
-        if len(hits) != 1:
-            raise ReviewError(f"'{name}' is not exactly one reviewer in reviewers.yaml: {self.reviewers()}")
-        return hits[0]
+        """Active reviewer matching `name`: full name, id (reviewer_ids), or first name for people without an
+        id; case-insensitive. A former reviewer is refused with a clear message."""
+        return self._resolve(name, self.reviewers(), "reviewer")
+
+    def resolve_rater(self, name: str) -> str:
+        """Rater matching `name` (same rules, against `raters`)."""
+        return self._resolve(name, self.raters(), "rater")
 
     # --- batches
     def batches(self) -> List[ReviewBatch]:
@@ -224,6 +263,39 @@ class ReviewStore:
                 if i.item_id == item_id:
                     return b, i
         raise ReviewError(f"no queued item '{item_id}'")
+
+    def reassign_batch(self, batch_id: str, reviewers: Sequence[str], decided_by: str, reason: str,
+                       dry_run: bool = False, now: Optional[datetime] = None) -> ReviewBatch:
+        """Change who may decide a batch (C54). Items, their content hashes and every recorded decision stay.
+
+        Refused for a blind batch once any decision exists (its reviewers decide independently and the
+        required count is per person), and for any batch where someone being removed has a decision. The
+        previous `assigned_to` is kept in `assignment_history`.
+        """
+        batch = next((b for b in self.batches() if b.batch_id == batch_id), None)
+        if batch is None:
+            raise ReviewError(f"no batch '{batch_id}'")
+        if not reason.strip() or not decided_by.strip():
+            raise ReviewError("a reassignment needs --decided-by and --reason")
+        to = list(dict.fromkeys(self.resolve_reviewer(r) for r in reviewers))
+        if not to:
+            raise ReviewError("name at least one reviewer")
+        decided = {d.reviewer for i in batch.items for d in self.current_decisions(i).values()}
+        if batch.blind and decided:
+            raise ReviewError(f"blind batch {batch_id} already has decisions by {sorted(decided)}; reassignment "
+                              "is allowed only before any decision")
+        removed = set(batch.assigned_to) - set(to)
+        if removed & decided:
+            raise ReviewError(f"{sorted(removed & decided)} already decided in {batch_id}; they cannot be removed")
+        if batch.blind and len(to) < (batch.reviews_required or 0):
+            raise ReviewError(f"{batch_id} needs {batch.reviews_required} independent reviewers, got {to}")
+        record = {"at": (now or datetime.now(timezone.utc)).isoformat(), "decided_by": decided_by, "reason": reason,
+                  "from": list(batch.assigned_to), "to": to}
+        new = batch.model_copy(update={"assigned_to": to,
+                                       "assignment_history": list(batch.assignment_history) + [record]})
+        if not dry_run:
+            self.save_batch(new, overwrite=True)
+        return new
 
     # --- decisions
     def decisions(self) -> List[Decision]:

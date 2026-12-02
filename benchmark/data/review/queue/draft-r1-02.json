@@ -4,9 +4,25 @@
   "purpose": "review",
   "assigned_to": [
     "Avaneesh Kumar Verma",
-    "Aryan Gupta"
+    "Aayan Mehrotra"
   ],
   "priority": 50,
+  "reviews_required": null,
+  "assignment_history": [
+    {
+      "at": "2026-12-02T14:39:27.591009+00:00",
+      "decided_by": "Avaneesh Kumar Verma",
+      "reason": "Team decision 2026-12-02 (WORK_PLAN C54): Aryan Gupta does no more review work; Aayan Mehrotra re-added",
+      "from": [
+        "Avaneesh Kumar Verma",
+        "Aryan Gupta"
+      ],
+      "to": [
+        "Avaneesh Kumar Verma",
+        "Aayan Mehrotra"
+      ]
+    }
+  ],
   "items": [
     {
       "item_id": "eih-swe-4b7c9600aa",

@@ -14,10 +14,13 @@ Rules enforced here, not by convention:
     approved into dev/val (split assigned at first approval, WORK_PLAN C30). `nav-extend` adds tasks
     that became dev/val after the build, against the same bundle hash, without touching queued tasks;
     `nav-report` lists dev/val tasks still missing and queued tasks whose question/answer changed;
-  * a queued task with an open audit fix is HELD (C53): `nav-next` skips it and `nav-label` refuses it
-    while the fix (`<task_id>-fix-*` in the review queue) is not yet decided, and after an approved fix
-    until the queue carries the fixed text (`nav-refresh`, allowed only while the task has no label).
-    A rejected fix releases the hold;
+  * a queued task with an open audit fix is HELD (C53, C54): `nav-next` skips it and `nav-label` refuses
+    it while the governing fix (highest `<task_id>-fix-v<n>`; a later corrected fix supersedes an earlier
+    `fix` decision) is not yet decided, and after approval until the queue carries the fixed question,
+    answer AND citations (`review.py audit-apply`, then refreshed; refresh is allowed only while the task
+    has no label). A rejected fix releases the hold;
+  * a queued task whose question, answer or citations differ from the task file is HELD until
+    `nav-refresh` (C54; every queued task stores `evidence_sha256`), so stale citations are never served;
   * ALL dev/val tasks are in the queue (no subset) and each gets exactly two labels from two
     different reviewers. Built (C52/C53) with two of three reviewers per task (seed 42, load-balanced
     over pairs); reassigned before any label (C53a, `nav-reassign`) so that the SAME two reviewers
@@ -78,6 +81,9 @@ class NavTask(BaseModel):
     candidates: List[str] = Field(description="concept ids of the task's repository in the bundle (shown list)")
     assigned_to: List[str]
     source: str = Field(default="v1.0", description="v1.0 (splits_v1.0.json) | eih-swe-v2 (approved new task)")
+    evidence_sha256: Optional[str] = Field(default=None, description="sha256 of `cited_evidence` as shown (C54); "
+                                                                     "None in queues built before C54: the "
+                                                                     "citations themselves are compared then")
     task_sha256: Optional[str] = Field(default=None, description="sha256 of repository, question and reference "
                                                                  "answer as labelled (a changed task is reported)")
     added_in: int = Field(default=0, ge=0, description="0 = initial build, n = n-th `nav-extend`")
@@ -231,18 +237,29 @@ def task_sha(t: dict) -> str:
     return "sha256:" + hashlib.sha256(shown.encode("utf-8")).hexdigest()
 
 
+def evidence_sha(cited_evidence: Sequence[str]) -> str:
+    """sha256 of the citations a labeller is shown (C54)."""
+    import hashlib
+
+    return "sha256:" + hashlib.sha256(json.dumps(list(cited_evidence)).encode("utf-8")).hexdigest()
+
+
+def queued_evidence_sha(t: "NavTask") -> str:
+    return t.evidence_sha256 or evidence_sha(t.cited_evidence)
+
+
 def _nav_task(t: dict, split: str, concept_ids: Sequence[str], pair: List[str], added_in: int) -> NavTask:
     cand = candidates_for(concept_ids, t["repository"])
     if not cand:
         raise NavLabelError(f"{t['task_id']}: the bundle has no concepts for {t['repository']}")
-    cited = [f"{e.get('file_path')}" + (f" L{e['line_start']}-L{e.get('line_end') or e['line_start']}"
-                                         if e.get("line_start") else "")
-             for e in t.get("source_evidence", []) if e.get("file_path")]
+    from benchmark.audit_fixes import cited as _cited
+
+    cited = _cited(t.get("source_evidence", []))
     return NavTask(task_id=t["task_id"], split=split, repository=t["repository"], sdlc_stage=t["sdlc_stage"],
                    task_type=t["task_type"], query=t["query"], reference_answer=t["ground_truth"],
                    cited_evidence=cited, candidates=cand, assigned_to=pair,
                    source=t.get("set") or ("eih-swe-v2" if t.get("version") == "2.0" else "v1.0"),
-                   task_sha256=task_sha(t), added_in=added_in)
+                   task_sha256=task_sha(t), evidence_sha256=evidence_sha(cited), added_in=added_in)
 
 
 def _dev_val_records(tasks: Sequence[dict], split_of: Dict[str, str]) -> Dict[str, dict]:
@@ -353,7 +370,25 @@ def coverage(q: NavQueue, tasks: Sequence[dict], split_of: Dict[str, str]) -> Di
         "no_longer_dev_val": sorted(set(queued) - set(recs)),
         "changed_since_queued": sorted(tid for tid, t in queued.items()
                                        if tid in recs and t.task_sha256 and t.task_sha256 != task_sha(recs[tid])),
+        "citations_changed_since_queued": sorted(tid for tid, t in queued.items()
+                                                 if tid in recs and queued_evidence_sha(t) != _file_evidence_sha(recs[tid])),
     }
+
+
+def _file_evidence_sha(rec: dict) -> str:
+    from benchmark.audit_fixes import cited as _cited
+
+    return evidence_sha(_cited(rec.get("source_evidence", [])))
+
+
+def drift(t: "NavTask", rec: dict) -> List[str]:
+    """What of a queued task differs from the task file now: 'text' and/or 'citations'."""
+    out = []
+    if t.task_sha256 and t.task_sha256 != task_sha(rec):
+        out.append("text")
+    if queued_evidence_sha(t) != _file_evidence_sha(rec):
+        out.append("citations")
+    return out
 
 
 def load_dev_val(tasks_path: Path, splits_path: Path,
@@ -502,32 +537,54 @@ class NavLabelStore:
                 out[lab.task_id][lab.reviewer] = lab
         return out
 
-    def holds(self, q: Optional[NavQueue] = None) -> Dict[str, str]:
-        """task_id -> why it may not be labelled yet (C53). A task with no open audit fix is not listed.
+    def _task_records(self) -> Dict[str, dict]:
+        """dev/val task records as in the task file now (pilot + approved new tasks)."""
+        from benchmark import retrieval_labels as rl
 
-        An audit fix is a `fix_proposal` review item `<task_id>-fix-*`. Pending / partially approved /
-        needs_fix: held until reviewed. Approved: held until the queued question and answer equal the
-        fixed ones (apply the fix to the task file, then `nav-refresh`). Rejected: no hold.
+        try:
+            tasks, _ = load_dev_val(rl.TASKS_PATH, rl.SPLITS_PATH, review_store=self.review)
+        except (OSError, KeyError, ValueError):
+            return {}
+        return {t["task_id"]: t for t in tasks}
+
+    def holds(self, q: Optional[NavQueue] = None) -> Dict[str, str]:
+        """task_id -> why it may not be labelled yet (C53, C54). A task not listed may be labelled.
+
+        Audit fix (`fix_proposal` item `<task_id>-fix-v<n>`): the highest version governs, so a later
+        corrected fix supersedes an earlier one that got a `fix` decision (history kept). Pending /
+        partially approved / needs_fix: held until reviewed. Approved: held until the queue shows the fixed
+        question, answer AND citations (`review.py audit-apply <task>` writes the fix and refreshes).
+        Rejected: no hold from the fix.
+        Task file drift (C54): a queued task whose question, answer or citations differ from the task file is
+        held until `nav-refresh`, so `nav-next` never serves stale citations.
         """
+        from benchmark.audit_fixes import FIX_KIND, fixed_view, governing_fix, task_of
+
         q = q or self.queue()
         queued = {t.task_id: t for t in q.tasks}
         out: Dict[str, str] = {}
-        for b in self.review.batches():
-            for i in b.items:
-                if i.kind != "fix_proposal":
-                    continue
-                tid = i.item_id.split("-fix-", 1)[0]
-                t = queued.get(tid)
-                if t is None:
-                    continue
-                st = self.review.status(i, b)
-                if st == "rejected":
-                    continue
-                if st != "approved":
-                    out[tid] = f"audit fix {i.item_id} is {st} in {b.batch_id}: review it before labelling"
-                elif (t.query, t.reference_answer) != (i.query, i.proposed_answer):
-                    out[tid] = (f"audit fix {i.item_id} is approved but the queue holds the old text: apply the fix "
-                                "to the task file, then `review.py nav-refresh`")
+        with_fix = sorted({task_of(i.item_id) for b in self.review.batches() for i in b.items
+                           if i.kind == FIX_KIND} & set(queued))
+        for tid in with_fix:
+            b, i, st, superseded = governing_fix(self.review, tid)
+            t = queued[tid]
+            note = ("; supersedes " + ", ".join(f"{x['item_id']} ({x['status']})" for x in superseded)
+                    if superseded else "")
+            if st == "rejected":
+                continue
+            if st != "approved":
+                out[tid] = f"audit fix {i.item_id} is {st} in {b.batch_id}: review it before labelling{note}"
+            elif (t.query, t.reference_answer, list(t.cited_evidence)) != fixed_view(i):
+                out[tid] = (f"audit fix {i.item_id} is approved but not applied: run `review.py audit-apply {tid}` "
+                            f"(writes it into the task file and refreshes the queue){note}")
+        recs = self._task_records()
+        for tid, t in queued.items():
+            if tid in out or tid not in recs:
+                continue
+            d = drift(t, recs[tid])
+            if d:
+                out[tid] = (f"the task file's {' and '.join(d)} differ from the queue: run `review.py nav-refresh` "
+                            "(refused once the task has a label)")
         return out
 
     def next_task(self, reviewer: str) -> Optional[NavTask]:
@@ -538,20 +595,26 @@ class NavLabelStore:
         return next((t for t in q.tasks if reviewer in t.assigned_to and reviewer not in done.get(t.task_id, {})
                      and t.task_id not in held), None)
 
-    def refresh(self, tasks: Sequence[dict], split_of: Dict[str, str], dry_run: bool = False) -> List[str]:
-        """Update queued tasks whose question/answer changed (e.g. an applied audit fix), if still unlabelled.
+    def refresh(self, tasks: Sequence[dict], split_of: Dict[str, str], dry_run: bool = False,
+                only: Optional[Sequence[str]] = None) -> List[str]:
+        """Update queued tasks whose question, answer or citations changed in the task file (e.g. an applied
+        audit fix), if still unlabelled (C54: citations too). Returns the refreshed task ids.
 
-        Reviewers, split, candidates and the bundle hash stay as they are. A task that already has a label
-        is refused: its labels were made on the old text and need a decision (WORK_PLAN entry), not a refresh.
+        Reviewers, split, candidates and the bundle hash stay as they are. A changed task that already has a
+        label is refused: its labels were made on the old text and need a decision (WORK_PLAN entry). Queued
+        tasks from before C54 get their evidence hash stored (`backfilled`), citations unchanged.
         """
         q = self.check_bundle()
         recs = _dev_val_records(tasks, split_of)
         cur = self.current_labels(q)
-        changed = [t for t in q.tasks if t.task_id in recs and t.task_sha256 != task_sha(recs[t.task_id])]
+        scope = [t for t in q.tasks if t.task_id in recs and (only is None or t.task_id in set(only))]
+        changed = [t for t in scope if drift(t, recs[t.task_id])]
         labelled = [t.task_id for t in changed if cur.get(t.task_id)]
         if labelled:
             raise NavLabelError(f"{labelled} changed after being labelled; refresh refused (needs a decision)")
-        if not changed or dry_run:
+        backfill = {t.task_id for t in scope if t not in changed and t.evidence_sha256 is None}
+        self.backfilled = sorted(backfill)
+        if dry_run or not (changed or backfill):
             return [t.task_id for t in changed]
         from knowledge.okf.bundle import OKFBundle
 
@@ -560,9 +623,12 @@ class NavLabelStore:
         for t in changed:
             if new[t.task_id].candidates != t.candidates:
                 raise NavLabelError(f"{t.task_id}: refreshing would change its concept list; refused")
+        for t in q.tasks:
+            if t.task_id in backfill:
+                new[t.task_id] = t.model_copy(update={"evidence_sha256": evidence_sha(t.cited_evidence)})
         q2 = q.model_copy(update={"tasks": [new.get(t.task_id, t) for t in q.tasks]})
         self.queue_path.write_text(q2.model_dump_json(indent=2) + "\n", encoding="utf-8")
-        return sorted(new)
+        return sorted(t.task_id for t in changed)
 
     def start(self, reviewer: str, task_id: str, bundle_sha256: str, now: Optional[datetime] = None) -> None:
         reviewer = self.review.resolve_reviewer(reviewer)

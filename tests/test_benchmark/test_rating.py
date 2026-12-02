@@ -82,7 +82,7 @@ def test_cli_verify_key_and_rate_next_guard(setup, capsys):
 
 
 def test_constants_match_the_roster():
-    """REQUESTERS and PAIRS must name exactly the reviewers in reviewers.yaml (C42)."""
+    """REQUESTERS = the active reviewers, PAIRS = every pair of the raters in reviewers.yaml (C42, C54)."""
     import itertools
 
     from benchmark.drafting import REQUESTERS
@@ -90,7 +90,8 @@ def test_constants_match_the_roster():
 
     roster = ReviewStore().reviewers()
     assert sorted(REQUESTERS) == sorted(roster) and len(set(REQUESTERS)) == len(REQUESTERS)
-    assert {frozenset(p) for p in PAIRS} == {frozenset(p) for p in itertools.combinations(roster, 2)}
+    raters = ReviewStore().raters()
+    assert {frozenset(p) for p in PAIRS} == {frozenset(p) for p in itertools.combinations(raters, 2)}
     assert len(PAIRS) == len({frozenset(p) for p in PAIRS})
 
 

@@ -25,6 +25,11 @@ Navigation labels (RQ9, WORK_PLAN C52; docs/REVIEW_GUIDE.md):
   python scripts/review.py nav-reassign --reviewers A,B --decided-by .. --reason .. [--dry-run]
                                                                  lead: same two reviewers on every task (before any label)
   python scripts/review.py nav-report | nav-kappa | nav-reference
+
+Audit fixes and roster (WORK_PLAN C54):
+  python scripts/review.py audit-apply <task_id> --applied-by Avaneesh [--dry-run]
+                                                                 lead: write an APPROVED fix into the task file
+  python scripts/review.py reassign-batch --batch <id> --to A,B --decided-by .. --reason .. [--dry-run]
         lead: progress + coverage / agreement (all tasks) / union + intersection reference sets
 """
 
@@ -159,6 +164,16 @@ def main(argv=None) -> int:
     na.add_argument("--decided-by", required=True)
     na.add_argument("--reason", required=True)
     na.add_argument("--dry-run", action="store_true")
+    aa = sub.add_parser("audit-apply", help="lead: write an APPROVED audit fix into the task file, refresh the queue")
+    aa.add_argument("task_id")
+    aa.add_argument("--applied-by", required=True)
+    aa.add_argument("--dry-run", action="store_true")
+    rb = sub.add_parser("reassign-batch", help="lead: change who may decide a batch (history kept)")
+    rb.add_argument("--batch", required=True)
+    rb.add_argument("--to", required=True, help="comma list of active reviewers")
+    rb.add_argument("--decided-by", required=True)
+    rb.add_argument("--reason", required=True)
+    rb.add_argument("--dry-run", action="store_true")
     sub.add_parser("nav-report")
     sub.add_parser("nav-kappa")
     sub.add_parser("nav-reference")
@@ -311,10 +326,32 @@ def main(argv=None) -> int:
                 tasks, split_of = dev_val()
                 ids = ns.refresh(tasks, split_of, dry_run=args.dry_run)
                 print(("Would refresh: " if args.dry_run else "Refreshed: ") + (", ".join(ids) if ids else "nothing"))
+                if getattr(ns, "backfilled", None):
+                    print(("Would store" if args.dry_run else "Stored") + f" the evidence hash of {len(ns.backfilled)} "
+                          "queued task(s) built before C54 (citations unchanged).")
             elif args.cmd == "nav-reference":
                 print(json.dumps(reference_sets(ns), indent=2))
             else:
                 print(json.dumps(agreement(ns), indent=2))
+        elif args.cmd == "audit-apply":
+            from benchmark import retrieval_labels as rl
+            from benchmark.audit_fixes import apply_fix
+            from benchmark.nav_labels import NavLabelStore
+
+            ns = NavLabelStore(Path(args.root)) if args.root else NavLabelStore()
+            out = apply_fix(args.task_id, args.applied_by, store, rl.TASKS_PATH, rl.SPLITS_PATH, nav_store=ns,
+                            dry_run=args.dry_run)
+            print(("Would apply " if args.dry_run else "Applied ") + f"{out['item_id']} to {out['task_id']} "
+                  f"(approved by {', '.join(out['approved_by'])}; applied by {out['applied_by']})")
+            if out["superseded"]:
+                print("Supersedes: " + ", ".join(f"{x['item_id']} ({x['status']})" for x in out["superseded"]))
+            if not args.dry_run:
+                print("Navigation-label queue refreshed: " + (", ".join(out["refreshed"]) or "nothing to refresh"))
+        elif args.cmd == "reassign-batch":
+            b = store.reassign_batch(args.batch, [r for r in args.to.split(",") if r.strip()], args.decided_by,
+                                     args.reason, dry_run=args.dry_run)
+            print(f"{b.batch_id}: {b.assignment_history[-1]['from']} -> {b.assigned_to}"
+                  + ("   (dry run: nothing written)" if args.dry_run else ""))
         elif args.cmd == "kappa":
             print(json.dumps(calibration_agreement(store, args.batch_id), indent=2))
         elif args.cmd == "import-existing":

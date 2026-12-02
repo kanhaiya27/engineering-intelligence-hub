@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -307,3 +308,116 @@ def test_cli_hides_status_in_a_blind_batch(store, capsys):
     assert "in blind review" in out and "rejected" not in out
     assert cli.main(["--root", str(store.root), "next", "--reviewer", "Aryan"]) == 0
     assert "BLIND" in capsys.readouterr().out
+
+
+# --- C54: team change (Aryan Gupta stops reviewing, Aayan Mehrotra re-added with id `mehrotra`) ------------
+
+C54_ROSTER = """reviewers:
+  - Avaneesh Kumar Verma
+  - Sanvi Bhardwaj
+  - Aayan Mehrotra
+reviewer_ids:
+  Aayan Mehrotra: mehrotra
+former_reviewers:
+  - name: Aryan Gupta
+    until: '2026-12-02'
+    note: no more review work
+raters:
+  - Avaneesh Kumar Verma
+  - Sanvi Bhardwaj
+  - Aryan Gupta
+"""
+
+
+@pytest.fixture
+def c54(tmp_path):
+    (tmp_path / "reviewers.yaml").write_text(C54_ROSTER, encoding="utf-8")
+    return ReviewStore(tmp_path)
+
+
+def test_ids_keep_aayan_and_aryan_apart_and_former_reviewers_are_refused(c54):
+    assert c54.reviewers() == ["Avaneesh Kumar Verma", "Sanvi Bhardwaj", "Aayan Mehrotra"]
+    assert c54.resolve_reviewer("mehrotra") == c54.resolve_reviewer("Aayan Mehrotra") == "Aayan Mehrotra"
+    assert c54.resolve_reviewer("Sanvi") == "Sanvi Bhardwaj"
+    with pytest.raises(ReviewError, match="'mehrotra'"):
+        c54.resolve_reviewer("Aayan")                       # first name not accepted for a person with an id
+    with pytest.raises(ReviewError, match="no longer reviews"):
+        c54.resolve_reviewer("Aryan")
+    with pytest.raises(ReviewError, match="no longer reviews"):
+        c54.resolve_reviewer("Aryan Gupta")
+    # blind rating keeps its own roster until a decision is made
+    assert c54.raters() == ["Avaneesh Kumar Verma", "Sanvi Bhardwaj", "Aryan Gupta"]
+    assert c54.resolve_rater("Aryan") == "Aryan Gupta"
+    with pytest.raises(ReviewError, match="rater"):
+        c54.resolve_rater("mehrotra")
+
+
+def test_former_reviewer_cannot_decide_but_his_recorded_decisions_stay(store, tmp_path):
+    _batch(store, [_item("h1", requested_by=None)], assigned=())
+    store.decide("h1", "Aryan", "approve", minutes=1, now=T0)           # recorded while he was a reviewer
+    (tmp_path / "reviewers.yaml").write_text(C54_ROSTER, encoding="utf-8")
+    later = ReviewStore(tmp_path)
+    assert later.status(later.find("h1")[1]) == "approved"              # history still counts
+    assert [d.reviewer for d in later.decisions()] == ["Aryan Gupta"]
+    _batch(later, [_item("h2", requested_by=None)], batch_id="b2")
+    with pytest.raises(ReviewError, match="no longer reviews"):
+        later.decide("h2", "Aryan", "approve", minutes=1)
+
+
+def test_reassign_batch_keeps_history_and_refuses_after_blind_decisions(c54):
+    b = ReviewBatch(batch_id="r5", created_at=T0.isoformat(), purpose="calibration", reviews_required=3,
+                    assigned_to=["Avaneesh Kumar Verma", "Sanvi Bhardwaj"],
+                    items=[_item("p1", requested_by=None, drafted_by="lead_researcher")])
+    c54.save_batch(b)
+    sha = c54.find("p1")[1].content_sha()
+    with pytest.raises(ReviewError, match="needs 3"):
+        c54.reassign_batch("r5", ["Avaneesh", "Sanvi"], "Avaneesh Kumar Verma", "x")
+    dry = c54.reassign_batch("r5", ["Avaneesh", "Sanvi", "mehrotra"], "Avaneesh Kumar Verma", "team", dry_run=True)
+    assert dry.assigned_to[-1] == "Aayan Mehrotra" and c54.batches()[0].assigned_to == b.assigned_to
+    new = c54.reassign_batch("r5", ["Avaneesh", "Sanvi", "mehrotra"], "Avaneesh Kumar Verma", "team", now=T0)
+    saved = c54.batches()[0]
+    assert saved.assigned_to == ["Avaneesh Kumar Verma", "Sanvi Bhardwaj", "Aayan Mehrotra"] == new.assigned_to
+    assert saved.assignment_history == [{"at": T0.isoformat(), "decided_by": "Avaneesh Kumar Verma", "reason": "team",
+                                         "from": b.assigned_to, "to": saved.assigned_to}]
+    assert c54.find("p1")[1].content_sha() == sha                       # items untouched
+    c54.decide("p1", "mehrotra", "approve", minutes=1)
+    with pytest.raises(ReviewError, match="only before any decision"):
+        c54.reassign_batch("r5", ["Avaneesh", "Sanvi", "mehrotra"], "Avaneesh Kumar Verma", "again")
+    with pytest.raises(ReviewError, match="no longer reviews"):
+        c54.reassign_batch("r5", ["Aryan"], "Avaneesh Kumar Verma", "x")
+
+
+def test_reassign_non_blind_batch_cannot_drop_someone_who_decided(c54):
+    _batch(c54, [_item("d1", requested_by=None), _item("d2", requested_by=None)], batch_id="nb",
+           assigned=["Avaneesh Kumar Verma", "Sanvi Bhardwaj"])
+    c54.decide("d1", "Sanvi", "approve", minutes=1)
+    with pytest.raises(ReviewError, match="cannot be removed"):
+        c54.reassign_batch("nb", ["Avaneesh", "mehrotra"], "Avaneesh Kumar Verma", "x")
+    out = c54.reassign_batch("nb", ["Sanvi", "mehrotra"], "Avaneesh Kumar Verma", "x")
+    assert out.assigned_to == ["Sanvi Bhardwaj", "Aayan Mehrotra"] and c54.status(c54.find("d1")[1]) == "approved"
+
+
+def test_requester_never_decides_and_test_drafts_need_a_second_different_approver(c54, tmp_path):
+    from benchmark.drafting import assign_split
+
+    # Aayan requested draft-r1-03 as "Aayan": the same person, so he is refused on those items
+    _batch(c54, [_item("a1", requested_by="Aayan")], batch_id="r103",
+           assigned=["Avaneesh Kumar Verma", "Sanvi Bhardwaj", "Aayan Mehrotra"])
+    with pytest.raises(ReviewError, match="no self-approval"):
+        c54.decide("a1", "mehrotra", "approve", minutes=1)
+    assert c54.next_item("mehrotra") is None
+    # a draft that lands in the test split: two approvals, never the requester, never the same person twice
+    _batch(c54, [_item("s1", split="unassigned", requested_by="Sanvi Bhardwaj")], batch_id="r102",
+           assigned=["Avaneesh Kumar Verma", "Aayan Mehrotra"])
+    item = c54.find("s1")[1]
+    c54.assignments_path.write_text(json.dumps({"s1": {"split": "test", "stratum": "x", "slot": 0,
+                                                       "assigned_at": T0.isoformat(), "set": "eih-swe-v2"}}),
+                                    encoding="utf-8")
+    with pytest.raises(ReviewError, match="no self-approval"):
+        c54.decide("s1", "Sanvi", "approve", minutes=1)
+    c54.decide("s1", "mehrotra", "approve", minutes=1)
+    assert c54.required_reviews(item) == 2 and c54.status(item) == "partially_approved"
+    assert c54.next_item("mehrotra") is None                             # he cannot give the second approval
+    assert c54.next_item("Avaneesh")[1].item_id == "s1"
+    c54.decide("s1", "Avaneesh", "approve", minutes=1)
+    assert c54.status(item) == "approved"

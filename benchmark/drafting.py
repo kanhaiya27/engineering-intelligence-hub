@@ -43,8 +43,9 @@ SPLIT_ASSIGNMENTS = DATA_DIR / "review" / "split_assignments.json"
 EIH_SWE_TASKS = DATA_DIR / "eih_swe_tasks.json"
 SEED = 42
 DRAFTER = "Claude Opus 5.5 (EIH drafting tool)"
-# rotate per batch (R2); the three reviewers (reviewers.yaml, C36/C42). Existing batches keep their history.
-REQUESTERS = ("Avaneesh Kumar Verma", "Sanvi Bhardwaj", "Aryan Gupta")
+# rotate per batch (R2); the three active reviewers (reviewers.yaml; C36/C42, team changed in C54). Existing
+# batches keep their history (draft-r1-01..03 were requested by Avaneesh, Sanvi and Aayan).
+REQUESTERS = ("Avaneesh Kumar Verma", "Sanvi Bhardwaj", "Aayan Mehrotra")
 STAGES = ("requirements", "architecture", "development", "testing", "code_review", "maintenance")
 SLOT_BLOCK = ("dev", "dev", "val", "test", "test")                   # 40 / 20 / 40
 

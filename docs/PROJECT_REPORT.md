@@ -726,13 +726,18 @@ relative comparisons between systems on identical hardware remain valid.
 is the specific motivation for EIH-Fresh and the contamination audit, and results on
 public tiers are reported separately from results on the fresh set.
 
-**Benchmark review (disclosed 2026-11-25, WORK_PLAN C36, C37).** The benchmark is reviewed by
-three people: Sanvi Bhardwaj, Aryan Gupta and Avaneesh Kumar Verma. One of the three reviewers,
-Aryan Gupta, is the project's supervisor, and Avaneesh Kumar Verma is the system's developer, so
-neither is independent of the project. The 44 pilot tasks recorded as approved by
-"lead_researcher" were drafted and approved jointly by these three reviewers; their independence
-comes only from a later blind re-review in which each of the three decides on every task alone
-(agreement reported as Fleiss' kappa over 3 raters).
+**Benchmark review (disclosed 2026-11-25, WORK_PLAN C36, C37; team changed 2026-12-02, C54).** The
+benchmark is reviewed by three people: Sanvi Bhardwaj, Avaneesh Kumar Verma and Aayan Mehrotra.
+Avaneesh Kumar Verma is the system's developer, so he is not independent of the project. Until
+2026-12-02 the third reviewer was Aryan Gupta, the project's supervisor; he recorded no review decision
+before stepping back from review work (team decision), and Aayan Mehrotra, a team member, took his
+place. The 44 pilot tasks recorded as approved by "lead_researcher" were drafted and approved jointly
+by Sanvi Bhardwaj, Aryan Gupta and Avaneesh Kumar Verma; their independence comes only from a later
+blind re-review in which Avaneesh Kumar Verma, Sanvi Bhardwaj and Aayan Mehrotra each decide on every
+task alone (agreement reported as Fleiss' kappa over 3 raters). Aayan Mehrotra took no part in the
+joint approval. Proposed corrections to benchmark tasks are approved by a reviewer other than the one
+who requested them (Sanvi Bhardwaj or Aayan Mehrotra for the 2026-10-06 audit), and are applied
+exactly as approved, with the approver, the person applying it and the date recorded in the task file.
 
 **Navigation labels for RQ9 (disclosed 2026-12-02, WORK_PLAN C53a).** The concepts needed for each
 dev/val task, the reference for navigation precision and recall, are labelled by two people,

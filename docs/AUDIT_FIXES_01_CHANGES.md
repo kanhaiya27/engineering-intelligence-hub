@@ -8,32 +8,33 @@ Generated on 2026-12-02 from `benchmark/data/review/queue/audit-fixes-01.json` (
 `benchmark/data/meib_phase1_tasks.json` (the current tasks). Nothing was changed. All 20 are dev/val tasks;
 no test task is read here.
 
-**Who must approve each fix:** one decision by **Sanvi Bhardwaj or Aryan Gupta** (the batch is assigned to
-them; one approval is enough for a dev/val item). **Not Avaneesh Kumar Verma:** he requested the fixes, so the
-tool refuses his decision (no self-approval). The fixes were drafted by Claude Opus 5.5 (audit of 2026-10-06).
+**Who must approve each fix:** one decision by **Sanvi Bhardwaj or Aayan Mehrotra** (the batch is assigned to
+them since 2026-12-02, WORK_PLAN C54; it was Sanvi or Aryan Gupta before, with no decision recorded; one approval
+is enough for a dev/val item). **Not Avaneesh Kumar Verma:** he requested the fixes, so the tool refuses his
+decision (no self-approval). The fixes were drafted by Claude Opus 5.5 (audit of 2026-10-06).
 
 | # | Task | Split | Repo | Changes | Opens for nav labels after approval |
 |---|---|---|---|---|---|
-| 1 | `eih-phase1-code-015` | dev | flask | answer, alternatives, evidence | after the fix is applied to the task file + `nav-refresh` |
-| 2 | `eih-phase1-code-016` | val | fastapi | answer, alternatives, evidence | after the fix is applied to the task file + `nav-refresh` |
-| 3 | `eih-phase1-dev-023` | dev | flask | answer, alternatives, evidence | after the fix is applied to the task file + `nav-refresh` |
-| 4 | `eih-phase1-dev-026` | val | fastapi | answer, alternatives, evidence | after the fix is applied to the task file + `nav-refresh` |
-| 5 | `eih-phase1-ops-054` | dev | fastapi | answer, alternatives, evidence | after the fix is applied to the task file + `nav-refresh` |
-| 6 | `eih-phase1-ops-059` | dev | flask | question, answer, alternatives, evidence | after the fix is applied to the task file + `nav-refresh` |
-| 7 | `eih-phase1-test-038` | dev | fastapi | question, answer, alternatives, evidence | after the fix is applied to the task file + `nav-refresh` |
-| 8 | `eih-phase1-req-002` | val | fastapi | question, answer, alternatives, evidence | after the fix is applied to the task file + `nav-refresh` |
-| 9 | `eih-phase1-ops-058` | dev | fastapi | question, evidence | after the fix is applied to the task file + `nav-refresh` |
-| 10 | `eih-phase1-rev-046` | val | fastapi | evidence | at once (question and answer unchanged) |
-| 11 | `eih-phase1-code-017` | dev | flask | evidence | at once (question and answer unchanged) |
-| 12 | `eih-phase1-rev-043` | dev | flask | evidence | at once (question and answer unchanged) |
-| 13 | `eih-phase1-rev-047` | val | flask | evidence | at once (question and answer unchanged) |
-| 14 | `eih-phase1-req-005` | dev | flask | evidence | at once (question and answer unchanged) |
-| 15 | `eih-phase1-req-010` | dev | fastapi | evidence | at once (question and answer unchanged) |
-| 16 | `eih-phase1-dev-021` | val | flask | evidence | at once (question and answer unchanged) |
-| 17 | `eih-phase1-dev-028` | dev | fastapi | evidence | at once (question and answer unchanged) |
-| 18 | `eih-phase1-dev-030` | dev | fastapi | evidence | at once (question and answer unchanged) |
-| 19 | `eih-phase1-req-008` | dev | fastapi | evidence | at once (question and answer unchanged) |
-| 20 | `eih-phase1-test-034` | dev | fastapi | evidence | at once (question and answer unchanged) |
+| 1 | `eih-phase1-code-015` | dev | flask | answer, alternatives, evidence | after `review.py audit-apply` (C54) |
+| 2 | `eih-phase1-code-016` | val | fastapi | answer, alternatives, evidence | after `review.py audit-apply` (C54) |
+| 3 | `eih-phase1-dev-023` | dev | flask | answer, alternatives, evidence | after `review.py audit-apply` (C54) |
+| 4 | `eih-phase1-dev-026` | val | fastapi | answer, alternatives, evidence | after `review.py audit-apply` (C54) |
+| 5 | `eih-phase1-ops-054` | dev | fastapi | answer, alternatives, evidence | after `review.py audit-apply` (C54) |
+| 6 | `eih-phase1-ops-059` | dev | flask | question, answer, alternatives, evidence | after `review.py audit-apply` (C54) |
+| 7 | `eih-phase1-test-038` | dev | fastapi | question, answer, alternatives, evidence | after `review.py audit-apply` (C54) |
+| 8 | `eih-phase1-req-002` | val | fastapi | question, answer, alternatives, evidence | after `review.py audit-apply` (C54) |
+| 9 | `eih-phase1-ops-058` | dev | fastapi | question, evidence | after `review.py audit-apply` (C54) |
+| 10 | `eih-phase1-rev-046` | val | fastapi | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 11 | `eih-phase1-code-017` | dev | flask | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 12 | `eih-phase1-rev-043` | dev | flask | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 13 | `eih-phase1-rev-047` | val | flask | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 14 | `eih-phase1-req-005` | dev | flask | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 15 | `eih-phase1-req-010` | dev | fastapi | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 16 | `eih-phase1-dev-021` | val | flask | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 17 | `eih-phase1-dev-028` | dev | fastapi | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 18 | `eih-phase1-dev-030` | dev | fastapi | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 19 | `eih-phase1-req-008` | dev | fastapi | evidence | after `review.py audit-apply` (C54; writes the new citations) |
+| 20 | `eih-phase1-test-034` | dev | fastapi | evidence | after `review.py audit-apply` (C54; writes the new citations) |
 
 ## Question or answer changes (9)
 

@@ -1,7 +1,7 @@
 # Navigation labels: step-by-step guide (Windows)
 
 **For:** Sanvi Bhardwaj and Avaneesh Kumar Verma. You two label **every** task: 36 tasks each.
-Aryan Gupta does not label navigation (WORK_PLAN C53a).
+Aryan Gupta does not label navigation (WORK_PLAN C53a), and since 2026-12-02 does no review work at all (C54).
 (Checking benchmark tasks and blind rating have their own guide: `docs/REVIEW_GUIDE_BENCHMARK.md`.)
 
 **What you do.** For each task you get a question about Flask or FastAPI and its correct answer.

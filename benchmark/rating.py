@@ -35,8 +35,9 @@ from benchmark.review import REVIEW_DIR, ReviewError, ReviewStore
 RATING_DIR = REVIEW_DIR / "rating"
 RATINGS_DIR = REVIEW_DIR / "ratings"
 KEY_DIR = Path("C:/EIH_keys")
-# Every pair of the three reviewers once (reviewers.yaml, ASK_ME R3 / WORK_PLAN C36, C42). Batches built
-# earlier keep the raters they record. tests/test_benchmark/test_rating.py checks this against the roster.
+# Every pair of the three raters once (`raters` in reviewers.yaml; ASK_ME R3 / WORK_PLAN C36, C42). Raters are
+# kept apart from the review roster since C54 (Aryan Gupta stopped reviewing; whether he still rates is open).
+# Batches built earlier keep the raters they record. tests/test_benchmark/test_rating.py checks this.
 PAIRS = (("Avaneesh Kumar Verma", "Sanvi Bhardwaj"), ("Avaneesh Kumar Verma", "Aryan Gupta"),
          ("Sanvi Bhardwaj", "Aryan Gupta"))
 
@@ -144,7 +145,7 @@ class RatingStore:
         return [b.batch_id for b in self.batches() if not b.key_verified_at]
 
     def next_unit(self, rater: str) -> Optional[tuple]:
-        rater = self.review.resolve_reviewer(rater)
+        rater = self.review.resolve_rater(rater)
         done = {(r.batch_id, r.blind_id) for r in self.ratings() if r.rater == rater}
         for b in self.batches():
             if not b.key_verified_at:
@@ -156,7 +157,7 @@ class RatingStore:
 
     def rate(self, blind_id: str, rater: str, correctness: int, completeness: int, accept: bool,
              note: Optional[str] = None, now: Optional[datetime] = None) -> Rating:
-        rater = self.review.resolve_reviewer(rater)
+        rater = self.review.resolve_rater(rater)
         for b in self.batches():
             for u in b.units:
                 if u.blind_id == blind_id:

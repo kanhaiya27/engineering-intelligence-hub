@@ -3,13 +3,15 @@
 (Moved here unchanged from `docs/REVIEW_GUIDE.md` on 2026-12-02, WORK_PLAN C53a. The navigation-label
 guide is now `docs/REVIEW_GUIDE.md`.)
 
-For: Sanvi Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma (full names confirmed 2026-11-25; Aayan
-and Radhesh were removed, WORK_PLAN C36). About 3 hours a day. On the command line your first name
-is enough: `Sanvi`, `Aryan`, `Avaneesh`.
+For: Sanvi Bhardwaj, Avaneesh Kumar Verma and Aayan Mehrotra (team decision 2026-12-02, WORK_PLAN
+C54: Aryan Gupta does no more review work; Aayan Mehrotra, removed on 2026-11-25 under C36, is
+re-added). About 3 hours a day. On the command line: `Sanvi`, `Avaneesh`, and **`mehrotra`** for Aayan
+Mehrotra (his id; the first name is not accepted, so he is never confused with Aryan Gupta).
 
-**Who the reviewers are (disclosed in the paper).** One of the three benchmark reviewers, Aryan
-Gupta, is the project's supervisor (Mr. Aryan Gupta, UPES, the project guide). Avaneesh Kumar Verma
-is the system's developer. Sanvi Bhardwaj is a reviewer.
+**Who the reviewers are (disclosed in the paper).** Avaneesh Kumar Verma is the system's developer.
+Sanvi Bhardwaj and Aayan Mehrotra are reviewers. Until 2026-12-02 the third reviewer was the project's
+supervisor, Aryan Gupta; he recorded no decision. Step-by-step commands for the R5 re-review and the
+audit fixes: `docs/AUDIT_R5_GUIDE.md`.
 
 Each benchmark task is a question about a real open-source project (Flask, FastAPI, Requests,
 Pytest, Sphinx, Pylint) at one fixed version, with an answer and the exact lines of code or docs
@@ -152,7 +154,8 @@ python scripts/review.py rate <H0xx> --reviewer <name> --correctness 1-5 --compl
 | accept | Would you accept it as a correct answer? Extra correct detail is fine |
 
 Each answer is rated by two different people. With three raters that is 27, 25 and 28 answers
-(Avaneesh, Sanvi, Aryan), reassigned with seed 42 on 2026-11-25.
+(Avaneesh, Sanvi, Aryan), reassigned with seed 42 on 2026-11-25. **Open (ASK_ME K3, C54):** Aryan Gupta no
+longer reviews; whether he still rates, or his 28 slots move, is not decided yet. Until then nothing changes.
 
 **Rating is blocked until the batch's key is verified** (WORK_PLAN C42). The key (which system
 wrote each answer) is kept outside the repository by a key holder, never on a rater's machine.
