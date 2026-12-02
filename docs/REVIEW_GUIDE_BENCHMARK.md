@@ -154,8 +154,8 @@ python scripts/review.py rate <H0xx> --reviewer <name> --correctness 1-5 --compl
 | accept | Would you accept it as a correct answer? Extra correct detail is fine |
 
 Each answer is rated by two different people. With three raters that is 27, 25 and 28 answers
-(Avaneesh, Sanvi, Aryan), reassigned with seed 42 on 2026-11-25. **Open (ASK_ME K3, C54):** Aryan Gupta no
-longer reviews; whether he still rates, or his 28 slots move, is not decided yet. Until then nothing changes.
+(Avaneesh, Sanvi, Aayan Mehrotra), reassigned with seed 42 on 2026-11-25. Aayan Mehrotra took Aryan
+Gupta's 28 slots on 2026-12-02, before any rating (ASK_ME K3 = b, C55). Aayan types `--reviewer mehrotra`.
 
 **Rating is blocked until the batch's key is verified** (WORK_PLAN C42). The key (which system
 wrote each answer) is kept outside the repository by a key holder, never on a rater's machine.

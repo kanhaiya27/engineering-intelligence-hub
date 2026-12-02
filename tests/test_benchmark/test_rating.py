@@ -23,12 +23,15 @@ def _trials():
     return out
 
 
+ROSTER = ("reviewers:\n  - Avaneesh Kumar Verma\n  - Sanvi Bhardwaj\n  - Aayan Mehrotra\n"
+          "reviewer_ids:\n  Aayan Mehrotra: mehrotra\n")
+
+
 @pytest.fixture
 def setup(tmp_path):
     rev = tmp_path / "rev"
     rev.mkdir()
-    (rev / "reviewers.yaml").write_text("reviewers:\n  - Avaneesh Kumar Verma\n  - Sanvi Bhardwaj\n  - Aryan Gupta\n",
-                                        encoding="utf-8")
+    (rev / "reviewers.yaml").write_text(ROSTER, encoding="utf-8")
     tasks = {f"{st}-{k}": {"query": "q", "ground_truth": "gt"} for st in
              ("requirements", "architecture", "development", "testing", "code_review", "maintenance") for k in range(2)}
     batch = build_batch(_trials(), tasks, {}, "m1-test", n=40, key_dir=tmp_path / "keys", out_dir=rev / "rating",
@@ -103,7 +106,7 @@ def test_rating_rules(setup):
     rs.rate(u.blind_id, "Sanvi", 4, 3, True)
     with pytest.raises(ReviewError, match="already rated"):
         rs.rate(u.blind_id, "Sanvi", 4, 3, True)
-    outsider = next(r for r in ("Aryan", "Sanvi", "Avaneesh") if r not in " ".join(u.raters))
+    outsider = next(r for r in ("Aayan Mehrotra", "Sanvi Bhardwaj", "Avaneesh Kumar Verma") if r not in u.raters)
     with pytest.raises(ReviewError, match="assigned"):
         rs.rate(u.blind_id, outsider, 4, 3, True)
     assert rs.next_unit("Sanvi")[1].blind_id != u.blind_id
@@ -137,3 +140,75 @@ def test_selection_picks_best_agreement_and_threshold():
     assert res["chosen_threshold"] == pytest.approx(0.8) and res["candidates"]["good"]["kappa_at_threshold"] == 1.0
     t, k = best_threshold([0.1, 0.2, 0.9], [False, False, True])
     assert k == 1.0 and t == pytest.approx(0.9)
+
+
+# --- C55 (ASK_ME K3 b): moving one rater's slots before any rating ---------------------------------------
+def _four_raters(rev):
+    (rev / "reviewers.yaml").write_text(ROSTER + "raters:\n  - Avaneesh Kumar Verma\n  - Sanvi Bhardwaj\n"
+                                        "  - Aayan Mehrotra\n  - Test Rater\n", encoding="utf-8")
+
+
+def test_reassign_rater_moves_only_the_names(setup):
+    tmp, rev, batch = setup
+    _four_raters(rev)
+    path = rev / "rating" / "m1-test.json"
+    before = json.loads(path.read_text(encoding="utf-8"))
+    rs = RatingStore(rev)
+    with pytest.raises(ReviewError, match="decided-by"):
+        rs.reassign_rater("m1-test", "Aayan Mehrotra", "Test Rater", "", "")
+    with pytest.raises(ReviewError, match="rates nothing"):
+        rs.reassign_rater("m1-test", "Nobody", "Test Rater", "lead", "why")
+    with pytest.raises(ReviewError, match="two different raters"):
+        rs.reassign_rater("m1-test", "Aayan Mehrotra", "Sanvi", "lead", "why")
+    with pytest.raises(ReviewError, match="same person"):
+        rs.reassign_rater("m1-test", "Aayan Mehrotra", "mehrotra", "lead", "why")
+    rs.reassign_rater("m1-test", "Aayan Mehrotra", "Test Rater", "lead", "why", dry_run=True)
+    assert json.loads(path.read_text(encoding="utf-8")) == before                    # dry run writes nothing
+    out = rs.reassign_rater("m1-test", "Aayan Mehrotra", "Test Rater", "lead", "why")
+    after = json.loads(path.read_text(encoding="utf-8"))
+    assert b"\r\n" not in path.read_bytes()
+    same = ("units", "rater_history")
+    assert {k: v for k, v in after.items() if k not in same} == \
+        {k: v for k, v in before.items() if k not in same}                          # key hash etc. unchanged
+    moved = [x["blind_id"] for x in before["units"] if "Aayan Mehrotra" in x["raters"]]
+    for x, y in zip(before["units"], after["units"]):
+        assert {k: v for k, v in x.items() if k != "raters"} == {k: v for k, v in y.items() if k != "raters"}
+        assert y["raters"] == ["Test Rater" if r == "Aayan Mehrotra" else r for r in x["raters"]]  # position kept
+    assert out.rater_history[-1]["units"] == moved and out.rater_history[-1]["from"] == "Aayan Mehrotra"
+
+
+def test_reassign_rater_refused_once_the_old_rater_has_rated(setup):
+    tmp, rev, batch = setup
+    _four_raters(rev)
+    rs = RatingStore(rev)
+    rs.verify_key("m1-test", tmp / "keys" / "m1-test_key.json")
+    b, u = rs.next_unit("mehrotra")
+    rec = rs.rate(u.blind_id, "mehrotra", 4, 4, True)
+    assert rec.rater == "Aayan Mehrotra" and (rev / "ratings" / "mehrotra.jsonl").exists()   # id, not "aayan"
+    with pytest.raises(ReviewError, match="already rated 1"):
+        rs.reassign_rater("m1-test", "Aayan Mehrotra", "Test Rater", "lead", "why")
+
+
+def test_cli_reassign_rater(setup, capsys):
+    from scripts import review as cli
+
+    tmp, rev, batch = setup
+    _four_raters(rev)
+    args = ["--root", str(rev), "reassign-rater", "--batch", "m1-test", "--from", "Aayan Mehrotra",
+            "--to", "Test Rater", "--decided-by", "lead", "--reason", "test"]
+    assert cli.main(args + ["--dry-run"]) == 0 and "dry run" in capsys.readouterr().out
+    assert cli.main(args) == 0 and "moved from Aayan Mehrotra to Test Rater" in capsys.readouterr().out
+    assert cli.main(args) == 2                                                    # nothing left to move
+
+
+def test_m1_batch_carries_the_k3_decision():
+    """Real m1-rating-01: Aryan Gupta's 28 slots went to Aayan Mehrotra before any rating (ASK_ME K3 b)."""
+    from benchmark.rating import RATING_DIR
+
+    b = json.loads((RATING_DIR / "m1-rating-01.json").read_text(encoding="utf-8"))
+    names = [r for u in b["units"] for r in u["raters"]]
+    assert "Aryan Gupta" not in names and names.count("Aayan Mehrotra") == 28
+    assert all(len(set(u["raters"])) == 2 for u in b["units"])
+    h = b["rater_history"]
+    assert [(x["from"], x["to"], len(x["units"])) for x in h] == [("Aryan Gupta", "Aayan Mehrotra", 28)]
+    assert b["key_sha256"] == "sha256:bde0ce13646f868c2bf24461ab8101ede1b72ac0f4d79466efbd065609003e00"

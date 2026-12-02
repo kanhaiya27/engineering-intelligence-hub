@@ -14,8 +14,8 @@ human judgement. It is chosen before any system-level comparison.
   - 9 tasks whose question or reference answer has a proposed fix are excluded, decided from the audit
     alone before any rating.
 - **Raters.** Each answer is rated by 2 of the 4 reviewers (rotating pairs). *Note 2026-11-25 (WORK_PLAN
-  C36): there are now 3 reviewers (Sanvi Bhardwaj, Aryan Gupta, Avaneesh Kumar Verma; the M1 raters are unchanged after the
-  2026-12-02 team change, C54, until ASK_ME K3 is decided), so each answer is
+  C36): there are now 3 raters (Avaneesh Kumar Verma, Sanvi Bhardwaj and, since 2026-12-02, Aayan Mehrotra in
+  place of Aryan Gupta: ASK_ME K3 = b, C55, before any rating), so each answer is
   rated by 2 of the 3 (27 / 25 / 28 answers each, seed 42). Inter-rater agreement here stays pairwise,
   2 raters per answer. Fleiss' kappa over 3 raters applies to the R5 task re-review (`docs/REVIEW_GUIDE_BENCHMARK.md`),
   not to these ratings.* Raters see:
@@ -49,8 +49,8 @@ human judgement. It is chosen before any system-level comparison.
     ratings are unaffected, because the raters judge the same text either way.
   - The key was written once with `scripts/recover_rating_key.py --accept-method-a` to
     `C:/EIH_keys/m1-rating-01_key.json`, outside the repository. It is never committed, printed or logged.
-  - **Key holder: Abdon William Luiz**, who is not a rater and not on the team. The raters stay Avaneesh Kumar Verma,
-    Sanvi Bhardwaj and Aryan Gupta.
+  - **Key holder: Abdon William Luiz**, who is not a rater and not on the team. The raters are Avaneesh Kumar Verma,
+    Sanvi Bhardwaj and Aayan Mehrotra (C55; Aryan Gupta until 2026-12-02, with no rating).
   - **Hand-off:** (1) the key file is given to the key holder; (2) every local copy is deleted (the file in
     `C:/EIH_keys/`, any copy made to transfer it, and the recycle bin); (3) the key holder runs
     `python scripts/review.py verify-key --batch m1-rating-01 --key <path>` once, which checks the sha256 and
