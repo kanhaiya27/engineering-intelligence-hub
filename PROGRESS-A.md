@@ -8,6 +8,43 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-02 (late night) — audit fixes + R5: reviewer guide, nothing decided · branch `docs/audit-r5-guide`
+
+From master `e1d9bc2` (PR #32 merged). Docs only: no task, decision, label or queue changed. The commands were
+checked on a scratch copy of `benchmark/data/review` (`--root`), which was then deleted. Avaneesh's untracked
+navigation-label file in this checkout was not opened or touched.
+
+**Done**
+- `docs/AUDIT_R5_GUIDE.md`: Windows cmd steps for the R5 batches and `audit-fixes-01`, the effect of each decision
+  on the navigation-label hold, sending decisions back, lead steps, and the 70 drafts (ids and labels only).
+- `docs/AUDIT_FIXES_01_CHANGES.md`: old vs new for all 20 fixes, generated from the queue and the task file (dev/val
+  only). Reviewers are told to open it only after their R5 decisions on the same tasks.
+
+**Found (real counts)**
+- Decisions in git: 0 on every batch (`report`: 44 in_blind_review, 126 pending).
+- `audit-fixes-01`: 20 dev/val fixes, one decision each by Sanvi or Aryan. Avaneesh is refused because he requested
+  them. 9 change the question or answer (open only after the fix is applied to the task file and `nav-refresh`); 11
+  change only the evidence (open on approval). A reject opens the task with the original text; a fix decision keeps
+  it held.
+- R5: 44 tasks × 3 blind decisions = 132 (44 each). The 20 R5 dev/val tasks are exactly the 20 held tasks. R5 does
+  not affect the holds.
+- Drafts: 70, 0 decisions. Up to 98 decisions if all are approved (28 would land in test and need a second
+  approval; DERIVED, C52).
+- **Two tool gaps, open for Avaneesh:**
+  - after an evidence-only approval, `nav-next` still shows the old citations, and `nav-refresh` does not update
+    them (the task hash covers only the question and answer);
+  - a `fix` decision on an audit fix keeps the task held even after a later corrected fix is approved.
+
+**Tests**: not run (docs only).
+
+**Next**:
+- reviewers do R5 `calibration-01` / `r5-independent-01` first, then Sanvi/Aryan decide `audit-fixes-01`;
+- decide the two gaps before the 11 evidence-only tasks are labelled.
+
+**Blocked**: the 20 held navigation-label tasks wait for the 20 fix decisions (Sanvi/Aryan).
+
+---
+
 ## 2026-12-02 (night) — C53a: navigation labels by Sanvi and Avaneesh on every task; plain Windows guide · branch `chore/nav-labels-two-reviewers`
 
 From up-to-date master `c987c3e` (PR #31 merged). No enrichment or experiment run, no label recorded.
