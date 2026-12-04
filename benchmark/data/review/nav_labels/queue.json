@@ -581,9 +581,10 @@
       "sdlc_stage": "development",
       "task_type": "code_generation",
       "query": "Write a custom Flask CLI command group `db_cli` with a command `init_db` that uses `with_appcontext`.",
-      "reference_answer": "```python\nimport click\nfrom flask import current_app\nfrom flask.cli import with_appcontext, AppGroup\n\ndb_cli = AppGroup('db', help='Database management commands.')\n\n@db_cli.command('init')\n@with_appcontext\ndef init_db_command():\n    click.echo(f'Initialized database for {current_app.name}')\n```",
+      "reference_answer": "```python\nimport click\nfrom flask import current_app\nfrom flask.cli import AppGroup, with_appcontext\n\ndb_cli = AppGroup('db_cli', help='Database management commands.')\n\n@db_cli.command('init_db')\n@with_appcontext\ndef init_db():\n    click.echo(f'Initialized database for {current_app.name}')\n```\n`AppGroup.command` already wraps each callback in `with_appcontext`, so the explicit decorator is optional (harmless).",
       "cited_evidence": [
-        "src/flask/cli.py L400-L460"
+        "src/flask/cli.py L366-L388",
+        "src/flask/cli.py L391-L413"
       ],
       "candidates": [
         "code/flask/src/flask/__init__.py",
@@ -617,8 +618,8 @@
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
-      "evidence_sha256": "sha256:82926e8494509e7ca514e7aca5a909114e910309de45562f65ff1deb102e1e6d",
-      "task_sha256": "sha256:594c42c78f488983d96df1a041cdb3b39cce9d06bc2b6d068372843ae150f356",
+      "evidence_sha256": "sha256:d95c57844003fb13f8e26780f5345c6c1361e41dae48ffc58a04d01f665ec59e",
+      "task_sha256": "sha256:b3bc76dd792fc8b4e71837ff8a1d089f035d8b675c82a5845d9542da7716e43d",
       "added_in": 0
     },
     {
@@ -676,9 +677,12 @@
       "sdlc_stage": "development",
       "task_type": "code_generation",
       "query": "Write a FastAPI endpoint demonstrating `Query` validation with `min_length`, `max_length`, and `regex`.",
-      "reference_answer": "```python\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\n@app.get('/search/')\nasync def search(\n    q: str = Query(\n        ...,\n        min_length=3,\n        max_length=50,\n        pattern=r'^[a-zA-Z0-9_-]+$',\n        description='Search query term'\n    )\n):\n    return {'q': q}\n```",
+      "reference_answer": "```python\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\n@app.get('/search/')\nasync def search(q: str = Query(..., min_length=3, max_length=50, pattern=r'^[a-zA-Z0-9_-]+$')):\n    return {'q': q}\n```\nAt this FastAPI version the `regex` argument is deprecated (\"Deprecated in FastAPI 0.100.0 and Pydantic v2, use `pattern` instead.\"); use `pattern`.",
       "cited_evidence": [
-        "fastapi/params.py L20-L60"
+        "docs/en/docs/tutorial/query-params-str-validations.md L238-L276",
+        "docs/en/docs/tutorial/query-params-str-validations.md L278-L340",
+        "docs_src/query_params_str_validations/tutorial004.py L1-L17",
+        "fastapi/params.py L44-L50"
       ],
       "candidates": [
         "code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py",
@@ -734,8 +738,8 @@
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
-      "evidence_sha256": "sha256:72ce4c5a24fabdf3f39bff6a376dde61e381216fe27b101df3fd97c11c7c088d",
-      "task_sha256": "sha256:8c8453ef6fea07e382c263d2579e7a68e941663aa49f45affa31ee8950943cc8",
+      "evidence_sha256": "sha256:e8a12a53da1e57d3859d40c74dc8b29090d9a41dad012a27233c31dcdfd91046",
+      "task_sha256": "sha256:b69a47396c90c814053bdc2d143d69a4f130ab056fd05e53f2506b9b0fa46cb0",
       "added_in": 0
     },
     {
@@ -747,7 +751,8 @@
       "query": "Write a custom Starlette/FastAPI middleware that measures request execution time and adds an `X-Process-Time` response header.",
       "reference_answer": "```python\nimport time\nfrom fastapi import FastAPI, Request\n\napp = FastAPI()\n\n@app.middleware('http')\nasync def add_process_time_header(request: Request, call_next):\n    start_time = time.perf_counter()\n    response = await call_next(request)\n    process_time = time.perf_counter() - start_time\n    response.headers['X-Process-Time'] = str(process_time)\n    return response\n```",
       "cited_evidence": [
-        "docs/en/docs/tutorial/middleware.md"
+        "docs/en/docs/tutorial/middleware.md L19-L55",
+        "docs_src/middleware/tutorial001.py L1-L14"
       ],
       "candidates": [
         "code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py",
@@ -803,7 +808,7 @@
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
-      "evidence_sha256": "sha256:029b1dcc1f23facc7877675bd4e6294042d19a356107483196048c324502f2af",
+      "evidence_sha256": "sha256:e3f050f2b72a6bc02d96c67dea4c90793b376cbbe97795bc6b33421261121779",
       "task_sha256": "sha256:b7599fd84a559c5a41b762610aeac94d814ba2bd72eb86899a1c2f2b062bb6d4",
       "added_in": 0
     },
@@ -1232,10 +1237,11 @@
       "repository": "fastapi/fastapi",
       "sdlc_stage": "requirements",
       "task_type": "requirement_understanding",
-      "query": "What are FastAPI's requirements for automatic OpenAPI documentation generation?",
-      "reference_answer": "FastAPI requires standard Python type hints, Pydantic models for request/response payloads, and route decorators (@app.get, @app.post) to automatically build OpenAPI schemas and interactive Swagger UI/ReDoc endpoints at /docs and /redoc.",
+      "query": "Which open standards does FastAPI build on to generate API documentation automatically, and which documentation interfaces does it serve by default?",
+      "reference_answer": "FastAPI generates an OpenAPI schema (with JSON Schema for data models) from the path operations and type declarations, and serves two interactive documentation UIs by default: Swagger UI at `/docs` and ReDoc at `/redoc`.",
       "cited_evidence": [
-        "docs/en/docs/features.md"
+        "docs/en/docs/features.md L12-L29",
+        "fastapi/applications.py L399-L446"
       ],
       "candidates": [
         "code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py",
@@ -1291,8 +1297,8 @@
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
-      "evidence_sha256": "sha256:58c14aabb76635b6b0fa4203eaff30863cba25b78475e8074f1701fa4e09f46a",
-      "task_sha256": "sha256:923ec1cea6e4f507b6ccc9b439f209e9e3a6b2ab1e2911448ea4b69563dda5de",
+      "evidence_sha256": "sha256:f6928ab9482540cbc3a8b1554bc7b0b1861ba6454437a2ece0a344a2b68cb7b8",
+      "task_sha256": "sha256:9b54e8f07ca6a85f3974d2cc22fb40a39940998535f5efc3a6180e19b49f6c7f",
       "added_in": 0
     },
     {
@@ -1518,7 +1524,8 @@
       "query": "What OAuth2 password flow security utilities does FastAPI provide in fastapi.security?",
       "reference_answer": "FastAPI provides `OAuth2PasswordBearer` and `OAuth2PasswordRequestForm` in `fastapi.security` to extract bearer tokens from the Authorization header and parse standard OAuth2 password request form fields (username, password, scope, grant_type).",
       "cited_evidence": [
-        "fastapi/security/oauth2.py L40-L90"
+        "fastapi/security/oauth2.py L391-L485",
+        "fastapi/security/oauth2.py L16-L149"
       ],
       "candidates": [
         "code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py",
@@ -1574,7 +1581,7 @@
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
-      "evidence_sha256": "sha256:7ee90c783dbe06d7ecec1c3c14a7c4a250b5c173a188204aa841cd80a639c337",
+      "evidence_sha256": "sha256:da061220ea9fc930f3aadcb4f01a7f285d106f175393a359bc4f3364476277c1",
       "task_sha256": "sha256:a7dd22d422a905b35d6f56b7206dda088b568e377a0fbff13cbdcf29a4700587",
       "added_in": 0
     },
@@ -2220,10 +2227,12 @@
       "repository": "fastapi/fastapi",
       "sdlc_stage": "testing",
       "task_type": "test_generation",
-      "query": "Write an asynchronous pytest test for a FastAPI async endpoint using `httpx.AsyncClient` and `ASGITransport`.",
-      "reference_answer": "```python\nimport pytest\nimport httpx\nfrom fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get('/async-hello')\nasync def async_hello():\n    return {'message': 'async world'}\n\n@pytest.mark.asyncio\nasync def test_async_endpoint():\n    transport = httpx.ASGITransport(app=app)\n    async with httpx.AsyncClient(transport=transport, base_url='http://test') as client:\n        response = await client.get('/async-hello')\n        assert response.status_code == 200\n        assert response.json() == {'message': 'async world'}\n```",
+      "query": "Write an asynchronous pytest test for a FastAPI async endpoint using `httpx.AsyncClient`, following the approach in FastAPI's async testing docs.",
+      "reference_answer": "```python\nimport pytest\nfrom httpx import AsyncClient\n\nfrom .main import app\n\n@pytest.mark.anyio\nasync def test_root():\n    async with AsyncClient(app=app, base_url='http://test') as ac:\n        response = await ac.get('/')\n    assert response.status_code == 200\n    assert response.json() == {'message': 'Tomato'}\n```",
       "cited_evidence": [
-        "docs/en/docs/advanced/async-tests.md"
+        "docs/en/docs/advanced/async-tests.md L21-L43",
+        "docs_src/async_tests/test_main.py L1-L12",
+        "docs_src/async_tests/main.py L1-L8"
       ],
       "candidates": [
         "code/fastapi/_.github/actions/comment-docs-preview-in-pr/app/main.py",
@@ -2279,8 +2288,8 @@
         "Sanvi Bhardwaj"
       ],
       "source": "v1.0",
-      "evidence_sha256": "sha256:2745d35a94a8152198a54abdc2d4a7fd3ed8ee6bcaaafbb3a5362f88e4b6f9a5",
-      "task_sha256": "sha256:b038b6c0847547fc6752f85dd87a5ffc96c3a49d241c13012e57b6da1c23a818",
+      "evidence_sha256": "sha256:831ff48abbd55f15e3824b66dacdd9c2049bb85491ec3054cac28bd240265e99",
+      "task_sha256": "sha256:1ae126d9f2246081cf443c5b13ba4472dfac5bb59ed64c080f29156173bfabe6",
       "added_in": 0
     }
   ]

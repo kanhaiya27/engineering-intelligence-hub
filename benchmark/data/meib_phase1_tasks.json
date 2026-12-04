@@ -32,7 +32,7 @@
     },
     {
       "task_id": "eih-phase1-req-002",
-      "version": "1.0",
+      "version": "1.2",
       "repository": "fastapi/fastapi",
       "sdlc_stage": "requirements",
       "task_type": "requirement_understanding",
@@ -40,10 +40,10 @@
       "complexity": "low",
       "criticality": "medium",
       "security_sensitivity": "none",
-      "query": "What are FastAPI's requirements for automatic OpenAPI documentation generation?",
-      "ground_truth": "FastAPI requires standard Python type hints, Pydantic models for request/response payloads, and route decorators (@app.get, @app.post) to automatically build OpenAPI schemas and interactive Swagger UI/ReDoc endpoints at /docs and /redoc.",
+      "query": "Which open standards does FastAPI build on to generate API documentation automatically, and which documentation interfaces does it serve by default?",
+      "ground_truth": "FastAPI generates an OpenAPI schema (with JSON Schema for data models) from the path operations and type declarations, and serves two interactive documentation UIs by default: Swagger UI at `/docs` and ReDoc at `/redoc`.",
       "acceptable_alternatives": [
-        "FastAPI leverages Python type hints and Pydantic models with OpenAPI and JSON Schema standards to generate interactive documentation."
+        "OpenAPI + JSON Schema; Swagger UI at /docs and ReDoc at /redoc by default."
       ],
       "expected_quality_threshold": 0.8,
       "source_evidence": [
@@ -51,12 +51,58 @@
           "evidence_type": "documentation",
           "repository": "fastapi/fastapi",
           "file_path": "docs/en/docs/features.md",
-          "url": "https://github.com/fastapi/fastapi/blob/0.111.0/docs/en/docs/features.md",
-          "excerpt": "Automatic interactive API documentation including Swagger UI and ReDoc powered by OpenAPI and JSON Schema."
+          "line_start": 12,
+          "line_end": 29,
+          "excerpt": "### Based on open standards * <a href=\"https://github.com/OAI/OpenAPI-Specification\" class=\"external-link\" target=\"_blank\"><strong>OpenAPI</strong></a> for API creation, including declarations of <abbr title=\"also known as: endpoints, routes\">path</abbr> <abbr title=\"also known as HTTP methods, as P"
+        },
+        {
+          "evidence_type": "source_file",
+          "repository": "fastapi/fastapi",
+          "file_path": "fastapi/applications.py",
+          "line_start": 399,
+          "line_end": 446,
+          "excerpt": "docs_url: Annotated[ Optional[str], Doc( \"\"\" The path to the automatic interactive API documentation. It is handled in the browser by Swagger UI. The default URL is `/docs`. You can disable it by setting it to `None`. If `openapi_url` is set to `None`, this will be automatically disabled. Read more "
         }
       ],
       "status": "approved",
-      "human_approved_by": "lead_researcher"
+      "human_approved_by": "lead_researcher",
+      "audit_fix_history": [
+        {
+          "item_id": "eih-phase1-req-002-fix-v1.2",
+          "batch_id": "audit-fixes-01",
+          "item_sha": "sha256:1f95fb0fa927940d98cd4bd94fddfd47bebf39b9971abcf110337ba1433fa3ea",
+          "drafted_by": "Claude Opus 5.5 (benchmark audit 2026-10-06)",
+          "requested_by": "Avaneesh Kumar Verma",
+          "approved_by": [
+            "Sanvi Bhardwaj"
+          ],
+          "approved_at": "2026-12-02T21:58:59.569451+00:00",
+          "applied_by": "Avaneesh Kumar Verma",
+          "applied_at": "2026-12-03T19:27:26.107433+00:00",
+          "superseded": [],
+          "previous": {
+            "query": "What are FastAPI's requirements for automatic OpenAPI documentation generation?",
+            "ground_truth": "FastAPI requires standard Python type hints, Pydantic models for request/response payloads, and route decorators (@app.get, @app.post) to automatically build OpenAPI schemas and interactive Swagger UI/ReDoc endpoints at /docs and /redoc.",
+            "acceptable_alternatives": [
+              "FastAPI leverages Python type hints and Pydantic models with OpenAPI and JSON Schema standards to generate interactive documentation."
+            ],
+            "source_evidence": [
+              {
+                "evidence_type": "documentation",
+                "repository": "fastapi/fastapi",
+                "file_path": "docs/en/docs/features.md",
+                "url": "https://github.com/fastapi/fastapi/blob/0.111.0/docs/en/docs/features.md",
+                "excerpt": "Automatic interactive API documentation including Swagger UI and ReDoc powered by OpenAPI and JSON Schema."
+              }
+            ],
+            "sdlc_stage": "requirements",
+            "task_type": "requirement_understanding",
+            "complexity": "low",
+            "criticality": "medium",
+            "version": "1.0"
+          }
+        }
+      ]
     },
     {
       "task_id": "eih-phase1-req-003",
@@ -298,7 +344,7 @@
     },
     {
       "task_id": "eih-phase1-req-010",
-      "version": "1.0",
+      "version": "1.2",
       "repository": "fastapi/fastapi",
       "sdlc_stage": "requirements",
       "task_type": "requirement_retrieval",
@@ -317,13 +363,59 @@
           "evidence_type": "source_file",
           "repository": "fastapi/fastapi",
           "file_path": "fastapi/security/oauth2.py",
-          "line_start": 40,
-          "line_end": 90,
-          "excerpt": "class OAuth2PasswordBearer(OAuth2): def __init__(self, tokenUrl: str, ...)"
+          "line_start": 391,
+          "line_end": 485,
+          "excerpt": "class OAuth2PasswordBearer(OAuth2): \"\"\" OAuth2 flow for authentication using a bearer token obtained with a password. An instance of it would be used as a dependency. Read more about it in the [FastAPI docs for Simple OAuth2 with Password and Bearer](https://fastapi.tiangolo.com/tutorial/security/si"
+        },
+        {
+          "evidence_type": "source_file",
+          "repository": "fastapi/fastapi",
+          "file_path": "fastapi/security/oauth2.py",
+          "line_start": 16,
+          "line_end": 149,
+          "excerpt": "class OAuth2PasswordRequestForm: \"\"\" This is a dependency class to collect the `username` and `password` as form data for an OAuth2 password flow. The OAuth2 specification dictates that for a password flow the data should be collected using form data (instead of JSON) and that it should have the spe"
         }
       ],
       "status": "approved",
-      "human_approved_by": "lead_researcher"
+      "human_approved_by": "lead_researcher",
+      "audit_fix_history": [
+        {
+          "item_id": "eih-phase1-req-010-fix-v1.2",
+          "batch_id": "audit-fixes-01",
+          "item_sha": "sha256:ed23c88afd71c5a03c01d1b5ae4232d70dd1506d2b8f13999841a6ab91e12e06",
+          "drafted_by": "Claude Opus 5.5 (benchmark audit 2026-10-06)",
+          "requested_by": "Avaneesh Kumar Verma",
+          "approved_by": [
+            "Sanvi Bhardwaj"
+          ],
+          "approved_at": "2026-12-02T22:14:47.982077+00:00",
+          "applied_by": "Avaneesh Kumar Verma",
+          "applied_at": "2026-12-03T19:27:29.779099+00:00",
+          "superseded": [],
+          "previous": {
+            "query": "What OAuth2 password flow security utilities does FastAPI provide in fastapi.security?",
+            "ground_truth": "FastAPI provides `OAuth2PasswordBearer` and `OAuth2PasswordRequestForm` in `fastapi.security` to extract bearer tokens from the Authorization header and parse standard OAuth2 password request form fields (username, password, scope, grant_type).",
+            "acceptable_alternatives": [
+              "OAuth2PasswordBearer for bearer token extraction and OAuth2PasswordRequestForm for standard login credentials."
+            ],
+            "source_evidence": [
+              {
+                "evidence_type": "source_file",
+                "repository": "fastapi/fastapi",
+                "file_path": "fastapi/security/oauth2.py",
+                "line_start": 40,
+                "line_end": 90,
+                "excerpt": "class OAuth2PasswordBearer(OAuth2): def __init__(self, tokenUrl: str, ...)"
+              }
+            ],
+            "sdlc_stage": "requirements",
+            "task_type": "requirement_retrieval",
+            "complexity": "medium",
+            "criticality": "medium",
+            "version": "1.0"
+          }
+        }
+      ]
     },
     {
       "task_id": "eih-phase1-code-011",
@@ -693,7 +785,7 @@
     },
     {
       "task_id": "eih-phase1-dev-023",
-      "version": "1.0",
+      "version": "1.2",
       "repository": "pallets/flask",
       "sdlc_stage": "development",
       "task_type": "code_generation",
@@ -702,9 +794,9 @@
       "criticality": "medium",
       "security_sensitivity": "none",
       "query": "Write a custom Flask CLI command group `db_cli` with a command `init_db` that uses `with_appcontext`.",
-      "ground_truth": "```python\nimport click\nfrom flask import current_app\nfrom flask.cli import with_appcontext, AppGroup\n\ndb_cli = AppGroup('db', help='Database management commands.')\n\n@db_cli.command('init')\n@with_appcontext\ndef init_db_command():\n    click.echo(f'Initialized database for {current_app.name}')\n```",
+      "ground_truth": "```python\nimport click\nfrom flask import current_app\nfrom flask.cli import AppGroup, with_appcontext\n\ndb_cli = AppGroup('db_cli', help='Database management commands.')\n\n@db_cli.command('init_db')\n@with_appcontext\ndef init_db():\n    click.echo(f'Initialized database for {current_app.name}')\n```\n`AppGroup.command` already wraps each callback in `with_appcontext`, so the explicit decorator is optional (harmless).",
       "acceptable_alternatives": [
-        "Using AppGroup('db') with @db_cli.command('init') and @with_appcontext."
+        "AppGroup('db_cli') with @db_cli.command('init_db'); with_appcontext is applied by AppGroup.command (explicit @with_appcontext optional)."
       ],
       "expected_quality_threshold": 0.85,
       "source_evidence": [
@@ -712,13 +804,59 @@
           "evidence_type": "source_file",
           "repository": "pallets/flask",
           "file_path": "src/flask/cli.py",
-          "line_start": 400,
-          "line_end": 460,
-          "excerpt": "class AppGroup(click.Group): ... def with_appcontext(f): ..."
+          "line_start": 366,
+          "line_end": 388,
+          "excerpt": "def with_appcontext(f: F) -> F: \"\"\"Wraps a callback so that it's guaranteed to be executed with the script's application context. Custom commands (and their options) registered under ``app.cli`` or ``blueprint.cli`` will always have an app context available, this decorator is not required in that ca"
+        },
+        {
+          "evidence_type": "source_file",
+          "repository": "pallets/flask",
+          "file_path": "src/flask/cli.py",
+          "line_start": 391,
+          "line_end": 413,
+          "excerpt": "class AppGroup(click.Group): \"\"\"This works similar to a regular click :class:`~click.Group` but it changes the behavior of the :meth:`command` decorator so that it automatically wraps the functions in :func:`with_appcontext`. Not to be confused with :class:`FlaskGroup`. \"\"\" def command( # type: igno"
         }
       ],
       "status": "approved",
-      "human_approved_by": "lead_researcher"
+      "human_approved_by": "lead_researcher",
+      "audit_fix_history": [
+        {
+          "item_id": "eih-phase1-dev-023-fix-v1.2",
+          "batch_id": "audit-fixes-01",
+          "item_sha": "sha256:6064a8817628437ecf6bfb0c0af56faf0c2fcf1596c0cfbebd765ceed569c61f",
+          "drafted_by": "Claude Opus 5.5 (benchmark audit 2026-10-06)",
+          "requested_by": "Avaneesh Kumar Verma",
+          "approved_by": [
+            "Sanvi Bhardwaj"
+          ],
+          "approved_at": "2026-12-02T21:43:54.721807+00:00",
+          "applied_by": "Avaneesh Kumar Verma",
+          "applied_at": "2026-12-03T19:27:07.360034+00:00",
+          "superseded": [],
+          "previous": {
+            "query": "Write a custom Flask CLI command group `db_cli` with a command `init_db` that uses `with_appcontext`.",
+            "ground_truth": "```python\nimport click\nfrom flask import current_app\nfrom flask.cli import with_appcontext, AppGroup\n\ndb_cli = AppGroup('db', help='Database management commands.')\n\n@db_cli.command('init')\n@with_appcontext\ndef init_db_command():\n    click.echo(f'Initialized database for {current_app.name}')\n```",
+            "acceptable_alternatives": [
+              "Using AppGroup('db') with @db_cli.command('init') and @with_appcontext."
+            ],
+            "source_evidence": [
+              {
+                "evidence_type": "source_file",
+                "repository": "pallets/flask",
+                "file_path": "src/flask/cli.py",
+                "line_start": 400,
+                "line_end": 460,
+                "excerpt": "class AppGroup(click.Group): ... def with_appcontext(f): ..."
+              }
+            ],
+            "sdlc_stage": "development",
+            "task_type": "code_generation",
+            "complexity": "medium",
+            "criticality": "medium",
+            "version": "1.0"
+          }
+        }
+      ]
     },
     {
       "task_id": "eih-phase1-dev-024",
@@ -790,7 +928,7 @@
     },
     {
       "task_id": "eih-phase1-dev-026",
-      "version": "1.0",
+      "version": "1.2",
       "repository": "fastapi/fastapi",
       "sdlc_stage": "development",
       "task_type": "code_generation",
@@ -799,23 +937,85 @@
       "criticality": "medium",
       "security_sensitivity": "none",
       "query": "Write a FastAPI endpoint demonstrating `Query` validation with `min_length`, `max_length`, and `regex`.",
-      "ground_truth": "```python\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\n@app.get('/search/')\nasync def search(\n    q: str = Query(\n        ...,\n        min_length=3,\n        max_length=50,\n        pattern=r'^[a-zA-Z0-9_-]+$',\n        description='Search query term'\n    )\n):\n    return {'q': q}\n```",
+      "ground_truth": "```python\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\n@app.get('/search/')\nasync def search(q: str = Query(..., min_length=3, max_length=50, pattern=r'^[a-zA-Z0-9_-]+$')):\n    return {'q': q}\n```\nAt this FastAPI version the `regex` argument is deprecated (\"Deprecated in FastAPI 0.100.0 and Pydantic v2, use `pattern` instead.\"); use `pattern`.",
       "acceptable_alternatives": [
-        "Using Query(..., min_length=3, max_length=50, pattern=...) in a path operation function."
+        "Query(..., min_length=3, max_length=50, pattern=...) ; regex= is deprecated since 0.100.0 in favour of pattern."
       ],
       "expected_quality_threshold": 0.85,
       "source_evidence": [
         {
+          "evidence_type": "documentation",
+          "repository": "fastapi/fastapi",
+          "file_path": "docs/en/docs/tutorial/query-params-str-validations.md",
+          "line_start": 238,
+          "line_end": 276,
+          "excerpt": "## Add more validations You can also add a parameter `min_length`: === \"Python 3.10+\" ```Python hl_lines=\"10\" {!> ../../../docs_src/query_params_str_validations/tutorial003_an_py310.py!} ``` === \"Python 3.9+\" ```Python hl_lines=\"10\" {!> ../../../docs_src/query_params_str_validations/tutorial003_an_p"
+        },
+        {
+          "evidence_type": "documentation",
+          "repository": "fastapi/fastapi",
+          "file_path": "docs/en/docs/tutorial/query-params-str-validations.md",
+          "line_start": 278,
+          "line_end": 340,
+          "excerpt": "## Add regular expressions You can define a <abbr title=\"A regular expression, regex or regexp is a sequence of characters that define a search pattern for strings.\">regular expression</abbr> `pattern` that the parameter should match: === \"Python 3.10+\" ```Python hl_lines=\"11\" {!> ../../../docs_src/"
+        },
+        {
+          "evidence_type": "source_file",
+          "repository": "fastapi/fastapi",
+          "file_path": "docs_src/query_params_str_validations/tutorial004.py",
+          "line_start": 1,
+          "line_end": 17,
+          "excerpt": "from typing import Union from fastapi import FastAPI, Query app = FastAPI() @app.get(\"/items/\") async def read_items( q: Union[str, None] = Query( default=None, min_length=3, max_length=50, pattern=\"^fixedquery$\" ), ): results = {\"items\": [{\"item_id\": \"Foo\"}, {\"item_id\": \"Bar\"}]} if q: results.updat"
+        },
+        {
           "evidence_type": "source_file",
           "repository": "fastapi/fastapi",
           "file_path": "fastapi/params.py",
-          "line_start": 20,
-          "line_end": 60,
-          "excerpt": "def Query(default: Any = PydanticUndefined, *, min_length: Optional[int] = None, max_length: Optional[int] = None, pattern: Optional[str] = None, ...)"
+          "line_start": 44,
+          "line_end": 50,
+          "excerpt": "pattern: Optional[str] = None, regex: Annotated[ Optional[str], deprecated( \"Deprecated in FastAPI 0.100.0 and Pydantic v2, use `pattern` instead.\" ), ] = None,"
         }
       ],
       "status": "approved",
-      "human_approved_by": "lead_researcher"
+      "human_approved_by": "lead_researcher",
+      "audit_fix_history": [
+        {
+          "item_id": "eih-phase1-dev-026-fix-v1.2",
+          "batch_id": "audit-fixes-01",
+          "item_sha": "sha256:d181d5276261f091c55ef806fc885e87282bea7b7d9bd0328f879e4aec0cf890",
+          "drafted_by": "Claude Opus 5.5 (benchmark audit 2026-10-06)",
+          "requested_by": "Avaneesh Kumar Verma",
+          "approved_by": [
+            "Sanvi Bhardwaj"
+          ],
+          "approved_at": "2026-12-02T21:46:11.971389+00:00",
+          "applied_by": "Avaneesh Kumar Verma",
+          "applied_at": "2026-12-03T19:27:18.631022+00:00",
+          "superseded": [],
+          "previous": {
+            "query": "Write a FastAPI endpoint demonstrating `Query` validation with `min_length`, `max_length`, and `regex`.",
+            "ground_truth": "```python\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\n@app.get('/search/')\nasync def search(\n    q: str = Query(\n        ...,\n        min_length=3,\n        max_length=50,\n        pattern=r'^[a-zA-Z0-9_-]+$',\n        description='Search query term'\n    )\n):\n    return {'q': q}\n```",
+            "acceptable_alternatives": [
+              "Using Query(..., min_length=3, max_length=50, pattern=...) in a path operation function."
+            ],
+            "source_evidence": [
+              {
+                "evidence_type": "source_file",
+                "repository": "fastapi/fastapi",
+                "file_path": "fastapi/params.py",
+                "line_start": 20,
+                "line_end": 60,
+                "excerpt": "def Query(default: Any = PydanticUndefined, *, min_length: Optional[int] = None, max_length: Optional[int] = None, pattern: Optional[str] = None, ...)"
+              }
+            ],
+            "sdlc_stage": "development",
+            "task_type": "code_generation",
+            "complexity": "medium",
+            "criticality": "medium",
+            "version": "1.0"
+          }
+        }
+      ]
     },
     {
       "task_id": "eih-phase1-dev-027",
@@ -848,7 +1048,7 @@
     },
     {
       "task_id": "eih-phase1-dev-028",
-      "version": "1.0",
+      "version": "1.2",
       "repository": "fastapi/fastapi",
       "sdlc_stage": "development",
       "task_type": "code_generation",
@@ -867,11 +1067,57 @@
           "evidence_type": "documentation",
           "repository": "fastapi/fastapi",
           "file_path": "docs/en/docs/tutorial/middleware.md",
-          "excerpt": "@app.middleware('http') async def add_process_time_header(request: Request, call_next): ..."
+          "line_start": 19,
+          "line_end": 55,
+          "excerpt": "## Create a middleware To create a middleware you use the decorator `@app.middleware(\"http\")` on top of a function. The middleware function receives: * The `request`. * A function `call_next` that will receive the `request` as a parameter. * This function will pass the `request` to the corresponding"
+        },
+        {
+          "evidence_type": "source_file",
+          "repository": "fastapi/fastapi",
+          "file_path": "docs_src/middleware/tutorial001.py",
+          "line_start": 1,
+          "line_end": 14,
+          "excerpt": "import time from fastapi import FastAPI, Request app = FastAPI() @app.middleware(\"http\") async def add_process_time_header(request: Request, call_next): start_time = time.time() response = await call_next(request) process_time = time.time() - start_time response.headers[\"X-Process-Time\"] = str(proce"
         }
       ],
       "status": "approved",
-      "human_approved_by": "lead_researcher"
+      "human_approved_by": "lead_researcher",
+      "audit_fix_history": [
+        {
+          "item_id": "eih-phase1-dev-028-fix-v1.2",
+          "batch_id": "audit-fixes-01",
+          "item_sha": "sha256:592523bdb0bd285a28039b2feb6c91cfcf9ba3d4e356fb699d03f0082310364c",
+          "drafted_by": "Claude Opus 5.5 (benchmark audit 2026-10-06)",
+          "requested_by": "Avaneesh Kumar Verma",
+          "approved_by": [
+            "Sanvi Bhardwaj"
+          ],
+          "approved_at": "2026-12-02T22:18:56.380113+00:00",
+          "applied_by": "Avaneesh Kumar Verma",
+          "applied_at": "2026-12-03T19:27:22.377359+00:00",
+          "superseded": [],
+          "previous": {
+            "query": "Write a custom Starlette/FastAPI middleware that measures request execution time and adds an `X-Process-Time` response header.",
+            "ground_truth": "```python\nimport time\nfrom fastapi import FastAPI, Request\n\napp = FastAPI()\n\n@app.middleware('http')\nasync def add_process_time_header(request: Request, call_next):\n    start_time = time.perf_counter()\n    response = await call_next(request)\n    process_time = time.perf_counter() - start_time\n    response.headers['X-Process-Time'] = str(process_time)\n    return response\n```",
+            "acceptable_alternatives": [
+              "Using @app.middleware('http') async def middleware(request, call_next) and setting response.headers['X-Process-Time']."
+            ],
+            "source_evidence": [
+              {
+                "evidence_type": "documentation",
+                "repository": "fastapi/fastapi",
+                "file_path": "docs/en/docs/tutorial/middleware.md",
+                "excerpt": "@app.middleware('http') async def add_process_time_header(request: Request, call_next): ..."
+              }
+            ],
+            "sdlc_stage": "development",
+            "task_type": "code_generation",
+            "complexity": "medium",
+            "criticality": "medium",
+            "version": "1.0"
+          }
+        }
+      ]
     },
     {
       "task_id": "eih-phase1-dev-029",
@@ -1180,7 +1426,7 @@
     },
     {
       "task_id": "eih-phase1-test-038",
-      "version": "1.0",
+      "version": "1.2",
       "repository": "fastapi/fastapi",
       "sdlc_stage": "testing",
       "task_type": "test_generation",
@@ -1188,10 +1434,10 @@
       "complexity": "high",
       "criticality": "medium",
       "security_sensitivity": "none",
-      "query": "Write an asynchronous pytest test for a FastAPI async endpoint using `httpx.AsyncClient` and `ASGITransport`.",
-      "ground_truth": "```python\nimport pytest\nimport httpx\nfrom fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get('/async-hello')\nasync def async_hello():\n    return {'message': 'async world'}\n\n@pytest.mark.asyncio\nasync def test_async_endpoint():\n    transport = httpx.ASGITransport(app=app)\n    async with httpx.AsyncClient(transport=transport, base_url='http://test') as client:\n        response = await client.get('/async-hello')\n        assert response.status_code == 200\n        assert response.json() == {'message': 'async world'}\n```",
+      "query": "Write an asynchronous pytest test for a FastAPI async endpoint using `httpx.AsyncClient`, following the approach in FastAPI's async testing docs.",
+      "ground_truth": "```python\nimport pytest\nfrom httpx import AsyncClient\n\nfrom .main import app\n\n@pytest.mark.anyio\nasync def test_root():\n    async with AsyncClient(app=app, base_url='http://test') as ac:\n        response = await ac.get('/')\n    assert response.status_code == 200\n    assert response.json() == {'message': 'Tomato'}\n```",
       "acceptable_alternatives": [
-        "Async test using httpx.AsyncClient with ASGITransport(app=app) asserting async endpoint response."
+        "@pytest.mark.anyio async test using httpx.AsyncClient(app=app, base_url='http://test') (or transport=httpx.ASGITransport(app=app)) and awaiting client.get."
       ],
       "expected_quality_threshold": 0.85,
       "source_evidence": [
@@ -1199,11 +1445,65 @@
           "evidence_type": "documentation",
           "repository": "fastapi/fastapi",
           "file_path": "docs/en/docs/advanced/async-tests.md",
-          "excerpt": "async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as ac: response = await ac.get('/')"
+          "line_start": 21,
+          "line_end": 43,
+          "excerpt": "## Example For a simple example, let's consider a file structure similar to the one described in [Bigger Applications](../tutorial/bigger-applications.md){.internal-link target=_blank} and [Testing](../tutorial/testing.md){.internal-link target=_blank}: ``` . ├── app │ ├── __init__.py │ ├── main.py "
+        },
+        {
+          "evidence_type": "source_file",
+          "repository": "fastapi/fastapi",
+          "file_path": "docs_src/async_tests/test_main.py",
+          "line_start": 1,
+          "line_end": 12,
+          "excerpt": "import pytest from httpx import AsyncClient from .main import app @pytest.mark.anyio async def test_root(): async with AsyncClient(app=app, base_url=\"http://test\") as ac: response = await ac.get(\"/\") assert response.status_code == 200 assert response.json() == {\"message\": \"Tomato\"}"
+        },
+        {
+          "evidence_type": "source_file",
+          "repository": "fastapi/fastapi",
+          "file_path": "docs_src/async_tests/main.py",
+          "line_start": 1,
+          "line_end": 8,
+          "excerpt": "from fastapi import FastAPI app = FastAPI() @app.get(\"/\") async def root(): return {\"message\": \"Tomato\"}"
         }
       ],
       "status": "approved",
-      "human_approved_by": "lead_researcher"
+      "human_approved_by": "lead_researcher",
+      "audit_fix_history": [
+        {
+          "item_id": "eih-phase1-test-038-fix-v1.2",
+          "batch_id": "audit-fixes-01",
+          "item_sha": "sha256:75401c36626d11c821d5de7e1f9f50d5c55a3f58f0ad0b0995847bb43b7ab176",
+          "drafted_by": "Claude Opus 5.5 (benchmark audit 2026-10-06)",
+          "requested_by": "Avaneesh Kumar Verma",
+          "approved_by": [
+            "Sanvi Bhardwaj"
+          ],
+          "approved_at": "2026-12-02T21:55:03.138415+00:00",
+          "applied_by": "Avaneesh Kumar Verma",
+          "applied_at": "2026-12-03T19:27:33.374880+00:00",
+          "superseded": [],
+          "previous": {
+            "query": "Write an asynchronous pytest test for a FastAPI async endpoint using `httpx.AsyncClient` and `ASGITransport`.",
+            "ground_truth": "```python\nimport pytest\nimport httpx\nfrom fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get('/async-hello')\nasync def async_hello():\n    return {'message': 'async world'}\n\n@pytest.mark.asyncio\nasync def test_async_endpoint():\n    transport = httpx.ASGITransport(app=app)\n    async with httpx.AsyncClient(transport=transport, base_url='http://test') as client:\n        response = await client.get('/async-hello')\n        assert response.status_code == 200\n        assert response.json() == {'message': 'async world'}\n```",
+            "acceptable_alternatives": [
+              "Async test using httpx.AsyncClient with ASGITransport(app=app) asserting async endpoint response."
+            ],
+            "source_evidence": [
+              {
+                "evidence_type": "documentation",
+                "repository": "fastapi/fastapi",
+                "file_path": "docs/en/docs/advanced/async-tests.md",
+                "excerpt": "async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as ac: response = await ac.get('/')"
+              }
+            ],
+            "sdlc_stage": "testing",
+            "task_type": "test_generation",
+            "complexity": "high",
+            "criticality": "medium",
+            "version": "1.0"
+          }
+        }
+      ]
     },
     {
       "task_id": "eih-phase1-test-039",

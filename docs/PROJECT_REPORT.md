@@ -742,6 +742,36 @@ The blind answer ratings used to choose the correctness measure (M1) are made by
 Sanvi Bhardwaj and Aayan Mehrotra, two per answer, without knowing which system wrote it; Aryan Gupta's
 share moved to Aayan Mehrotra before any rating was made (C55).
 
+**R5 blind re-review and audit fixes: results and limits (disclosed 2026-12-04, WORK_PLAN C56).**
+All 44 pilot tasks (20 dev/val, 24 test) received three decisions (Avaneesh Kumar Verma, Sanvi Bhardwaj,
+Aayan Mehrotra). No task was approved by all three. Dev/val: 17 `fix`, 3 `reject`. Test: 16 `fix`,
+8 `reject` (the review rule counts a single reject as a reject). Agreement (Fleiss' kappa, 3 raters,
+categories approve/fix/reject): dev/val −0.044 (20 tasks), test −0.125 (24 tasks). Kappa is near zero
+because almost every decision was `fix` (52 of 60 dev/val, 64 of 72 test), so chance agreement is high.
+For context, all three gave the same decision on 13 of 20 dev/val tasks and 16 of 24 test tasks (mean
+pairwise raw agreement 0.75 and 0.78). Limitations:
+
+- *Audit fixes, one reviewer in practice.* The 20 proposed corrections were drafted by Claude Opus 5.5
+  (benchmark audit, 2026-10-06) and decided by people. Sanvi Bhardwaj decided all 20. Aayan Mehrotra decided
+  1 of the 20 (`eih-phase1-code-015`; both chose `fix`). So 19 fix decisions rest on one reviewer.
+  Outcome: 6 approved and applied, 14 `fix` (waiting for a corrected proposal), 0 rejected.
+- *Blindness and independence.* On `eih-phase1-code-015` and `eih-phase1-test-038` the three R5 notes are
+  near-identical, and Avaneesh Kumar Verma saw the other two decisions before the blind reveal. Recorded
+  times (UTC, 2026-12-02): on code-015 his decision was recorded first (19:46:42; the others 19:47:31 and
+  19:48:28); on test-038 it was recorded last (20:08:49, 15 s after the second). More broadly, the decision
+  files show that the three reviewers did not work at separate times. In both dev/val batches, the three
+  decisions on each task were recorded between 3 s and 2.5 min apart (7 of 10 calibration tasks within
+  10 s), usually with similar time spent per task. On the test tasks, Sanvi Bhardwaj and Avaneesh Kumar
+  Verma decided all 24 in the same session (4 s to 3.5 min apart, 2026-12-03). Aayan Mehrotra decided 18
+  test tasks on 2026-12-02 on his own and the last 6 on 2026-12-03, within 4 min of the other two. The
+  records cannot show that these decisions were made without contact between reviewers, so the
+  agreement figures above are not a clean measure of independent agreement.
+- *Human decisions.* Every R5 and audit-fix decision and note was entered by the named person with
+  `scripts/review.py`. The tool never calls a model when recording a decision. The reviewers state that
+  they used no AI tools to make their decisions or write their notes; the decision files cannot confirm
+  this. The pilot tasks under review were written by people; the 20 audit-fix proposals were drafted by AI
+  (above).
+
 **Navigation labels for RQ9 (disclosed 2026-12-02, WORK_PLAN C53a).** The concepts needed for each
 dev/val task, the reference for navigation precision and recall, are labelled by two people,
 Sanvi Bhardwaj and Avaneesh Kumar Verma, each labelling every task independently (agreement: Cohen's

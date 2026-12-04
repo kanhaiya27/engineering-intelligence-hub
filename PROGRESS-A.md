@@ -8,6 +8,27 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-04 — C56: R5 decisions merged, 6 audit fixes applied · branch `review/r5-merge-audit-apply`
+
+**Done**
+- Validated `sanvi_bhardwaj.jsonl` (64 decisions) and `aayan_mehrotra.jsonl` (45) from `C:\EIH_share\incoming\`
+  (JSONL, reviewer = file, item_sha = current item, no duplicates): no problems. Copied byte-identical
+  (sha256 checked) next to `avaneesh_kumar_verma.jsonl` (44). No decision was edited.
+- Every blind item has 3 reviews: calibration-01 10/10, r5-independent-01 10/10, test-correctness-01..04 6/6 each.
+- `audit-apply` for the 6 approved fixes (dev-023, dev-026, dev-028, req-002, req-010, test-038; approved by
+  Sanvi). Only those 6 tasks changed in `meib_phase1_tasks.json`; no test-split task touched. nav-report:
+  22 labellable, 14 held (their fixes got `fix`: need v1.3 proposals).
+- PROJECT_REPORT §12 disclosure and WORK_PLAN C56.
+
+**Measured (DERIVED from the decision files)**
+- R5 Fleiss' kappa: dev/val −0.044 (20 tasks), test −0.125 (24). Unanimous 13/20 and 16/24. No task approved by all three.
+
+**Next**: corrected v1.3 proposals for the 14 `fix` audit items; fix or replace the 44 pilot tasks (none passed R5).
+
+**Blocked**: nothing.
+
+---
+
 ## 2026-12-02 — C55: M1 raters (ASK_ME K3 = b) · branch `fix/m1-raters-k3`
 
 **Done**
