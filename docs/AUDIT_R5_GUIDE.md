@@ -190,7 +190,8 @@ copy benchmark\data\review\decisions\sanvi_bhardwaj.jsonl %USERPROFILE%\Desktop\
 
    (Made-up id; use a real task id from the `held` list.) This writes the fix into
    `benchmark/data/meib_phase1_tasks.json` **exactly as approved** (question, answer, alternatives,
-   labels, evidence lines; task version 1.2), records who approved it, who applied it and when, plus the
+   labels, evidence lines; task version = the fix's version, 1.2 or 1.3 for the R6 corrections of C57),
+   records who approved it, who applied it and when, plus the
    previous values (`audit_fix_history`), and then refreshes the navigation-label queue (new text and new
    citations). It refuses a fix that is not approved, a held-out test task, a fix already applied, and a
    task that already has a navigation label. `human_approved_by` is not changed: that follows the R5

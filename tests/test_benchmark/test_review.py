@@ -421,3 +421,32 @@ def test_requester_never_decides_and_test_drafts_need_a_second_different_approve
     assert c54.next_item("Avaneesh")[1].item_id == "s1"
     c54.decide("s1", "Avaneesh", "approve", minutes=1)
     assert c54.status(item) == "approved"
+
+
+# --- C57: per-reviewer seeded item order --------------------------------------------------------------
+
+
+def test_order_seed_gives_each_reviewer_their_own_stable_order_and_serves_every_item(store):
+    items = [_item(f"t{i:02d}", requested_by=None) for i in range(12)]
+    b = ReviewBatch(batch_id="ord", created_at=T0.isoformat(), purpose="fix_proposal", reviews_required=2,
+                    order_seed=42, assigned_to=["Sanvi Bhardwaj", "Aryan Gupta"], items=items)
+    store.save_batch(b)
+    b = next(x for x in store.batches() if x.batch_id == "ord")
+    s, a = [i.item_id for i in b.items_for("Sanvi Bhardwaj")], [i.item_id for i in b.items_for("Aryan Gupta")]
+    assert sorted(s) == sorted(a) == [i.item_id for i in items]
+    assert s != a and s != [i.item_id for i in items]                      # own order, not file order
+    assert s == [i.item_id for i in b.items_for("sanvi bhardwaj")]         # stable (name case-insensitive)
+    served = []
+    for _ in items:                                                         # `next` follows the reviewer's order
+        _, it = store.next_item("Sanvi")
+        served.append(it.item_id)
+        store.decide(it.item_id, "Sanvi", "approve", minutes=1, now=T0)
+    assert served == s and store.next_item("Sanvi") is None
+    assert store.next_item("Aryan")[1].item_id == a[0]                     # still served everything, blind
+
+
+def test_batch_without_order_seed_is_written_as_before_and_keeps_file_order(store):
+    b = _batch(store, [_item("t1"), _item("t2")])
+    raw = json.loads((store.queue_dir / "b1.json").read_text(encoding="utf-8"))
+    assert "order_seed" not in raw
+    assert [i.item_id for i in b.items_for("Sanvi Bhardwaj")] == ["t1", "t2"]

@@ -12,6 +12,13 @@ Audit fixes for benchmark tasks (`fix_proposal` review items `<task_id>-fix-v<ve
 
 `human_approved_by` is left as it is: for the pilot tasks it changes only after the R5 re-review
 (docs/benchmark.md §2). The fix approval is recorded in `audit_fix_history`.
+
+Corrected proposals (WORK_PLAN C57): `queue_corrections` turns a proposals file
+(`benchmark/data/review/proposals/<name>.json`) into one blind batch of `<task_id>-fix-v<next>` items. Each
+correction starts from the latest proposal it corrects (`base`, bound to that item's content hash) and
+changes only the fields it names; every evidence span is re-read from the pinned checkout. Held-out test
+tasks are refused: corrections to them are drafted by a person, never by the tool's AI drafter
+(docs/REVIEW_GUIDE_BENCHMARK.md, "Test-task fixes"). The task file takes the version of the applied fix.
 """
 
 from __future__ import annotations
@@ -36,6 +43,12 @@ def task_of(item_id: str) -> str:
 def _version(item_id: str) -> Tuple[int, ...]:
     m = re.search(r"-fix-v(\d+(?:\.\d+)*)$", item_id)
     return tuple(int(x) for x in m.group(1).split(".")) if m else (0,)
+
+
+def fix_version(item_id: str) -> str:
+    """'1.3' for `<task>-fix-v1.3`: the task version once that fix is applied (1.2 for the first audit fixes)."""
+    v = _version(item_id)
+    return ".".join(map(str, v)) if v != (0,) else FIXED_TASK_VERSION
 
 
 def fixes_for(store: ReviewStore, task_id: str) -> List[Tuple[ReviewBatch, ReviewItem]]:
@@ -124,7 +137,7 @@ def apply_fix(task_id: str, applied_by: str, store: ReviewStore, tasks_path: Pat
                                         "sdlc_stage", "task_type", "complexity", "criticality", "version")}
     rec.update(query=item.query, ground_truth=item.proposed_answer,
                acceptable_alternatives=list(item.acceptable_alternatives), source_evidence=new_ev,
-               sdlc_stage=item.sdlc_stage, task_type=item.task_type, version=FIXED_TASK_VERSION)
+               sdlc_stage=item.sdlc_stage, task_type=item.task_type, version=fix_version(item.item_id))
     for k in ("complexity", "criticality"):
         if getattr(item, k):
             rec[k] = getattr(item, k)
@@ -149,3 +162,106 @@ def apply_fix(task_id: str, applied_by: str, store: ReviewStore, tasks_path: Pat
         tasks, split_of = load_dev_val(tasks_path, splits_path, review_store=store)
         out["refreshed"] = nav_store.refresh(tasks, split_of, only=[task_id])
     return out
+
+
+# ---------------------------------------------------------------------------
+# Corrected proposals (C57): the next version of a fix, from the reviewers' own notes
+# ---------------------------------------------------------------------------
+
+_TEXT_FIELDS = {"query": "query", "ground_truth": "proposed_answer", "acceptable_alternatives": "acceptable_alternatives"}
+
+
+def item_from_correction(base: ReviewItem, proposal: dict, version: str, drafted_by: str, requested_by: str,
+                         split: str, snip=None) -> ReviewItem:
+    """The corrected proposal `<task>-fix-v<version>`: `base` with only the fields the proposal names changed.
+
+    `proposal`: `base_sha` (content hash of `base`, so the correction answers what the reviewers saw), `flagged`
+    and `why` (shown to reviewers), optional `query` / `ground_truth` / `acceptable_alternatives` (each must differ
+    from `base`), optional `add_evidence` ([[file, start, end], ...], appended to base's spans), or
+    `no_change: true` for a re-review of the base text as it stands. Every span is re-read from the pinned checkout.
+    """
+    from benchmark.review import snippet
+
+    snip = snip or snippet
+    task_id = task_of(base.item_id)
+    item_id = f"{task_id}-fix-v{version}"
+    if _version(item_id) <= _version(base.item_id):
+        raise ReviewError(f"{item_id} is not newer than its base {base.item_id}")
+    if proposal.get("base_sha") != base.content_sha():
+        raise ReviewError(f"{task_id}: base {base.item_id} changed since the correction was written "
+                          f"({proposal.get('base_sha')} != {base.content_sha()})")
+    for key in ("flagged", "why"):
+        if not str(proposal.get(key, "")).strip():
+            raise ReviewError(f"{task_id}: a correction must say what the reviewers flagged and what changed ('{key}')")
+    changed = []
+    for key, attr in _TEXT_FIELDS.items():
+        if key in proposal:
+            if proposal[key] == getattr(base, attr):
+                raise ReviewError(f"{task_id}: '{key}' is the same as in {base.item_id}; name only changed fields")
+            changed.append(key)
+    spans = [(e.file, e.start_line, e.end_line) for e in base.evidence]
+    add = [tuple(e) for e in proposal.get("add_evidence", [])]
+    dup = [s for s in add if s in spans]
+    if dup:
+        raise ReviewError(f"{task_id}: evidence {dup} is already shown in {base.item_id}")
+    if add:
+        changed.append("evidence")
+    if proposal.get("no_change") and changed:
+        raise ReviewError(f"{task_id}: no_change is set but {changed} change")
+    if not proposal.get("no_change") and not changed:
+        raise ReviewError(f"{task_id}: the correction changes nothing; set no_change for a re-review")
+    ev = [snip(base.repository, f, s, e) for f, s, e in spans + add]
+    if changed:
+        head = f"CORRECTED FIX v{version} of {base.item_id} ({', '.join(changed)})"
+    else:
+        head = f"RE-REVIEW v{version} of {base.item_id}: NO TEXT CHANGE"
+    note = (f"{head}. Drafted by {drafted_by} from the human reviewers' notes only; only people approve or reject it. "
+            f"Reviewers flagged: {proposal['flagged']} What changed: {proposal['why']} "
+            "Approve only if the corrected task is right against the shown lines.")
+    return base.model_copy(update={
+        "item_id": item_id, "kind": FIX_KIND, "split": split,
+        "query": proposal.get("query", base.query),
+        "proposed_answer": proposal.get("ground_truth", base.proposed_answer),
+        "acceptable_alternatives": list(proposal.get("acceptable_alternatives", base.acceptable_alternatives)),
+        "evidence": ev, "drafted_by": drafted_by, "requested_by": requested_by, "status_note": note})
+
+
+def queue_corrections(store: ReviewStore, proposals_path: Path, batch_id: str, assign: Sequence[str],
+                      reviews_required: int, splits_path: Path, order_seed: Optional[int] = None, priority: int = 25,
+                      dry_run: bool = False, now: Optional[datetime] = None, snip=None) -> ReviewBatch:
+    """One blind batch of corrected proposals from a proposals file (see `item_from_correction`).
+
+    Refused: a held-out test task, a base that is not the task's latest proposal, an assigned reviewer who drafted
+    or requested the corrections (they could never decide), fewer reviewers than `reviews_required`.
+    """
+    from benchmark.review import HELD_OUT_SPLITS, ReviewBatch, is_author
+
+    data = _read(proposals_path)
+    version = str(data["version"])
+    split_of = {t: s for s, ids in _read(splits_path)["splits"].items() for t in ids}
+    to = list(dict.fromkeys(store.resolve_reviewer(r) for r in assign))
+    if len(to) < reviews_required:
+        raise ReviewError(f"{reviews_required} independent reviews need at least {reviews_required} reviewers, got {to}")
+    items = []
+    for task_id, prop in data["proposals"].items():
+        split = split_of.get(task_id, "unassigned")
+        if split in HELD_OUT_SPLITS:
+            raise ReviewError(f"{task_id} is a held-out {split} task: its correction is drafted by a person, "
+                              "not queued from an AI-drafted proposals file")
+        _, base = store.find(prop["base"])
+        if task_of(base.item_id) != task_id:
+            raise ReviewError(f"{task_id}: base {base.item_id} belongs to another task")
+        gov = governing_fix(store, task_id)
+        if gov is None or gov[1].item_id != base.item_id:
+            raise ReviewError(f"{task_id}: base {base.item_id} is not the task's latest proposal "
+                              f"({gov[1].item_id if gov else 'none'})")
+        items.append(item_from_correction(base, prop, version, data["drafted_by"], data["requested_by"], split, snip))
+    authors = sorted({r for r in to for i in items if is_author(r, i)})
+    if authors:
+        raise ReviewError(f"{authors} drafted or requested these corrections and may not decide on them")
+    batch = ReviewBatch(batch_id=batch_id, created_at=(now or datetime.now(timezone.utc)).isoformat(),
+                        purpose=FIX_KIND, assigned_to=to, priority=priority, reviews_required=reviews_required,
+                        order_seed=order_seed, items=items)
+    if not dry_run:
+        store.save_batch(batch)
+    return batch

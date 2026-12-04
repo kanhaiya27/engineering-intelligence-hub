@@ -8,6 +8,40 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-04 — C57: R6 corrected proposals queued (`r6-fixes-01`) · branch `review/r6-fix-proposals`
+
+**The corrected proposals were drafted by an AI coding agent, Claude Opus 5.5 (`claude-opus-5-5`), from the
+human reviewers' own R5 and audit-fix notes and failed checks only. Only people approve or reject them.**
+No system was run, no result was read, no existing decision or note was changed, and no test-split task was
+opened. The M1 key, the M1 rating files and the uncommitted navigation labels were not touched (label task
+ids were counted with the tool, to check that none of the 6 applied tasks had a label: none did).
+
+**Done**
+- The 20 R5 dev/val tasks are the 20 audit-fix tasks, so "44 R5 + 14 held" = 44 tasks (20 dev/val, 24 test).
+- `benchmark/data/review/proposals/r6-corrections-2026-12-04.json`: 19 corrections (v1.3), each starting from
+  the task's v1.2 proposal, bound to its content hash, and changing only what a note flagged. 16 are corrected;
+  3 are re-reviews with no text change (dev-028, req-002, test-038: the applied v1.2 already does what the R5
+  notes asked). Every evidence span was re-read from the pinned checkout.
+- Queued `r6-fixes-01` with the new `review.py queue-corrections`: 19 items (13 dev, 6 val), blind,
+  `reviews_required: 2`, Sanvi Bhardwaj and Aayan Mehrotra, 19 items each, own seeded order (seed 42),
+  priority 13. Avaneesh is the requester and is refused (his decision, 2026-12-04).
+- Tool: `ReviewBatch.order_seed` (per-reviewer order); `audit-apply` writes the fix's version (1.3).
+  Checked on a copy of the real queue: 2 approvals → `audit-apply` → version 1.3, hold released.
+- Docs: WORK_PLAN C57, PROJECT_REPORT §12 (R6 disclosure), REVIEW_GUIDE_BENCHMARK (R6 section),
+  AUDIT_R5_GUIDE (version note).
+- Tests: 6 new (2 in `test_review.py`, 4 in `test_nav_labels.py`); full suite **692 passed, 1 failed, 1 skipped** (26 min 24 s). The failure, `test_trace_v1.py::test_retrieval_systems_trace_live_retrieval[E]`, was a Neo4j authentication error: this worktree (`eih-master`) has no `.env`. With the main checkout's `.env` loaded, `tests/test_api/test_trace_v1.py` gives **7 passed**.
+
+**Measured**: nothing (no run).
+
+**Next**: Sanvi and Aayan decide `r6-fixes-01` (blind); then `audit-apply` for each approved fix.
+
+**Blocked (Avaneesh to decide)**: `ops-054` (the notes ask for the Pydantic requirement before 0.100.0; the
+pinned corpus does not have it: narrow the question or drop the task); the 24 test tasks (a person drafts
+the corrections from the notes; who drafts, and fix or drop for the 8 with a reject). While R6 is open, 20
+dev/val tasks are held from navigation labelling (the 14, plus the 6 applied in C56, now under review again).
+
+---
+
 ## 2026-12-04 — C56: R5 decisions merged, 6 audit fixes applied · branch `review/r5-merge-audit-apply`
 
 **Done**

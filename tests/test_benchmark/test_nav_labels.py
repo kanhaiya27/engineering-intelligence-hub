@@ -677,3 +677,124 @@ def test_later_approved_fix_supersedes_an_earlier_fix_decision_and_keeps_history
     assert _task_file(tmp, t.task_id)["audit_fix_history"][-1]["superseded"][0]["item_id"] == v12.item_id
     assert store.review.status(v12) == "needs_fix"                                 # the old decision is untouched
     assert len(store.review.decisions()) == 2
+
+
+# --- C57: corrected proposals (next version) from the reviewers' notes, one blind batch --------------------
+
+
+def _snip(repo, f, s, e):
+    from benchmark.review import EvidenceSnippet
+
+    return EvidenceSnippet(file=f, start_line=s, end_line=e, text=f"{f}:{s}-{e}", span_sha256="sha256:x")
+
+
+def _proposals(tmp, entries, name="corr.json"):
+    path = tmp / name
+    path.write_text(json.dumps({"version": "1.3", "drafted_by": "Claude Opus 5.5 (test drafter)",
+                                "requested_by": "Avaneesh Kumar Verma", "proposals": entries}), encoding="utf-8")
+    return path
+
+
+def _queue_corr(env, path, to=("Sanvi", "Aryan"), **kw):
+    from benchmark.audit_fixes import queue_corrections
+
+    store, _, tmp = env
+    return queue_corrections(store.review, path, kw.pop("batch_id", "r6"), list(to), kw.pop("n", 2),
+                             tmp / "splits.json", order_seed=42, now=T0, snip=_snip, **kw)
+
+
+def test_correction_changes_only_named_fields_and_unlocks_through_audit_apply_as_v13(env):
+    store, _, tmp = env
+    q = _queue(env)
+    t, u = q.tasks[0], q.tasks[1]
+    v12 = _fixv(store, t, answer="First try.")
+    store.review.decide(v12.item_id, "Sanvi", "fix", failed=["answer_correct"], note="remove X", minutes=1)
+    w12 = _fixv(store, u, answer="Fine.")
+    store.review.decide(w12.item_id, "Sanvi", "approve", minutes=1)
+    _apply(env, u.task_id)                                                         # u carries its approved v1.2
+    path = _proposals(tmp, {
+        t.task_id: {"base": v12.item_id, "base_sha": v12.content_sha(), "flagged": "X is unsupported.",
+                    "why": "Removed X.", "ground_truth": "Second try.", "add_evidence": [["src/flask/app.py", 1, 4]]},
+        u.task_id: {"base": w12.item_id, "base_sha": w12.content_sha(), "flagged": "old text only.",
+                    "why": "Nothing left.", "no_change": True}})
+    b = _queue_corr(env, path)
+    assert b.blind and b.reviews_required == 2 and b.order_seed == 42 and b.purpose == "fix_proposal"
+    assert b.assigned_to == ["Sanvi Bhardwaj", "Aryan Gupta"]
+    v13, w13 = b.items
+    assert v13.item_id == f"{t.task_id}-fix-v1.3" and v13.proposed_answer == "Second try."
+    assert (v13.query, v13.acceptable_alternatives) == (v12.query, v12.acceptable_alternatives)   # untouched
+    assert [(e.file, e.start_line) for e in v13.evidence] == [("src/flask/ctx.py", 3), ("src/flask/app.py", 1)]
+    assert "CORRECTED FIX v1.3" in v13.status_note and "only people approve or reject" in v13.status_note
+    assert (w13.query, w13.proposed_answer, w13.acceptable_alternatives) == (w12.query, w12.proposed_answer,
+                                                                          w12.acceptable_alternatives)
+    assert [(e.file, e.start_line, e.end_line) for e in w13.evidence] == [(e.file, e.start_line, e.end_line)
+                                                                          for e in w12.evidence]
+    assert "NO TEXT CHANGE" in w13.status_note
+    assert "on hold" not in str(store.holds().get(u.task_id, "")) and u.task_id in store.holds()   # re-held: pending
+    with pytest.raises(Exception, match="no self-approval"):
+        store.review.decide(v13.item_id, "Avaneesh", "approve", minutes=1)        # requester never decides
+    store.review.decide(v13.item_id, "Sanvi", "approve", minutes=1)
+    assert "partially_approved" in store.holds()[t.task_id]                       # one approval is not enough
+    store.review.decide(v13.item_id, "Aryan", "approve", minutes=1)
+    assert "not applied" in store.holds()[t.task_id]
+    out = _apply(env, t.task_id)
+    assert out["item_id"] == v13.item_id and out["superseded"] == [{"item_id": v12.item_id, "status": "needs_fix"}]
+    rec = _task_file(tmp, t.task_id)
+    assert rec["version"] == "1.3" and rec["ground_truth"] == "Second try."
+    assert t.task_id not in store.holds() and store.queue().task(t.task_id).reference_answer == "Second try."
+    for r in ("Sanvi", "Aryan"):                                                   # unchanged text: approval releases it
+        store.review.decide(w13.item_id, r, "approve", minutes=1)
+    assert u.task_id not in store.holds()
+
+
+@pytest.mark.parametrize("change, match", [
+    ({"base_sha": "sha256:old"}, "changed since"),
+    ({"query": None}, "same as in"),                     # None -> filled with the base's own query below
+    ({}, "changes nothing"),
+    ({"no_change": True, "ground_truth": "New."}, "no_change is set"),
+    ({"add_evidence": [["src/flask/ctx.py", 3, 9]]}, "already shown"),
+    ({"flagged": " "}, "what the reviewers flagged"),
+])
+def test_correction_refuses_stale_base_noop_and_duplicate_changes(env, change, match):
+    from benchmark.review import ReviewError
+
+    store, _, tmp = env
+    t = _queue(env).tasks[0]
+    v12 = _fixv(store, t)
+    entry = {"base": v12.item_id, "base_sha": v12.content_sha(), "flagged": "F.", "why": "W.", **change}
+    if "query" in change:
+        entry["query"] = v12.query
+    with pytest.raises(ReviewError, match=match):
+        _queue_corr(env, _proposals(tmp, {t.task_id: entry}))
+    assert not (store.review.queue_dir / "r6.json").exists()
+
+
+def test_corrections_refuse_test_tasks_old_bases_requesters_and_too_few_reviewers(env, capsys):
+    from benchmark.review import ReviewError
+    from scripts import review as cli
+
+    store, _, tmp = env
+    t = _queue(env).tasks[0]
+    v12 = _fixv(store, t)
+    ok = {"base": v12.item_id, "base_sha": v12.content_sha(), "flagged": "F.", "why": "W.", "ground_truth": "New."}
+    with pytest.raises(ReviewError, match="held-out test task"):
+        _queue_corr(env, _proposals(tmp, {"held": dict(ok)}))
+    with pytest.raises(ReviewError, match="may not decide"):
+        _queue_corr(env, _proposals(tmp, {t.task_id: ok}), to=("Avaneesh", "Sanvi"))
+    with pytest.raises(ReviewError, match="at least 2 reviewers"):
+        _queue_corr(env, _proposals(tmp, {t.task_id: ok}), to=("Sanvi",))
+    path = _proposals(tmp, {t.task_id: ok})
+    args = ["--root", str(store.root), "queue-corrections", "--proposals", str(path), "--batch", "r6", "--to",
+            "Sanvi,Aryan", "--reviews-required", "2", "--order-seed", "42", "--dry-run"]
+    from benchmark import review as rv
+
+    real = rv.snippet
+    rv.snippet = _snip
+    try:
+        assert cli.main(args) == 0
+        assert "Dry run" in capsys.readouterr().out and not (store.review.queue_dir / "r6.json").exists()
+        _queue_corr(env, path)
+        with pytest.raises(ReviewError, match="not the task's latest proposal"):
+            _queue_corr(env, path, batch_id="r6b")                                  # v1.3 now governs
+    finally:
+        rv.snippet = real

@@ -772,6 +772,15 @@ pairwise raw agreement 0.75 and 0.78). Limitations:
   this. The pilot tasks under review were written by people; the 20 audit-fix proposals were drafted by AI
   (above).
 
+**R6 corrected proposals (disclosed 2026-12-04, WORK_PLAN C57).** The 19 corrected proposals for the
+dev/val pilot tasks in batch `r6-fixes-01` were **drafted by an AI coding agent, Claude Opus 5.5, from the
+human reviewers' R5 and audit-fix notes only**. They change only what a note flagged: 16 are corrections and
+3 re-submit the applied v1.2 text unchanged. No system result was used. Only people approve or reject
+them: Sanvi Bhardwaj and Aayan Mehrotra, each blind, and both must approve. Avaneesh Kumar Verma requested
+the drafts and may not decide. The held-out test tasks were not opened by the agent; their corrections
+are drafted by a person. One dev/val task (`eih-phase1-ops-054`) could not be corrected as the notes asked
+from the pinned corpus and awaits a decision.
+
 **Navigation labels for RQ9 (disclosed 2026-12-02, WORK_PLAN C53a).** The concepts needed for each
 dev/val task, the reference for navigation precision and recall, are labelled by two people,
 Sanvi Bhardwaj and Avaneesh Kumar Verma, each labelling every task independently (agreement: Cohen's

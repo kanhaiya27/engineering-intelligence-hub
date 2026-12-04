@@ -30,6 +30,8 @@ Navigation labels (RQ9, WORK_PLAN C52; docs/REVIEW_GUIDE.md):
 Audit fixes and roster (WORK_PLAN C54):
   python scripts/review.py audit-apply <task_id> --applied-by Avaneesh [--dry-run]
                                                                  lead: write an APPROVED fix into the task file
+  python scripts/review.py queue-corrections --proposals <file> --batch <id> --to A,B --reviews-required 2
+        [--order-seed 42] [--priority 13] [--dry-run]           lead: one blind batch of corrected fixes (C57)
   python scripts/review.py reassign-batch --batch <id> --to A,B --decided-by .. --reason .. [--dry-run]
   python scripts/review.py reassign-rater --batch <id> --from NAME --to NAME --decided-by .. --reason ..
         [--dry-run]                                              lead: move a rater's blind-rating slots (before any rating)
@@ -170,6 +172,14 @@ def main(argv=None) -> int:
     aa.add_argument("task_id")
     aa.add_argument("--applied-by", required=True)
     aa.add_argument("--dry-run", action="store_true")
+    qc = sub.add_parser("queue-corrections", help="lead: queue corrected fix proposals as one blind batch (C57)")
+    qc.add_argument("--proposals", required=True, help="benchmark/data/review/proposals/<name>.json")
+    qc.add_argument("--batch", required=True)
+    qc.add_argument("--to", required=True, help="comma list of reviewers who decide (each blind)")
+    qc.add_argument("--reviews-required", type=int, required=True)
+    qc.add_argument("--order-seed", type=int, default=None, help="per-reviewer random item order")
+    qc.add_argument("--priority", type=int, default=25)
+    qc.add_argument("--dry-run", action="store_true")
     rb = sub.add_parser("reassign-batch", help="lead: change who may decide a batch (history kept)")
     rb.add_argument("--batch", required=True)
     rb.add_argument("--to", required=True, help="comma list of active reviewers")
@@ -356,6 +366,21 @@ def main(argv=None) -> int:
                 print("Supersedes: " + ", ".join(f"{x['item_id']} ({x['status']})" for x in out["superseded"]))
             if not args.dry_run:
                 print("Navigation-label queue refreshed: " + (", ".join(out["refreshed"]) or "nothing to refresh"))
+        elif args.cmd == "queue-corrections":
+            from collections import Counter
+
+            from benchmark import retrieval_labels as rl
+            from benchmark.audit_fixes import queue_corrections
+
+            b = queue_corrections(store, Path(args.proposals), args.batch, [r for r in args.to.split(",") if r.strip()],
+                                  args.reviews_required, rl.SPLITS_PATH, order_seed=args.order_seed,
+                                  priority=args.priority, dry_run=args.dry_run)
+            print(f"{b.batch_id}: {len(b.items)} item(s), {dict(Counter(i.split for i in b.items))}; "
+                  f"{b.reviews_required} blind review(s) each by {', '.join(b.assigned_to)}; priority {b.priority}; "
+                  + (f"per-reviewer order seed {b.order_seed}" if b.order_seed is not None else "file order"))
+            for r in b.assigned_to:
+                print(f"  {r}: {len(b.items_for(r))} item(s)")
+            print("Dry run: nothing written." if args.dry_run else f"Wrote {store.queue_dir / (b.batch_id + '.json')}")
         elif args.cmd == "reassign-batch":
             b = store.reassign_batch(args.batch, [r for r in args.to.split(",") if r.strip()], args.decided_by,
                                      args.reason, dry_run=args.dry_run)
