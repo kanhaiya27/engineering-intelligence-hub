@@ -417,3 +417,56 @@ describe('history', () => {
     await waitFor(() => expect(api.calls.some((c) => c.url.endsWith('/conversations?q=pytest'))).toBe(true))
   })
 })
+
+describe('off-topic guard and notices (2026-12-06)', () => {
+  const MEAS = { latency_ms: 300, input_tokens: 0, output_tokens: 0, tiers: {} }
+  const OOS = 'I can only answer questions about the indexed code (Flask, FastAPI, Requests, pytest, Pylint, Sphinx) and the EIH project. Try: …'
+
+  it('shows an out-of-scope reply with "Ask anyway", which resends with force=true; the Trace shows the mode', async () => {
+    const api = fakeApi()
+    renderChat()
+    ask('how to make gajar ka halwa')
+    await waitFor(() => expect(api.streams).toHaveLength(1))
+    const s = api.streams[0]
+    expect(s.body).not.toHaveProperty('force')
+    await act(async () => {
+      s.send('conversation', { conversation_id: 'c1', bundle: 'eih', mode: 'out_of_scope' })
+      s.send('delta', OOS)
+      s.send('answer', { conversation_id: 'c1', message_id: 'm1', question: 'how to make gajar ka halwa', answer: OOS,
+                         mode: 'out_of_scope', citations: [], invalid_citations: [], concepts: [], code_evidence: [],
+                         notices: [], measurements: MEAS,
+                         relevance: { in_scope: false, decided: true, okf_top_score: 0.5688, code_top_score: 0.4399,
+                                      okf_min_score: 0.64, code_min_score: 0.65, forced: false, ms: 250 } })
+      s.close()
+    })
+    await screen.findByText(/I can only answer questions/)
+    expect(screen.getByTestId('trace-mode')).toHaveTextContent('mode: out_of_scope')
+    expect(screen.getByTestId('trace-relevance')).toHaveTextContent('not relevant · knowledge 0.57 (min 0.64) · code 0.44 (min 0.65)')
+    expect(screen.queryByText(/No source found/)).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask anyway' }))
+    await waitFor(() => expect(api.streams).toHaveLength(2))
+    expect(api.streams[1].body).toMatchObject({ question: 'how to make gajar ka halwa', force: true })
+  })
+
+  it('shows the notices under the answer and the follow-up mode in the Trace', async () => {
+    const api = fakeApi()
+    renderChat()
+    ask('continue')
+    await waitFor(() => expect(api.streams).toHaveLength(1))
+    const s = api.streams[0]
+    await act(async () => {
+      s.send('conversation', { conversation_id: 'c1', bundle: 'eih', mode: 'followup', followup_of: 'How does Flask dispatch?' })
+      s.send('delta', 'More text.')
+      s.send('answer', { conversation_id: 'c1', message_id: 'm1', question: 'continue', answer: 'More text.', mode: 'followup',
+                         followup_of: 'How does Flask dispatch?', citations: [], invalid_citations: [], concepts: [],
+                         code_evidence: [], measurements: MEAS,
+                         notices: [{ kind: 'no_files', text: "EIH only answers here in the chat: it can't create files (PDF, documents, slides) or send email." },
+                                   { kind: 'no_sources', text: "No source found in the indexed code; this may be from the model's general knowledge." }] })
+      s.close()
+    })
+    expect(await screen.findByText(/No source found in the indexed code; this may be from the model's general knowledge\./)).toHaveAttribute('role', 'note')
+    expect(screen.getByText(/can't create files/)).toBeInTheDocument()
+    expect(screen.getByTestId('trace-mode')).toHaveTextContent('mode: follow-up')
+    expect(screen.queryByRole('button', { name: 'Ask anyway' })).toBeNull()
+  })
+})

@@ -203,7 +203,13 @@ export interface ChatAnswer {
   proposals: Proposal[]
   rejected_proposals: { gap: unknown; reason: string }[]
   retrieval_mode: string
-  mode?: 'smalltalk' | 'followup' | 'question'
+  /** How the server handled the message: small talk / follow-up / new question / out of scope (no model call). */
+  mode?: 'smalltalk' | 'followup' | 'question' | 'out_of_scope'
+  /** Notes shown under the answer: asked for a file or email (no_files), no valid citation (no_sources). */
+  notices?: { kind: 'no_files' | 'no_sources' | string; text: string }[]
+  /** The scope check (top retrieval scores vs the app.chat thresholds), when it ran. */
+  relevance?: { in_scope: boolean; decided: boolean; okf_top_score: number | null; code_top_score: number | null
+                okf_min_score: number | null; code_min_score: number | null; forced: boolean; ms: number }
   followup_of?: string | null
   model_id: string
   measurements: Measurements

@@ -136,10 +136,18 @@ class ConversationStore:
                              (json.dumps(meta, default=str), mid)).rowcount > 0
 
     def history(self, cid: str, limit: int = 12) -> List[Dict[str, str]]:
-        """The last `limit` messages in conversation order (each answer after its question)."""
+        """The last `limit` messages in conversation order (each answer after its question). An answer
+        stored with a mode (question / followup / smalltalk / out_of_scope) carries it as "mode"."""
         conv = self.get(cid)
         msgs = conv["messages"] if conv else []
-        return [{"role": m["role"], "content": m["content"]} for m in msgs[-int(limit):]] if limit > 0 else []
+        out: List[Dict[str, str]] = []
+        for m in (msgs[-int(limit):] if limit > 0 else []):
+            turn = {"role": m["role"], "content": m["content"]}
+            mode = (m.get("meta") or {}).get("mode")
+            if mode:
+                turn["mode"] = mode
+            out.append(turn)
+        return out
 
     def rename(self, cid: str, title: str) -> bool:
         with self._lock, self._conn() as c:

@@ -7,6 +7,11 @@ import { knowledgeHref, languageOf, middleEllipsis } from './chatUtils'
 import { ErrorBox, Loading, MeasurementPanel, StatusBadge, TrustBadge } from './common'
 import { NavigationWalk } from './NavigationPanel'
 
+const MODE_LABEL: Record<string, string> = {
+  question: 'question', followup: 'follow-up', smalltalk: 'smalltalk', out_of_scope: 'out_of_scope',
+}
+const fmtScore = (s: number | null | undefined) => (s == null ? 'n/a' : s.toFixed(2))
+
 /** What the Trace needs from one assistant turn (live stream or stored message). */
 export interface TraceTurn {
   id: string
@@ -165,7 +170,17 @@ export function ChatTrace({ turn, bundle, evidence, onEvidence }: {
         <p className="trace-note">Knowledge concepts are machine-generated and not yet human-verified.</p>
       )}
       {followup && <p className="fine" data-testid="followup-of">follow-up of: {followup}</p>}
+      {meta?.mode && <p className="fine" data-testid="trace-mode">mode: {MODE_LABEL[meta.mode] ?? meta.mode}</p>}
       {meta?.mode === 'smalltalk' && <p className="fine">Small talk: answered instantly, no retrieval, 0 tokens.</p>}
+      {meta?.mode === 'out_of_scope' && <p className="fine">Out of scope: nothing relevant was found, so the model was not called (0 tokens).</p>}
+      {meta?.relevance && (
+        <p className="fine" data-testid="trace-relevance">
+          scope check: {meta.relevance.in_scope ? 'relevant' : 'not relevant'}
+          {' '}· knowledge {fmtScore(meta.relevance.okf_top_score)} (min {fmtScore(meta.relevance.okf_min_score)})
+          {' '}· code {fmtScore(meta.relevance.code_top_score)} (min {fmtScore(meta.relevance.code_min_score)})
+          {meta.relevance.forced ? ' · asked anyway' : ''}
+        </p>
+      )}
       {meta?.app_settings && (
         <p className="fine" data-testid="ran-with">
           ran with {meta.app_settings.model_id} · navigator {meta.app_settings.navigate ? `on (${meta.app_settings.navigator_model})` : 'off'}
@@ -180,7 +195,7 @@ export function ChatTrace({ turn, bundle, evidence, onEvidence }: {
       {invalid.length > 0 && (
         <div className="state error">Invalid citations (not in the evidence): {invalid.join(', ')}</div>
       )}
-      {hasAny && meta?.mode !== 'smalltalk' && (
+      {hasAny && meta?.mode !== 'smalltalk' && meta?.mode !== 'out_of_scope' && (
         <Section title="Sources used" open count={`(${cited ? `${rows.filter((r) => cited.includes(`okf:${r.concept_id}`)).length} cited of ` : ''}${rows.length}${meta?.retrieval_mode || turn?.context?.retrieval_mode ? `, ${meta?.retrieval_mode ?? turn?.context?.retrieval_mode}` : ''})`}>
           <SourcesList rows={rows} cited={cited} bundle={bundle} nav={nav} />
         </Section>

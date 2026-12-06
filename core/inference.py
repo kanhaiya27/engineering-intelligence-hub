@@ -88,6 +88,9 @@ _APP_DEFAULTS: Dict[str, Any] = {"chat": {
     "code_k": 4,
     "keep_alive": None,           # None = the provider's (top-level keep_alive above)
     "warm_model_on_start": False,
+    "scope_guard": False,         # off = every question reaches the model (apps/api/chat_gate.scope_check)
+    "scope_okf_min_score": None,
+    "scope_code_min_score": None,
 }, "api": {
     "prefer_ipv4_localhost": False,  # apps/api/net.py
 }}

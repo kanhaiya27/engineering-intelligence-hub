@@ -119,6 +119,8 @@ export interface ChatRequest {
   /** Left out = the server's app default (configs/inference.yaml app.chat). */
   propose_updates?: boolean
   navigate?: boolean
+  /** Skip the scope check ("Ask anyway" after an out-of-scope reply). */
+  force?: boolean
 }
 
 export type StreamEvent =
