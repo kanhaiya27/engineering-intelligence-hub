@@ -107,7 +107,7 @@ export interface ChatRequest {
 }
 
 export type StreamEvent =
-  | { event: 'conversation'; data: { conversation_id: string; bundle: string } }
+  | { event: 'conversation'; data: { conversation_id: string; bundle: string; user_message_id?: string; mode?: string; followup_of?: string | null } }
   | { event: 'navigation'; data: OKFNavigation }
   | { event: 'context'; data: { concepts: ChatAnswer['concepts']; retrieval_mode: string; code_evidence: ChatAnswer['code_evidence']; stage_ms: Record<string, number> } }
   | { event: 'delta'; data: string }

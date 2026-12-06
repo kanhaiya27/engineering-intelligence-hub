@@ -6,25 +6,32 @@ invalid citations, proposals filed) and its measurements with their tier (plan Â
 tokens / latency / GPU energy MEASURED (NVML counter, start and end only), CO2e ESTIMATED
 from that energy and the configured grid intensity, cost ESTIMATED (0 for local inference).
 Chat answers are application output, not research evidence (Systems A-E run in the harness).
+
+Before any retrieval, `apps.api.chat_gate` classifies the message: small talk gets an instant
+fixed reply (no retrieval, no model, 0 tokens, mode "smalltalk"); a follow-up ("continue",
+"why?") retrieves with the previous question + the message and asks the model to continue /
+explain its previous answer (mode "followup", `followup_of` = that question); anything else
+is a new question (mode "question"). Every answer is stored with `reply_to` = its question.
 """
 
 from __future__ import annotations
 
 import json
+import time
 from typing import Any, Dict, Iterator, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from apps.api import services
+from apps.api import chat_gate, services
 from core.config import settings
 
 router = APIRouter(tags=["Chat"])
 
 
 class ChatRequest(BaseModel):
-    question: str = Field(min_length=3, max_length=4000)
+    question: str = Field(min_length=1, max_length=4000)  # "hi" is a valid message (small talk)
     conversation_id: Optional[str] = Field(default=None, max_length=64)
     bundle: Optional[str] = Field(default=None, max_length=64)
     model_id: Optional[str] = Field(default=None, max_length=64)
@@ -103,17 +110,66 @@ def _conversation(req: ChatRequest, bundle: str) -> str:
     return store.create(req.question[:80], bundle)["id"]
 
 
+# Enough earlier messages to find the question a run of follow-ups refers to.
+_GATE_HISTORY = 50
+
+
+class _Turn:
+    """What the gate decided for one message, before anything is stored."""
+
+    def __init__(self, req: ChatRequest):
+        store = services.conversations()
+        if req.conversation_id and store.get(req.conversation_id) is None:
+            raise HTTPException(404, "conversation not found")
+        full = store.history(req.conversation_id, limit=_GATE_HISTORY) if req.conversation_id else []
+        self.t0 = time.perf_counter()
+        self.kind = chat_gate.classify(req.question, full)
+        self.history = chat_gate.history_window(full)
+        self.followup_of = chat_gate.previous_question(full) if self.kind == "followup" else None
+        self.model_question = (chat_gate.followup_prompt(req.question, full) if self.kind == "followup"
+                               else req.question)
+        self.retrieval_query = chat_gate.retrieval_query(req.question, full) if self.kind == "followup" else None
+
+    def agent_kwargs(self, req: ChatRequest) -> Dict[str, Any]:
+        return {"k": req.k, "hops": req.hops, "code_k": req.code_k if req.use_code else 0,
+                "propose": req.propose_updates, "history": self.history, "retrieval_query": self.retrieval_query}
+
+    def finish(self, ans: Dict[str, Any], req: ChatRequest) -> Dict[str, Any]:
+        ans["question"] = req.question  # as typed; the model's version is kept beside it
+        ans["mode"] = self.kind
+        if self.kind == "followup":
+            ans["followup_of"] = self.followup_of
+            ans["model_question"] = self.model_question
+            ans["retrieval_query"] = self.retrieval_query
+        ans["measurements"] = _measurements(ans)
+        return ans
+
+    def smalltalk(self, req: ChatRequest) -> Dict[str, Any]:
+        """The fixed reply: no retrieval, no model, 0 tokens (latency MEASURED, energy not measured)."""
+        ans = {"question": req.question, "answer": chat_gate.smalltalk_reply(req.question), "insufficient_evidence": False,
+               "citations": [], "invalid_citations": [], "concepts": [], "code_evidence": [], "proposals": [],
+               "rejected_proposals": [], "retrieval_mode": "smalltalk (no retrieval)", "model_id": None,
+               "input_tokens": 0, "output_tokens": 0, "generation_extra": {},
+               "latency_ms": round((time.perf_counter() - self.t0) * 1000, 1), "stage_ms": {},
+               "okf_navigation": None}
+        return self.finish(ans, req)
+
+
 @router.post("/chat")
 def chat(req: ChatRequest) -> Dict[str, Any]:
-    agent, bundle = _agent(req)
-    cid = _conversation(req, bundle)
-    store = services.conversations()
-    history = store.history(cid)
-    store.add_message(cid, "user", req.question)
-    ans = agent.answer(req.question, k=req.k, hops=req.hops, code_k=req.code_k if req.use_code else 0,
-                       propose=req.propose_updates, history=history).to_dict()
-    ans["measurements"] = _measurements(ans)
-    msg = store.add_message(cid, "assistant", ans["answer"], meta=ans)
+    turn = _Turn(req)
+    if turn.kind == "smalltalk":
+        cid = _conversation(req, req.bundle or settings.okf.default_bundle)
+        store = services.conversations()
+        q = store.add_message(cid, "user", req.question)
+        ans = turn.smalltalk(req)
+    else:
+        agent, bundle = _agent(req)  # 503 before anything is stored if a service is down
+        cid = _conversation(req, bundle)
+        store = services.conversations()
+        q = store.add_message(cid, "user", req.question)
+        ans = turn.finish(agent.answer(turn.model_question, **turn.agent_kwargs(req)).to_dict(), req)
+    msg = store.add_message(cid, "assistant", ans["answer"], meta=ans, reply_to=q["id"])
     return {"conversation_id": cid, "message_id": msg["id"], **ans}
 
 
@@ -123,28 +179,37 @@ def _sse(event: str, data: Any) -> str:
 
 @router.post("/chat/stream")
 def chat_stream(req: ChatRequest) -> StreamingResponse:
-    """Server-sent events: `conversation`, `navigation` (when navigated), `context`, `delta`*, `answer`, or `error`."""
-    agent, bundle = _agent(req)  # 503 before the stream starts if a service is down
+    """Server-sent events: `conversation`, `navigation` (when navigated), `context`, `delta`*, `answer`, or `error`.
+
+    Small talk sends `conversation`, one `delta` and `answer` (mode "smalltalk"), the same shape."""
+    turn = _Turn(req)
+    if turn.kind == "smalltalk":
+        agent, bundle = None, req.bundle or settings.okf.default_bundle
+    else:
+        agent, bundle = _agent(req)  # 503 before the stream starts if a service is down
     cid = _conversation(req, bundle)
     store = services.conversations()
-    history = store.history(cid)
-    store.add_message(cid, "user", req.question)
+    q = store.add_message(cid, "user", req.question)
 
     def events() -> Iterator[str]:
-        yield _sse("conversation", {"conversation_id": cid, "bundle": bundle})
+        yield _sse("conversation", {"conversation_id": cid, "bundle": bundle, "user_message_id": q["id"],
+                                    "mode": turn.kind, "followup_of": turn.followup_of})
         try:
-            for kind, payload in agent.answer_stream(req.question, k=req.k, hops=req.hops,
-                                                      code_k=req.code_k if req.use_code else 0,
-                                                      propose=req.propose_updates, history=history):
+            if agent is None:
+                ans = turn.smalltalk(req)
+                msg = store.add_message(cid, "assistant", ans["answer"], meta=ans, reply_to=q["id"])
+                yield _sse("delta", ans["answer"])
+                yield _sse("answer", {"conversation_id": cid, "message_id": msg["id"], **ans})
+                return
+            for kind, payload in agent.answer_stream(turn.model_question, **turn.agent_kwargs(req)):
                 if kind == "answer":
-                    ans = payload.to_dict()
-                    ans["measurements"] = _measurements(ans)
-                    msg = store.add_message(cid, "assistant", ans["answer"], meta=ans)
+                    ans = turn.finish(payload.to_dict(), req)
+                    msg = store.add_message(cid, "assistant", ans["answer"], meta=ans, reply_to=q["id"])
                     yield _sse("answer", {"conversation_id": cid, "message_id": msg["id"], **ans})
                 else:
                     yield _sse(kind, payload)
         except Exception as exc:  # noqa: BLE001 - surface, never fake an answer
-            store.add_message(cid, "assistant", f"[error] {exc}", meta={"error": str(exc)})
+            store.add_message(cid, "assistant", f"[error] {exc}", meta={"error": str(exc)}, reply_to=q["id"])
             yield _sse("error", {"message": str(exc)})
 
     return StreamingResponse(events(), media_type="text/event-stream",

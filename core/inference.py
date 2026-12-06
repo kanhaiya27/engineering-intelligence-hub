@@ -71,3 +71,26 @@ def load_inference_config(path: Path = INFERENCE_YAML) -> InferenceConfig:
 @lru_cache(maxsize=1)
 def inference_config() -> InferenceConfig:
     return load_inference_config()
+
+
+# --------------------------------------------------------------------------- application
+# application only, never used by Systems A-E: the `app:` section of configs/inference.yaml
+# holds chat-application settings (apps/api). The research loader above never reads it.
+
+_APP_DEFAULTS: Dict[str, Any] = {"chat": {"history_turns": 6, "smalltalk_max_words": 8, "followup_max_words": 8}}
+
+
+def load_app_config(path: Path = INFERENCE_YAML) -> Dict[str, Any]:
+    """The `app:` section (application only, never used by Systems A-E), defaults filled in."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    app = data.get("app") or {}
+    out: Dict[str, Any] = {}
+    for section, defaults in _APP_DEFAULTS.items():
+        out[section] = {**defaults, **(app.get(section) or {})}
+    return out
+
+
+@lru_cache(maxsize=1)
+def app_config() -> Dict[str, Any]:
+    """Application only, never used by Systems A-E."""
+    return load_app_config()

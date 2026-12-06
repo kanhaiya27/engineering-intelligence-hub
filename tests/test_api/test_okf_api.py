@@ -246,3 +246,87 @@ def test_stale_report_and_refresh_proposal(client, tmp_path: Path, monkeypatch):
     assert (root / "docs" / "guide.md").read_text(encoding="utf-8").endswith("Old.\n")  # proposal only
     assert client.get("/okf/bundles/kb/stale").json()["items"][0]["pending_proposal"] is True
     assert client.post("/okf/bundles/kb/stale/apis/auth/refresh", json={"requested_by": "human:ava"}).status_code == 409
+
+
+def _events(text):
+    import json as _json
+    out = []
+    for block in text.strip().split("\n\n"):
+        lines = block.split("\n")
+        out.append((lines[0][7:], _json.loads(lines[1][6:])))
+    return out
+
+
+def test_smalltalk_is_instant_and_needs_no_model(client, monkeypatch):
+    class Boom:
+        def is_available(self):
+            raise AssertionError("small talk must not touch the LLM")
+    monkeypatch.setattr(services, "llm", lambda: Boom())
+    with client.stream("POST", "/chat/stream", json={"question": "hi bro"}) as r:
+        ev = _events("".join(r.iter_text()))
+    assert [e for e, _ in ev] == ["conversation", "delta", "answer"]
+    ans = ev[-1][1]
+    assert ans["mode"] == "smalltalk" and ans["input_tokens"] == 0 and ans["output_tokens"] == 0
+    assert ans["concepts"] == [] and ans["code_evidence"] == [] and "Flask" in ans["answer"]
+    assert ans["measurements"]["gpu_energy_joules"] is None  # not measured -> not invented
+    cid = ev[0][1]["conversation_id"]
+    msgs = client.get(f"/conversations/{cid}").json()["messages"]
+    assert [(m["role"], m["content"][:6]) for m in msgs] == [("user", "hi bro"), ("assistant", ans["answer"][:6])]
+    assert client.post("/chat", json={"question": "hi"}).json()["mode"] == "smalltalk"  # 2 letters accepted
+
+
+class _RecLLM(_NavLLM):
+    def __init__(self):
+        super().__init__([])
+        self.requests = []
+
+    def generate(self, request):
+        self.requests.append(request)
+        return super().generate(request)
+
+
+def test_followup_uses_the_previous_question_and_the_conversation(client, monkeypatch):
+    llm = _RecLLM()
+    monkeypatch.setattr(services, "llm", lambda: llm)
+    body = {"use_code": False, "propose_updates": False, "navigate": False}
+    first = client.post("/chat", json={"question": "How does auth work?", **body}).json()
+    assert first["mode"] == "question" and "followup_of" not in first
+    cid = first["conversation_id"]
+    seen = []
+    monkeypatch.setattr(client.recorder, "search", lambda q, bundle=None, limit=8: seen.append(q) or [])
+    nxt = client.post("/chat", json={"question": "continue", "conversation_id": cid, **body}).json()
+    assert nxt["mode"] == "followup" and nxt["followup_of"] == "How does auth work?"
+    assert nxt["question"] == "continue" and seen == ["How does auth work?\ncontinue"]
+    msgs = llm.requests[-1].messages
+    assert [m["role"] for m in msgs] == ["user", "assistant", "user"]
+    assert "Continue your previous answer" in msgs[-1]["content"]
+
+
+def test_answers_are_stored_after_their_question_even_when_requests_overlap(client):
+    """2026-12-06: 'continue' and 'hi bro' overlapped on the server and were stored q, q, a, a."""
+    store = services.conversations()
+    cid = store.create("t", "kb")["id"]
+    q1 = store.add_message(cid, "user", "continue")
+    q2 = store.add_message(cid, "user", "hi bro")
+    store.add_message(cid, "assistant", "answer to continue", reply_to=q1["id"])
+    store.add_message(cid, "assistant", "answer to hi bro", reply_to=q2["id"])
+    got = [m["content"] for m in client.get(f"/conversations/{cid}").json()["messages"]]
+    assert got == ["continue", "answer to continue", "hi bro", "answer to hi bro"]
+    assert [m["content"] for m in store.history(cid, limit=3)] == got[1:]
+
+
+def test_old_database_without_reply_to_is_migrated(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.sqlite3"
+    with sqlite3.connect(path) as c:
+        c.executescript("CREATE TABLE conversations (id TEXT PRIMARY KEY, title TEXT NOT NULL, bundle TEXT,"
+                        " created_at TEXT NOT NULL, updated_at TEXT NOT NULL);"
+                        "CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, role TEXT NOT NULL,"
+                        " content TEXT NOT NULL, meta TEXT, created_at TEXT NOT NULL);"
+                        "INSERT INTO conversations VALUES ('c', 't', NULL, '2026', '2026');"
+                        "INSERT INTO messages VALUES ('m1', 'c', 'user', 'old q', NULL, '2026-01-01');"
+                        "INSERT INTO messages VALUES ('m2', 'c', 'assistant', 'old a', NULL, '2026-01-02');")
+    store = ConversationStore(path)
+    q = store.add_message("c", "user", "new q")
+    store.add_message("c", "assistant", "new a", reply_to=q["id"])
+    assert [m["content"] for m in store.get("c")["messages"]] == ["old q", "old a", "new q", "new a"]
