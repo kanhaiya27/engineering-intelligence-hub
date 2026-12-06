@@ -1,0 +1,208 @@
+{
+  "source": "R5 independent re-review (calibration-01, r5-independent-01) and audit-fixes-01 decisions, merged in C56",
+  "rule": "Drafted by an AI coding agent from the human reviewers' fix/reject notes and failed checks only: each correction changes only what a note flagged, starting from the latest proposal (v1.2). No system was run and no system result was read. Only people approve or reject these (blind, two reviewers). Held-out test tasks were not opened.",
+  "drafted_by": "Claude Opus 5.5 (claude-opus-5-5, AI coding agent; R6 corrections from reviewer notes, 2026-12-04)",
+  "requested_by": "Avaneesh Kumar Verma",
+  "version": "1.3",
+  "proposals": {
+    "eih-phase1-code-015": {
+      "base": "eih-phase1-code-015-fix-v1.2",
+      "base_sha": "sha256:5b4e459a107fa575d4e376e45769afc93580dcd0fad30377b56233fee496d22d",
+      "flagged": "the answer's '(built from url_map)' is not supported by the shown lines; remove it or cite the adapter creation.",
+      "why": "Removed '(built from `url_map`)' from the answer, as both notes ask. Nothing else changed.",
+      "ground_truth": "`flask.url_for` (helpers.py) delegates to `current_app.url_for`. That method takes the URL adapter of the active request or app context, applies URL defaults (`inject_url_defaults`) and calls `url_adapter.build(endpoint, values, method=_method, url_scheme=_scheme, force_external=_external)`. Arguments after `endpoint` are keyword-only; values not used by the rule become query-string arguments; `_anchor` is appended as `#anchor`; build errors go to `handle_url_build_error`.",
+      "notes_from": "Audit v1.2: Sanvi (answer) and Aayan (evidence) both: '(built from url_map)' is not supported by the shown lines; remove it or cite the adapter creation."
+    },
+    "eih-phase1-code-016": {
+      "base": "eih-phase1-code-016-fix-v1.2",
+      "base_sha": "sha256:e0579dfec8e34990f5ff3632b98b78c7cc54e33551b3e6388c249f8777d8e7bc",
+      "flagged": "show the import in fastapi/applications.py proving the default handler is registered for Starlette's HTTPException class.",
+      "why": "Added fastapi/applications.py L36 (`from starlette.exceptions import HTTPException`). Text unchanged.",
+      "add_evidence": [
+        [
+          "fastapi/applications.py",
+          36,
+          36
+        ]
+      ],
+      "notes_from": "Audit v1.2: Sanvi (evidence): show the import in fastapi/applications.py proving the handler is registered for Starlette's HTTPException class."
+    },
+    "eih-phase1-code-017": {
+      "base": "eih-phase1-code-017-fix-v1.2",
+      "base_sha": "sha256:4997cf1182c96275d0ea1678aeaf27e66df6e420eae61927762be16c8111cb6d",
+      "flagged": "'displayed only once' is wrong: messages are popped from the session on the first call and cached for the request, so later calls in that request return them again; a call with category_filter removes non-matching messages without returning them; say 'session', not 'session cookie'.",
+      "why": "Answer rewritten on those three points only (pop + per-request cache, filter drops others, 'session'). Evidence unchanged (L299-330, L333-372).",
+      "ground_truth": "Flask's `flash(message, category)` appends a tuple `(category, message)` to the list in `session['_flashes']` and stores it back in the session. The first call to `get_flashed_messages(with_categories=..., category_filter=...)` in a request pops `_flashes` from the session and caches the list on the request context; further calls in the same request return the same messages, so a template can display a message more than once in that request. `category_filter` only filters what is returned: messages of other categories have already been removed from the session and are not returned.",
+      "notes_from": "R5 (Aayan fix, Sanvi fix, Avaneesh reject) and audit v1.2 (Sanvi): 'displayed only once' is wrong: messages are popped on the first call and cached for the request, so later calls return them again; a category_filter call removes non-matching messages without returning them; say 'session', not 'session cookie'."
+    },
+    "eih-phase1-dev-021": {
+      "base": "eih-phase1-dev-021-fix-v1.2",
+      "base_sha": "sha256:54afc06c6b790db585003547594ca368c4f5cf28a593db167a7148cf77f28206",
+      "flagged": "the factory example's route returns text; add a Flask reference that jsonify / returning a dict from a view produces a JSON response.",
+      "why": "Added docs/quickstart.rst L734-760 ('APIs with JSON': a returned dict or list becomes a JSON response; shortcut to jsonify). Text unchanged.",
+      "add_evidence": [
+        [
+          "docs/quickstart.rst",
+          734,
+          760
+        ]
+      ],
+      "notes_from": "R5 (all three) and audit v1.2 (Sanvi): evidence: the factory example's route returns text; add a Flask reference that jsonify / returning a dict from a view produces a JSON response."
+    },
+    "eih-phase1-dev-023": {
+      "base": "eih-phase1-dev-023-fix-v1.2",
+      "base_sha": "sha256:6064a8817628437ecf6bfb0c0af56faf0c2fcf1596c0cfbebd765ceed569c61f",
+      "flagged": "unclear whether init_db is the Python callback name or the command users type.",
+      "why": "Question now says init_db is the command-line name of the subcommand in an AppGroup named db_cli. Answer and evidence unchanged (applied v1.2).",
+      "query": "Write a custom Flask CLI command group `db_cli` (an `AppGroup` named `db_cli`) with a subcommand whose command-line name is `init_db`, using `with_appcontext`.",
+      "notes_from": "R5: Sanvi (question): unclear whether init_db is the Python callback or the command users type; Aayan's rename to init_db is already in the applied v1.2."
+    },
+    "eih-phase1-dev-026": {
+      "base": "eih-phase1-dev-026-fix-v1.2",
+      "base_sha": "sha256:d181d5276261f091c55ef806fc885e87282bea7b7d9bd0328f879e4aec0cf890",
+      "flagged": "the question names the deprecated `regex` keyword while the answer uses `pattern`; ask for regular-expression validation using pattern; show a Query example with all three constraints.",
+      "why": "Question now asks for regular-expression validation using `pattern`. Answer and evidence unchanged (applied v1.2).",
+      "query": "Write a FastAPI endpoint demonstrating `Query` validation with `min_length`, `max_length`, and regular-expression validation using `pattern`.",
+      "notes_from": "R5: Avaneesh and Sanvi (question): the question names the deprecated `regex` keyword while the answer uses `pattern`; ask for regular-expression validation using pattern. Aayan's evidence point (a Query example with all three) is covered by tutorial004.py in the applied v1.2."
+    },
+    "eih-phase1-dev-028": {
+      "base": "eih-phase1-dev-028-fix-v1.2",
+      "base_sha": "sha256:592523bdb0bd285a28039b2feb6c91cfcf9ba3d4e356fb699d03f0082310364c",
+      "flagged": "cite the docs_src/middleware/tutorial001.py code that measures the time and sets the header.",
+      "why": "Nothing left to correct: the applied v1.2 already shows docs_src/middleware/tutorial001.py L1-14. Queued unchanged so the applied text gets its independent blind review.",
+      "no_change": true,
+      "notes_from": "R5: Avaneesh and Sanvi (evidence): cite the docs_src/middleware/tutorial001.py code; Aayan approved."
+    },
+    "eih-phase1-dev-030": {
+      "base": "eih-phase1-dev-030-fix-v1.2",
+      "base_sha": "sha256:0e13cc0218405cd83da59838c17943bf15ec1b168814ee5439c934442b9e8265",
+      "flagged": "the lifespan only prints; open a database connection before yield and close that same connection in a finally block; the accepted answer must require both.",
+      "why": "Answer now opens a connection (stdlib sqlite3, not in the pinned corpus) before yield and closes it in finally; the accepted alternative requires both operations. Evidence unchanged (lifespan docs and tutorial003.py show the pattern, not a database).",
+      "ground_truth": "```python\nimport sqlite3\nfrom contextlib import asynccontextmanager\n\nfrom fastapi import FastAPI\n\ndb = {}\n\n\n@asynccontextmanager\nasync def lifespan(app: FastAPI):\n    # Startup: open the database connection before the app takes requests\n    db['conn'] = sqlite3.connect('app.db')\n    try:\n        yield\n    finally:\n        # Teardown: close the same connection, also when the app stops after an error\n        db['conn'].close()\n\n\napp = FastAPI(lifespan=lifespan)\n```",
+      "acceptable_alternatives": [
+        "An @asynccontextmanager async def lifespan(app: FastAPI) that opens a database connection before `yield` and closes that same connection in a `finally` block after it, passed as FastAPI(lifespan=lifespan); any database library."
+      ],
+      "notes_from": "R5 (Aayan fix, Sanvi fix, Avaneesh reject) and audit v1.2 (Sanvi): the lifespan only prints; open a database connection before yield and close that same connection in a finally block; the accepted answer must require both."
+    },
+    "eih-phase1-ops-058": {
+      "base": "eih-phase1-ops-058-fix-v1.2",
+      "base_sha": "sha256:182a9ba7389ef0f981153a8ea0060a43c97163b47f840b1268d708b19c8188df",
+      "flagged": "the answer assumes the endpoint declared Form or File (state it as a common trigger); cite the file-upload docs and the File class in fastapi/params.py (File subclasses Form, same check).",
+      "why": "Answer states the missing package as the cause and Form/File parameters as a common trigger (File subclasses Form). Added fastapi/params.py L677 and docs/en/docs/tutorial/request-files.md L5-10.",
+      "ground_truth": "Root cause: the optional `python-multipart` package, which FastAPI needs to parse form data, is not installed in the environment. A common trigger is an endpoint that declares `Form(...)` or `File(...)` parameters (`File` subclasses `Form`, so both go through the same check). Fix: install it with `pip install python-multipart`.",
+      "add_evidence": [
+        [
+          "fastapi/params.py",
+          677,
+          677
+        ],
+        [
+          "docs/en/docs/tutorial/request-files.md",
+          5,
+          10
+        ]
+      ],
+      "notes_from": "R5: Sanvi (answer): the answer assumes the endpoint declared Form or File; state that as a common trigger. Avaneesh (evidence): add the file-upload docs for the File claim. Audit v1.2: Sanvi (evidence): cite the File class in fastapi/params.py (File subclasses Form, same check)."
+    },
+    "eih-phase1-ops-059": {
+      "base": "eih-phase1-ops-059-fix-v1.2",
+      "base_sha": "sha256:cb44a52382e6d8183109aaad35bcd09ecf728cc17d8d89c24334124b1d4f8ef9",
+      "flagged": "not every JSON loading failure raises BadRequest: on_json_loading_failed delegates to Werkzeug and catches only BadRequest; in debug mode it re-raises the original, otherwise a generic BadRequest; other exceptions propagate.",
+      "why": "Only the on_json_loading_failed sentence of the answer changed. Accepted alternative and evidence unchanged (wrappers.py L18-136).",
+      "ground_truth": "`flask.wrappers.Request` subclasses Werkzeug's `Request` (it is not a replacement). It adds `url_rule`, `view_args` and `routing_exception` from URL matching; `max_content_length` read from the app's `MAX_CONTENT_LENGTH` config; `endpoint`, `blueprint` and `blueprints` derived from the matched rule; a debug-aware `_load_form_data`; and `on_json_loading_failed`, which calls Werkzeug's handler and catches only `BadRequest`: in debug mode it re-raises that original `BadRequest`, otherwise it raises a new generic `BadRequest`; other exceptions propagate. It sets `json_module` to Flask's `json`. `get_json` itself comes from Werkzeug.",
+      "notes_from": "Audit v1.2: Sanvi (answer): not every JSON loading failure raises BadRequest: on_json_loading_failed delegates to Werkzeug and catches only BadRequest; debug re-raises the original, otherwise a generic BadRequest; other exceptions propagate. (The R5 points: 'replace', get_json, citations, were handled by v1.2.)"
+    },
+    "eih-phase1-req-002": {
+      "base": "eih-phase1-req-002-fix-v1.2",
+      "base_sha": "sha256:1f95fb0fa927940d98cd4bd94fddfd47bebf39b9971abcf110337ba1433fa3ea",
+      "flagged": "(on the text before v1.2) type hints, Pydantic models and decorators are not required; cite the /docs and /redoc paths.",
+      "why": "Nothing left to correct: the applied v1.2 already asks only for the standards and default UIs, drops the 'required' claims and cites applications.py L399-446 for /docs and /redoc. Queued unchanged so the applied text gets its independent blind review.",
+      "no_change": true,
+      "notes_from": "R5 (all three, on the old text): type hints / Pydantic models / decorators are not required; cite the /docs and /redoc paths."
+    },
+    "eih-phase1-req-005": {
+      "base": "eih-phase1-req-005-fix-v1.2",
+      "base_sha": "sha256:c0b1ecaa9fe176ff02f5195e2ea43ed41463c246a21023e120fc0b05d9ba9c4c",
+      "flagged": "the question asks for the configuration key: require DEBUG; FLASK_DEBUG alone (credited by the accepted alternative) is the CLI environment variable that sets it; cite the code mapping app.debug to DEBUG and the CLI reading FLASK_DEBUG.",
+      "why": "Answer names DEBUG as the key and FLASK_DEBUG as what sets it under the CLI; accepted alternative no longer credits FLASK_DEBUG alone. Evidence unchanged.",
+      "ground_truth": "The configuration key is `DEBUG` (`app.config['DEBUG']`). When the app is run with the `flask` CLI, the `FLASK_DEBUG` environment variable sets this key.",
+      "acceptable_alternatives": [
+        "DEBUG / app.config['DEBUG'] (FLASK_DEBUG is only the environment variable that sets it; naming FLASK_DEBUG alone is not enough)."
+      ],
+      "notes_from": "R5 (Avaneesh, Sanvi) and audit v1.2 (Sanvi): the question asks for the configuration key; require DEBUG; FLASK_DEBUG alone (credited by the accepted alternative) is the CLI environment variable that sets it. Aayan's evidence point (app.debug -> DEBUG, CLI reads FLASK_DEBUG) is covered by the v1.2 spans."
+    },
+    "eih-phase1-req-008": {
+      "base": "eih-phase1-req-008-fix-v1.2",
+      "base_sha": "sha256:a416c3de955c1ba4440363d4036758ff1e982e04caa12b3c3cd7eb94c2b0cd93",
+      "flagged": "the question says 'returning' background tasks but the docs describe scheduling them; reword to how a route schedules work with an injected BackgroundTasks parameter; calling it 'required' is too broad (a Response can also carry a task).",
+      "why": "Question reworded as the note asks; answer no longer says 'requires'. Added background-tasks.md L1-3 for 'after returning a response'.",
+      "query": "How does a FastAPI path operation schedule work to run after the response is sent, using an injected `BackgroundTasks` parameter?",
+      "ground_truth": "Declare a parameter of type `BackgroundTasks` in the path operation function; FastAPI creates the object and passes it in. Call `background_tasks.add_task(task_func, *args, **kwargs)` to schedule `task_func`; it runs after the response is returned.",
+      "add_evidence": [
+        [
+          "docs/en/docs/tutorial/background-tasks.md",
+          1,
+          3
+        ]
+      ],
+      "notes_from": "R5: Sanvi (question): 'returning' background tasks; the docs describe scheduling them; reword to how a route schedules work with an injected BackgroundTasks parameter (same note on audit v1.2). Aayan (answer): calling it 'required' is too broad (a Response can carry a task via background). Avaneesh approved."
+    },
+    "eih-phase1-req-010": {
+      "base": "eih-phase1-req-010-fix-v1.2",
+      "base_sha": "sha256:ed23c88afd71c5a03c01d1b5ae4232d70dd1506d2b8f13999841a6ab91e12e06",
+      "flagged": "the question is too broad (oauth2.py also has OAuth2PasswordRequestFormStrict) while the answer lists two helpers: narrow it to the bearer-token extractor and the form parser that accepts an omitted grant_type; cite the OAuth2PasswordBearer lines.",
+      "why": "Question narrowed as the note asks. Answer and evidence unchanged (applied v1.2).",
+      "query": "Which two classes in `fastapi.security` support the OAuth2 password flow: one that extracts the bearer token from the `Authorization` header, and one that parses the password request form (with `grant_type` optional)?",
+      "notes_from": "R5: Avaneesh (question): too broad, oauth2.py also has OAuth2PasswordRequestFormStrict while the answer lists two helpers; narrow to the bearer-token extractor and the form parser that accepts an omitted grant_type. Aayan and Sanvi's evidence point (OAuth2PasswordBearer lines) is covered by the applied v1.2 (L391-485)."
+    },
+    "eih-phase1-rev-043": {
+      "base": "eih-phase1-rev-043-fix-v1.2",
+      "base_sha": "sha256:dcc9390276825b00ee7bb070f4fe5ab0987efb5e21919bb5e065920a1a4841cc",
+      "flagged": "remote code execution is not established by the cited lines; the fix example uses an undefined `name` (use request.args.get('name', '')).",
+      "why": "Removed the RCE claim; the fix example passes name=request.args.get('name', ''). Evidence unchanged (templating.py L153-162).",
+      "ground_truth": "Defect: Server-Side Template Injection (SSTI, CWE-1336). Dynamically constructing the template string with unescaped user input executes arbitrary Jinja2 template expressions (e.g. `{{ config }}`). Fix: Pass user input as a template parameter: `render_template_string('<h1>Hello {{ name }}</h1>', name=request.args.get('name', ''))`.",
+      "notes_from": "R5 (Aayan, Sanvi) and audit v1.2 (Sanvi): remote code execution is not established by the cited lines; the fix example uses an undefined `name` (use request.args.get('name', ''))."
+    },
+    "eih-phase1-rev-046": {
+      "base": "eih-phase1-rev-046-fix-v1.2",
+      "base_sha": "sha256:4d1db0d2879e898096b479854db735810e3ac85aa65b4ae7ff818ef248f0fef7",
+      "flagged": "'all other concurrent requests' is too broad: only requests that need the blocked event loop stall; other worker processes continue; cite threadpool execution of def routes.",
+      "why": "Blocking claim narrowed to the event loop running the endpoint. Accepted alternative and evidence unchanged.",
+      "ground_truth": "Defect: Event loop blocking. Calling blocking synchronous functions (`time.sleep(10)` or synchronous I/O) inside an `async def` route blocks the event loop that runs it, so other requests that need that event loop cannot progress until it returns; requests served by other worker processes can still progress. Fix: Use `await asyncio.sleep(10)` or define the endpoint as a synchronous `def heavy_calc()` so FastAPI offloads it to a threadpool worker.",
+      "notes_from": "R5 (all three) and audit v1.2 (Sanvi): 'all other concurrent requests' is too broad: only requests that need the blocked event loop stall; other worker processes continue. (Threadpool citation: L404, added in v1.2.)"
+    },
+    "eih-phase1-rev-047": {
+      "base": "eih-phase1-rev-047-fix-v1.2",
+      "base_sha": "sha256:060fbb4004403e337da3fc74f9575c320b7b0e8cc3f39e3d34600a5b250fd831",
+      "flagged": "the direct risk is session-cookie forgery; impersonation / authentication bypass depends on the app trusting identity data in the session; knowing the key alone does not hijack an existing session; cite where SECRET_KEY signs the session.",
+      "why": "Answer and accepted alternative qualified as asked; removed 'hijack user sessions'. Evidence unchanged.",
+      "ground_truth": "Risk: session cookie forgery and tampering. Flask signs the session cookie with `SECRET_KEY`, so anyone who knows the key (here `'dev'`) can create or modify session cookies that the app accepts as valid. Whether that lets an attacker impersonate a user or bypass authentication depends on whether the app trusts identity data stored in the session; knowing the key does not by itself hijack an existing session.",
+      "acceptable_alternatives": [
+        "A known secret key lets attackers sign forged or modified session cookies; impersonation follows only if the app trusts identity data in the session."
+      ],
+      "notes_from": "R5 (all three) and audit v1.2 (Sanvi): the direct risk is session-cookie forgery; impersonation / authentication bypass depends on the app trusting identity data in the session; knowing the key alone does not hijack an existing session. (Signing evidence added in v1.2.)"
+    },
+    "eih-phase1-test-034": {
+      "base": "eih-phase1-test-034-fix-v1.2",
+      "base_sha": "sha256:a5515d61b4d43f256c6be5d8478bd64f3c8c2db5da94e50274f7e5552f0589e6",
+      "flagged": "the accepted alternative credits setup and cleanup alone: require a request to the endpoint and an assertion that the response has the override's value; the evidence must show the request and the assertion.",
+      "why": "Accepted alternative now requires the request and the assertion. Answer and evidence unchanged.",
+      "acceptable_alternatives": [
+        "Set app.dependency_overrides[dep] = override, call the endpoint (e.g. with TestClient) and assert that the response contains the override's value, then reset with app.dependency_overrides.clear()."
+      ],
+      "notes_from": "R5: Sanvi (answer; same on audit v1.2): the accepted alternative credits setup and cleanup alone; require a request to the endpoint and an assertion that the response has the override's value. Aayan's reject (evidence did not show the request/assertion) is covered by tutorial001.py in v1.2. Avaneesh approved."
+    },
+    "eih-phase1-test-038": {
+      "base": "eih-phase1-test-038-fix-v1.2",
+      "base_sha": "sha256:75401c36626d11c821d5de7e1f9f50d5c55a3f58f0ad0b0995847bb43b7ab176",
+      "flagged": "(on the text before v1.2) cite docs_src/async_tests/test_main.py lines with the client, the awaited request and the assertions.",
+      "why": "Nothing left to correct: the applied v1.2 already shows docs_src/async_tests/test_main.py L1-12 and main.py L1-8. Queued unchanged so the applied text gets its independent blind review.",
+      "no_change": true,
+      "notes_from": "R5 (all three, on the old text): evidence: cite docs_src/async_tests/test_main.py lines with the client, the awaited request and the assertions."
+    }
+  },
+  "not_drafted": {
+    "eih-phase1-ops-054": "R5 (Aayan, Sanvi answer; Avaneesh evidence) and audit v1.2 (Sanvi) all ask to cite FastAPI's dependency declarations BEFORE and at 0.100.0. The pinned corpus has only the current declaration (pyproject.toml L45) and release notes that do not state the old range, so it cannot be fixed as asked from the shown code. Needs a decision: narrow the question to what the pinned files show, or drop the task.",
+    "24 held-out test tasks": "Not opened. Corrections to test tasks are drafted by a person from the reviewers' notes (docs/REVIEW_GUIDE_BENCHMARK.md 'Test-task fixes'; Avaneesh, 2026-12-04)."
+  }
+}

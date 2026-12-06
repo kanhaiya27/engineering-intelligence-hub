@@ -112,10 +112,47 @@ decide on:
 |---|---|---|
 | 10 | `calibration-01` | Day-one agreement: all three of you, same 10 tasks (also R5) |
 | 12 | `r5-independent-01` | R5: 10 pilot dev/val tasks, each reviewed by all three of you, blind |
+| 13 | `r6-fixes-01` | R6: 19 corrected fixes (v1.3) of the dev/val pilot tasks, Sanvi and Aayan, blind, own item order (below) |
 | 20 | `labels-L1-01/02` | Retrieval labels: do the shown lines contain the evidence needed for the answer? (`evidence_correct`) |
 | 25 | `audit-fixes-01` | Proposed fixes to 20 dev/val tasks (`docs/BENCHMARK_AUDIT.md`). Approve only if the corrected task is right against the shown lines |
 | 15 | `test-correctness-01..04` | The 24 held-out test tasks, at least two different reviewers each (all three under R5), before any tuning |
 | 50 | `draft-*` | New tasks drafted by Claude: never approve one you requested |
+
+## R6: corrected fixes after R5 (WORK_PLAN C57, 2026-12-04)
+
+No pilot task passed R5, and 14 audit fixes got `fix`. Batch `r6-fixes-01` holds **19 corrected proposals**
+(`<task_id>-fix-v1.3`) for the 20 dev/val pilot tasks. 16 change only what your R5 and audit-fix notes flagged.
+3 (`dev-028`, `req-002`, `test-038`) are the applied v1.2 text **unchanged**: your R5 notes were about the
+text from before v1.2, and these 3 still need an independent review. `ops-054` is not in the batch (a
+decision for Avaneesh). The proposals were **drafted by an AI coding agent (Claude Opus 5.5) from your
+notes only**. Only you approve or reject them. The first line of each item (`status_note`) says what was
+flagged and what changed. It never says who decided what.
+
+- **Who:** Sanvi Bhardwaj and Aayan Mehrotra, **both decide every item, blind** (`reviews_required: 2`). An
+  item is approved only if both approve. Avaneesh asked for the corrections, so the tool refuses him.
+- **Order:** each of you gets the 19 items in your own random order (seed 42), so you do not work through
+  them in the same sequence.
+- **Blind:** don't discuss an item and don't open `benchmark\data\review\decisions\` or
+  `benchmark\data\review\proposals\r6-corrections-2026-12-04.json` (it names who raised each note) until
+  both of you have finished all 19.
+
+Windows Command Prompt, after Avaneesh has merged the R6 pull request (Aayan types `mehrotra` instead of `Sanvi`):
+
+```
+cd %USERPROFILE%\Documents\engineering-intelligence-hub
+.venv\Scripts\activate.bat
+git pull
+python scripts\review.py next --reviewer Sanvi --batch r6-fixes-01
+python scripts\review.py approve eih-phase1-xxx-000-fix-v1.3 --reviewer Sanvi
+python scripts\review.py fix     eih-phase1-xxx-000-fix-v1.3 --reviewer Sanvi --failed answer_correct --note "what is still wrong, with line numbers"
+python scripts\review.py reject  eih-phase1-xxx-000-fix-v1.3 --reviewer Sanvi --failed question_clear --note "why it cannot be saved"
+```
+
+Use the exact item id printed at the top of `next` (it ends in `-fix-v1.3`). Repeat `next` and one decision
+until it says "Nothing left". Send your decision file back as in `docs/AUDIT_R5_GUIDE.md`, Part 3. An
+approved corrected fix is written into the task file with `review.py audit-apply` (task version 1.3), and
+that opens its navigation labels. The 24 test tasks are not in R6. People, not Claude, draft their
+corrections from your notes (below).
 
 ## Test-task fixes
 

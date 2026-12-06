@@ -22,6 +22,7 @@ Rules enforced here, not by convention:
     re-review, WORK_PLAN C37/C42); never fewer than the default. Such a batch is blind: every
     assigned reviewer is served each item until the required number of decisions is in, a reviewer
     decides once per item, and the CLI hides the item's status until all decisions are in;
+  * a batch with an `order_seed` serves each reviewer its items in their own seeded random order (C57);
   * a decision is bound to the sha256 of what was shown, so editing an item voids old decisions;
   * every decision records reviewer, minutes spent and timestamp.
 """
@@ -108,11 +109,22 @@ class ReviewBatch(BaseModel):
                     "(2 held-out, 1 otherwise); never lowers that default.")
     assignment_history: List[dict] = Field(default_factory=list,
                                            description="earlier `assigned_to` lists: when, who decided, why (C54)")
+    order_seed: Optional[int] = Field(
+        default=None,
+        description="Serve items to each reviewer in their own seeded random order (C57); None = file order")
     items: List[ReviewItem]
 
     @property
     def blind(self) -> bool:
         return self.reviews_required is not None
+
+    def items_for(self, reviewer: str) -> List[ReviewItem]:
+        """Items in the order `reviewer` is served them: file order, or with `order_seed` a per-reviewer
+        permutation (sha256 of seed, reviewer and item id), so reviewers do not see the items in the same order."""
+        if self.order_seed is None:
+            return list(self.items)
+        key = lambda i: hashlib.sha256(f"{self.order_seed}:{_norm(reviewer)}:{i.item_id}".encode("utf-8")).hexdigest()
+        return sorted(self.items, key=key)
 
     @field_validator("items")
     @classmethod
@@ -251,7 +263,9 @@ class ReviewStore:
         clash = [i.item_id for i in batch.items if i.item_id in queued]
         if clash:
             raise ReviewError(f"already queued in another batch: {clash}")
-        path.write_text(batch.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        # batches without an order seed are written exactly as before C57 (no `order_seed: null` line)
+        exclude = {"order_seed"} if batch.order_seed is None else None
+        path.write_text(batch.model_dump_json(indent=2, exclude=exclude) + "\n", encoding="utf-8")
         return path
 
     def batch_of(self, item: ReviewItem) -> Optional[ReviewBatch]:
@@ -416,7 +430,7 @@ class ReviewStore:
                 continue
             if b.assigned_to and reviewer not in b.assigned_to:
                 continue
-            for i in b.items:
+            for i in b.items_for(reviewer):
                 if is_author(reviewer, i):
                     continue
                 cur = self.current_decisions(i)
