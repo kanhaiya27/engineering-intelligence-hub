@@ -8,6 +8,69 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-06 — App chat speed + Trace close button · branch `feat/app-chat-speed`
+
+**App path only.** No change to Systems A-E, experiments/, benchmark/, retrieval/, configs/retrieval.yaml, the
+research fields of configs/inference.yaml (provider, fixed_model, fallback_model, routing_ladder, options,
+max_output_tokens, keep_alive), the navigator's behaviour, okf_bundles/eih_research or research data.
+knowledge/okf/agent.py: two ADDITIVE options, off by default. No test-split task or benchmark question was used.
+Changes written by an AI coding agent, Claude Opus 5.5.
+
+**Done**
+- **UI**: the "Hide trace" toolbar button is gone. The Trace close ✕ is a 32x32 px button (`.trace-close`) with a
+  hover and focus style (checked in Chromium: 32x32 box). When the Trace is closed, a small "▤ Trace" button in the
+  toolbar reopens it. The choice is still remembered (`eih.chat.traceOpen`).
+- **`configs/inference.yaml` `app:`** (read by `app_config()`; a missing key = the old behaviour):
+  `app.chat` chat_model qwen2.5-coder:7b, navigate true, navigator_model `same` (= the chat model), propose_updates
+  false, k 5, code_k 4, keep_alive 60m, warm_model_on_start true; `app.api.prefer_ipv4_localhost` true.
+- **Router**: navigate / propose_updates / k / code_k / model_id default to None and are filled from the app
+  config; a client value still wins. Every answer carries `app_settings` (what ran and where each value came
+  from), and the Trace shows "ran with <model> · navigator on (<model>) · proposals off".
+- **Stream order**: `... delta, checking, answer, proposals`. `checking` is sent when the text is complete, so
+  "Checking citations" ticks on time. `answer` no longer waits for proposals (`proposals_pending: true`). The gap
+  call runs after it, and `proposals` brings the result, which is also stored with the answer
+  (`ConversationStore.update_meta`). Agent: `answer_stream(defer_proposals=False, checking_event=False)`.
+  POST /chat is unchanged (proposals inside the answer).
+- **Warm model at start**: `services.warm_chat_model()` loads the chat model with the chat's own num_ctx/num_gpu
+  and the app keep_alive (the app's provider only; the research keep_alive 30m is unchanged). It shows in
+  `warm_state.chat_model` and in a new `/status` card `chat_model` (model, loaded now, warm state, keep_alive,
+  navigator, proposals).
+- **IPv4-first `localhost`** (`apps/api/net.py`, API process only): Ollama/Qdrant/Neo4j listen on 127.0.0.1 only,
+  and every new Python connection to `localhost` waited for `::1` to fail first.
+- Web: `propose_updates` is sent only once the person ticks the Advanced checkbox (new key
+  `eih.chat.proposeUpdates`; until then the server default applies). `checking` and `proposals` events handled.
+- `scripts/app_chat_timing.py`: times the 3 questions over /chat/stream (one NVML temperature read per question,
+  20 s gap, pause above 85 °C).
+
+**Measured (MEASURED, laptop-a, API on 8010 with a copy of okf_bundles; the 8000 API was stopped)**: full table
+and raw files in `docs/app_measurements/2026-12-06_chat_speed/`.
+- Before (master): first text 24.5–25.4 s, answer 33.6–35.0 s. **Model swap confirmed**: on every question the
+  1.5B navigator was loaded (3.9–4.2 s), then the 7B reloaded (6.1–6.4 s); `/api/ps` showed only the 7B before and
+  after. Proposals 7.3–8.6 s before `answer`.
+- `localhost` vs 127.0.0.1, new connection: 2,407 vs 283 ms. Warm-up Qdrant scroll: 124 s -> 4.8 s.
+- **After (new default: 7B navigates + answers, proposals off, IPv4-first): first text 2.0–4.1 s, answer
+  3.7–6.0 s**, no model loads during questions. Warm-up load of the 7B at start: 7.9 s, 100 % on the GPU.
+- Navigator off: first text 1.1–1.5 s, answer 3.3–3.7 s (`app.chat.navigate: false`). Not chosen: the navigator
+  meets the goal and its walk stays visible in the trace.
+- 3B as chat model (it also navigates): answer 5.8–9.0 s (incl. a 4.6 s load replacing the 7B), 3 navigator calls.
+  Q1 cited `[code:2]` correctly; Q2 and Q3 had **no citations**. Not the default.
+- Quality caveat (3 questions only): the 7B navigator gives smaller prompts (3.4–4.6K vs 6.9–9.3K tokens) and
+  shorter answers. On Q3 the new answers say pytest collects files that "end with .py" (wrong; master's answer
+  was right).
+
+**Tests**
+- `.venv311\Scripts\python.exe -m pytest tests\test_api tests\test_knowledge`: **260 passed**, 0 failed (129.62 s).
+  New: 3 agent tests (defaults unchanged, deferred order, no proposals event when off), 7 API tests (config fill,
+  client wins, old defaults, stream order + stored proposals, warm-up options, keep_alive, warm only when
+  configured), 3 config/net tests.
+- web: `npm test` **36 passed** (trace close/toggle tests rewritten, a test for `checking`/`proposals`, Advanced
+  test updated plus a new one), `npx tsc -b` clean, `npm run lint` 0 errors (the 3 old warnings).
+
+**Next**: a few more app questions to check the 7B-navigator answers against master (Q3 got worse). **Blocked**:
+nothing.
+
+---
+
 ## 2026-12-06 — Web chat polish (progress, trace, citations, errors, layout, history) · branch `feat/web-chat-polish`
 
 **App path only.** No change to Systems A-E, experiments/, benchmark/, retrieval/, configs/retrieval.yaml,

@@ -1,0 +1,249 @@
+{
+  "label": "before-master",
+  "base": "http://127.0.0.1:8010",
+  "request_extra": {},
+  "warm_up": {
+    "ok": true,
+    "state": "done",
+    "seconds": 138.9
+  },
+  "tiers": {
+    "ms_to": "MEASURED (client wall clock)",
+    "stage_ms": "MEASURED (server)"
+  },
+  "measured_at": "2026-12-06T20:00:28+0530",
+  "runs": [
+    {
+      "question": "How does Flask dispatch a request to a view function?",
+      "ms_to": {
+        "conversation": 3524.4,
+        "navigation": 17252.9,
+        "context": 17253.3,
+        "first_delta": 25382.0,
+        "last_delta": 27204.4,
+        "checking": null,
+        "answer": 34534.8,
+        "proposals": null,
+        "stream_end": 34535.1
+      },
+      "event_order": [
+        "conversation",
+        "navigation",
+        "context",
+        "delta",
+        "answer"
+      ],
+      "deltas": 67,
+      "server_latency_ms": 31000.1,
+      "stage_ms": {
+        "okf_retrieval": 9437.0,
+        "code_retrieval": 4290.8,
+        "generation": 9980.8,
+        "proposals": 7291.5
+      },
+      "model_id": "qwen2.5-coder:7b",
+      "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "input_tokens": 6852,
+      "output_tokens": 257,
+      "retrieval_mode": "navigated (seed search: semantic)",
+      "navigation": {
+        "mode": "navigated",
+        "model_id": "qwen2.5-coder:1.5b",
+        "llm_calls": 1,
+        "ms": 9436.9,
+        "llm_ms": 5024.2
+      },
+      "answer_model_cold_start": {
+        "wall_ms": 6097.52,
+        "ollama_load_ms": 0.0
+      },
+      "citations": [
+        "code:1",
+        "code:2"
+      ],
+      "invalid_citations": [],
+      "code_citations": [
+        "code:1",
+        "code:2"
+      ],
+      "proposals_count": 1,
+      "proposals_event": false,
+      "answer_text": "Flask uses patterns to match the incoming request URL to the view that should handle it [code:2]. The matched view function is then called to generate a response [code:2]. The `dispatch_request` method in the `View` class is overridden in subclasses to define the behavior of the view function [code:1].",
+      "error": null,
+      "gpu_temp_c_before": 47,
+      "ollama_ps_before": [
+        {
+          "model": "qwen2.5-coder:7b",
+          "size_vram": 5226207640,
+          "size": 5226207640,
+          "expires_at": "2026-12-06T20:05:30.5173332+05:30"
+        }
+      ],
+      "ollama_ps_after": [
+        {
+          "model": "qwen2.5-coder:7b",
+          "size_vram": 5226207640,
+          "size": 5226207640,
+          "expires_at": "2026-12-06T20:28:28.7284526+05:30"
+        }
+      ],
+      "server_log_cold_starts": [
+        "2m2026-12-06 19:58:06.167\u001b[0m | \u001b[1mINFO    \u001b[0m | \u001b[36mgeneration.providers.ollama\u001b[0m:\u001b[36m222\u001b[0m \ufffd \u001b[1mOllama cold start for qwen2.5-coder:1.5b: 3879 ms\u001b[0m"
+      ]
+    },
+    {
+      "question": "How does FastAPI validate a request body with Pydantic?",
+      "ms_to": {
+        "conversation": 2368.7,
+        "navigation": 15787.5,
+        "context": 15788.0,
+        "first_delta": 24508.6,
+        "last_delta": 26377.1,
+        "checking": null,
+        "answer": 35042.0,
+        "proposals": null,
+        "stream_end": 35042.3
+      },
+      "event_order": [
+        "conversation",
+        "navigation",
+        "context",
+        "delta",
+        "answer"
+      ],
+      "deltas": 68,
+      "server_latency_ms": 32665.2,
+      "stage_ms": {
+        "okf_retrieval": 9037.3,
+        "code_retrieval": 4380.7,
+        "generation": 10622.7,
+        "proposals": 8624.4
+      },
+      "model_id": "qwen2.5-coder:7b",
+      "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "input_tokens": 8659,
+      "output_tokens": 278,
+      "retrieval_mode": "navigated (seed search: semantic)",
+      "navigation": {
+        "mode": "navigated",
+        "model_id": "qwen2.5-coder:1.5b",
+        "llm_calls": 1,
+        "ms": 9037.2,
+        "llm_ms": 4889.8
+      },
+      "answer_model_cold_start": {
+        "wall_ms": 6166.09,
+        "ollama_load_ms": 0.0
+      },
+      "citations": [
+        "code:1",
+        "code:2"
+      ],
+      "invalid_citations": [],
+      "code_citations": [
+        "code:1",
+        "code:2"
+      ],
+      "proposals_count": 1,
+      "proposals_event": false,
+      "answer_text": "FastAPI uses Pydantic to validate request bodies. Pydantic models define the structure and data types of the request body, and FastAPI automatically validates incoming requests against these models [code:1]. If the request body does not match the model, FastAPI returns a 422 Unprocessable Entity response [code:2].",
+      "error": null,
+      "gpu_temp_c_before": 51,
+      "ollama_ps_before": [
+        {
+          "model": "qwen2.5-coder:7b",
+          "size_vram": 5226207640,
+          "size": 5226207640,
+          "expires_at": "2026-12-06T20:28:28.7284526+05:30"
+        }
+      ],
+      "ollama_ps_after": [
+        {
+          "model": "qwen2.5-coder:7b",
+          "size_vram": 5226207640,
+          "size": 5226207640,
+          "expires_at": "2026-12-06T20:29:28.3983836+05:30"
+        }
+      ],
+      "server_log_cold_starts": [
+        "2m2026-12-06 19:59:04.118\u001b[0m | \u001b[1mINFO    \u001b[0m | \u001b[36mgeneration.providers.ollama\u001b[0m:\u001b[36m222\u001b[0m \ufffd \u001b[1mOllama cold start for qwen2.5-coder:1.5b: 4235 ms\u001b[0m"
+      ]
+    },
+    {
+      "question": "How does pytest discover test files?",
+      "ms_to": {
+        "conversation": 2436.4,
+        "navigation": 15761.3,
+        "context": 15761.7,
+        "first_delta": 25131.6,
+        "last_delta": 25932.2,
+        "checking": null,
+        "answer": 33589.7,
+        "proposals": null,
+        "stream_end": 33590.3
+      },
+      "event_order": [
+        "conversation",
+        "navigation",
+        "context",
+        "delta",
+        "answer"
+      ],
+      "deltas": 29,
+      "server_latency_ms": 31143.0,
+      "stage_ms": {
+        "okf_retrieval": 8625.4,
+        "code_retrieval": 4698.5,
+        "generation": 10204.9,
+        "proposals": 7614.2
+      },
+      "model_id": "qwen2.5-coder:7b",
+      "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "input_tokens": 9336,
+      "output_tokens": 192,
+      "retrieval_mode": "navigated (seed search: semantic)",
+      "navigation": {
+        "mode": "navigated",
+        "model_id": "qwen2.5-coder:1.5b",
+        "llm_calls": 1,
+        "ms": 8625.4,
+        "llm_ms": 4495.9
+      },
+      "answer_model_cold_start": {
+        "wall_ms": 6426.44,
+        "ollama_load_ms": 0.0
+      },
+      "citations": [
+        "code:1"
+      ],
+      "invalid_citations": [],
+      "code_citations": [
+        "code:1"
+      ],
+      "proposals_count": 1,
+      "proposals_event": false,
+      "answer_text": "pytest discovers test files by looking for files that match the pattern `test_*.py` or `*_test.py` [code:1].",
+      "error": null,
+      "gpu_temp_c_before": 53,
+      "ollama_ps_before": [
+        {
+          "model": "qwen2.5-coder:7b",
+          "size_vram": 5226207640,
+          "size": 5226207640,
+          "expires_at": "2026-12-06T20:29:28.3983836+05:30"
+        }
+      ],
+      "ollama_ps_after": [
+        {
+          "model": "qwen2.5-coder:7b",
+          "size_vram": 5226207640,
+          "size": 5226207640,
+          "expires_at": "2026-12-06T20:30:26.5946474+05:30"
+        }
+      ],
+      "server_log_cold_starts": [
+        "2m2026-12-06 20:00:03.567\u001b[0m | \u001b[1mINFO    \u001b[0m | \u001b[36mgeneration.providers.ollama\u001b[0m:\u001b[36m222\u001b[0m \ufffd \u001b[1mOllama cold start for qwen2.5-coder:1.5b: 3977 ms\u001b[0m"
+      ]
+    }
+  ]
+}

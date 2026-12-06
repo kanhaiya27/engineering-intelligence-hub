@@ -295,10 +295,42 @@ class OKFAgent:
 
     def answer_stream(self, question: str, k: int = 5, hops: int = 1, code_k: int = 4,
                       propose: bool = True, history: Optional[List[Dict[str, str]]] = None,
-                      retrieval_query: Optional[str] = None):
-        """Yields ("navigation", {...}) when navigated, ("context", {...}), ("delta", text)..., ("answer", ...)."""
+                      retrieval_query: Optional[str] = None, defer_proposals: bool = False,
+                      checking_event: bool = False):
+        """Yields ("navigation", {...}) when navigated, ("context", {...}), ("delta", text)..., ("answer", ...).
+
+        Additive options for the chat application (both off by default = the behaviour above):
+        `checking_event` yields ("checking", {}) when the model output is complete, before the
+        citation check. `defer_proposals` (with `propose`) yields the answer without proposals
+        first and then ("proposals", {...}) from the same gap call, so proposals never delay it.
+        """
+        if defer_proposals and propose:
+            yield from self._stream_deferred(question, k, hops, code_k, history, retrieval_query, checking_event)
+            return
+        yield from self._stream(question, k, hops, code_k, propose, history, retrieval_query, checking_event)
+
+    def _stream_deferred(self, question, k, hops, code_k, history, retrieval_query, checking_event):
+        prep: Dict[str, Any] = {}
+        final_text = ""
+        for kind, payload in self._stream(question, k, hops, code_k, False, history, retrieval_query,
+                                          checking_event, prep_out=prep):
+            if kind == "answer":
+                final_text = prep.get("_text", "")
+            yield kind, payload
+        t0 = time.perf_counter()
+        _, answer_text = self._split_gaps(final_text or "")
+        gaps, gap_tokens = self._find_gaps(prep, answer_text)
+        filed, rejected = self._file_proposals(gaps, prep["question"], prep["concepts"], prep["code"])
+        yield "proposals", {"proposals": filed, "rejected_proposals": rejected,
+                            "input_tokens": gap_tokens[0], "output_tokens": gap_tokens[1],
+                            "ms": round((time.perf_counter() - t0) * 1000, 1)}
+
+    def _stream(self, question, k, hops, code_k, propose, history, retrieval_query, checking_event,
+                prep_out: Optional[Dict[str, Any]] = None):
         prep = self.prepare(question, k=k, hops=hops, code_k=code_k, history=history,
                             retrieval_query=retrieval_query)
+        if prep_out is not None:
+            prep_out.update(prep)
         if prep.get("navigation") is not None:
             yield "navigation", prep["navigation"]
         yield "context", {"concepts": [c.__dict__ for c in prep["concepts"]], "retrieval_mode": prep["mode"],
@@ -308,6 +340,10 @@ class OKFAgent:
         if not hasattr(self.llm, "stream_chat"):
             resp = self.llm.generate(prep["request"])
             yield "delta", resp.text
+            if prep_out is not None:
+                prep_out["_text"] = resp.text
+            if checking_event:
+                yield "checking", {}
             yield "answer", self.finalize(prep, resp.text, resp.input_tokens, resp.output_tokens, resp.extra, propose)
             return
         for ev in self.llm.stream_chat(prep["request"]):
@@ -315,6 +351,10 @@ class OKFAgent:
                 yield "delta", ev["delta"]
             elif ev.get("done"):
                 extra = {k: v for k, v in ev.items() if k not in ("done", "text")}
+                if prep_out is not None:
+                    prep_out["_text"] = ev["text"]
+                if checking_event:
+                    yield "checking", {}
                 yield "answer", self.finalize(prep, ev["text"], ev["input_tokens"], ev["output_tokens"],
                                               extra, propose)
 

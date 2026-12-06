@@ -23,7 +23,7 @@ const CODE_EV = [{ n: 1, chunk_id: 'pallets/flask:src/flask/app.py:abc:chunk:7',
 const CONCEPTS = [{ concept_id: 'flask/dispatch', title: 'Request dispatch', type: 'Concept', trust_tier: 'unverified', status: 'stable', stale: false, reason: 'search', score: 0.8 }]
 const ANSWER = 'Flask calls `dispatch_request` [code:1] as described in [okf:flask/dispatch] and [code:9].\n\n```python\napp.dispatch_request()\n```'
 
-type Stream = { send: (e: string, d: unknown) => void; close: () => void; body: { question: string; use_code: boolean; propose_updates: boolean } }
+type Stream = { send: (e: string, d: unknown) => void; close: () => void; body: { question: string; use_code: boolean; propose_updates?: boolean } }
 
 /** Fake API: /chat/stream stays open until the test drives it; everything else answers from `routes`. */
 function fakeApi(routes: Record<string, (init?: RequestInit) => Response | Promise<Response>> = {}) {
@@ -122,26 +122,71 @@ describe('progress while waiting', () => {
 })
 
 describe('trace panel', () => {
-  it('is hidden and shown by a toggle that is remembered', async () => {
+  it('closes with its ✕, reopens from a small Trace toggle, and remembers the choice', async () => {
     fakeApi()
     renderChat()
     const trace = screen.getByRole('complementary', { name: 'Trace', hidden: true })
     expect(trace).toBeVisible()
-    fireEvent.click(screen.getByText('Hide trace'))
+    expect(screen.queryByText('Hide trace')).toBeNull() // the toolbar button is gone
+    expect(screen.queryByRole('button', { name: 'Open trace' })).toBeNull() // no toggle while open
+    const close = screen.getByRole('button', { name: 'Close trace' })
+    expect(close).toHaveClass('trace-close') // 32 px hit area + hover style (index.css)
+    expect(close.textContent).toBe('✕')
+    fireEvent.click(close)
     expect(trace.hidden).toBe(true)
     expect(localStorage.getItem('eih.chat.traceOpen')).toBe('false')
     cleanup()
     renderChat()
-    expect(screen.getByText('Show trace')).toBeInTheDocument() // remembered
-    fireEvent.click(screen.getByText('Show trace'))
+    const open = screen.getByRole('button', { name: 'Open trace' }) // remembered: closed
+    expect(open.textContent).toContain('Trace')
+    fireEvent.click(open)
     expect(screen.getByRole('complementary', { name: 'Trace' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Open trace' })).toBeNull()
   })
 
-  it('is closed by default under 1400 px', () => {
+  it('is closed by default under 1400 px and shows the Trace toggle', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1366 })
     fakeApi()
     renderChat()
-    expect(screen.getByText('Show trace')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open trace' })).toBeInTheDocument()
+    expect(screen.queryByText('Show trace')).toBeNull()
+  })
+
+})
+
+describe('speed events', () => {
+  it('ticks "Checking citations" on `checking`, and fills in proposals that arrive after the answer', async () => {
+    const api = fakeApi()
+    renderChat()
+    ask('How does Flask dispatch?')
+    await waitFor(() => expect(api.streams).toHaveLength(1))
+    const s = api.streams[0]
+    await act(async () => {
+      s.send('conversation', { conversation_id: 'c1', bundle: 'eih', mode: 'question' })
+      s.send('context', { concepts: CONCEPTS, retrieval_mode: 'navigated', code_evidence: CODE_EV, stage_ms: {} })
+      s.send('delta', 'Text [code:1].')
+    })
+    await waitFor(() => expect(stages()).toEqual(['done', 'done', 'done', 'active', 'todo']))
+    await act(async () => s.send('checking', {}))
+    await waitFor(() => expect(stages()).toEqual(['done', 'done', 'done', 'done', 'active']))
+    await act(async () => s.send('answer', {
+      conversation_id: 'c1', message_id: 'm2', answer: 'Text [code:1].', citations: ['code:1'], invalid_citations: [], concepts: CONCEPTS,
+      code_evidence: CODE_EV, proposals: [], rejected_proposals: [], retrieval_mode: 'navigated', mode: 'question', proposals_pending: true,
+      app_settings: { model_id: 'qwen2.5-coder:7b', navigate: true, navigator_model: 'qwen2.5-coder:7b', propose_updates: true, k: 5, code_k: 4,
+                      use_code: true, source: {} } }))
+    // the answer shows at once, before the proposals
+    await waitFor(() => expect(document.querySelector('.msg.assistant .msg-foot')).not.toBeNull())
+    const trace = screen.getByRole('complementary', { name: 'Trace' })
+    expect(within(trace).getByText(/Looking for knowledge gaps/)).toBeInTheDocument()
+    expect(within(trace).getByTestId('ran-with').textContent).toBe('ran with qwen2.5-coder:7b · navigator on (qwen2.5-coder:7b) · proposals on')
+    await act(async () => {
+      s.send('proposals', { conversation_id: 'c1', message_id: 'm2', rejected_proposals: [], proposals: [
+        { id: 'p1', bundle: 'eih', kind: 'create', concept_id: 'flask/refresh', proposed_frontmatter: {}, proposed_body: '', rationale: 'gap',
+          proposed_by: 'eih_agent/x', created_at: '', base_hash: null, evidence: [], conflicts_with: [] }] })
+      s.close()
+    })
+    await waitFor(() => expect(within(trace).getByText('gap', { exact: false })).toBeInTheDocument())
+    expect(within(trace).queryByText(/Looking for knowledge gaps/)).toBeNull()
   })
 })
 
@@ -297,7 +342,7 @@ describe('composer', () => {
     expect((box as HTMLTextAreaElement).value).toBe('')
   })
 
-  it('keeps the two options in an Advanced popover, defaults on, remembered', async () => {
+  it('keeps the two options in an Advanced popover; proposals follow the server default until chosen', async () => {
     const api = fakeApi()
     renderChat()
     expect(screen.queryByLabelText('code evidence')).toBeNull()
@@ -305,14 +350,28 @@ describe('composer', () => {
     const pop = screen.getByRole('dialog', { name: 'Advanced options' })
     const code = within(pop).getByLabelText('code evidence') as HTMLInputElement
     expect(code.checked).toBe(true)
-    expect((within(pop).getByLabelText('allow knowledge proposals') as HTMLInputElement).checked).toBe(true)
+    expect((within(pop).getByLabelText('allow knowledge proposals') as HTMLInputElement).checked).toBe(false)
+    expect(within(pop).getByText(/server default/)).toBeInTheDocument()
     fireEvent.click(code)
     expect(localStorage.getItem('eih.chat.useCode')).toBe('false')
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     ask('q?')
     await waitFor(() => expect(api.streams).toHaveLength(1))
-    expect(api.streams[0].body).toMatchObject({ use_code: false, propose_updates: true })
+    expect(api.streams[0].body).toMatchObject({ use_code: false })
+    expect(api.streams[0].body).not.toHaveProperty('propose_updates') // not chosen: the server's app default
+  })
+
+  it('sends propose_updates once the person ticks it, and remembers it', async () => {
+    const api = fakeApi()
+    renderChat()
+    fireEvent.click(screen.getByText('Advanced'))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Advanced options' })).getByLabelText('allow knowledge proposals'))
+    expect(localStorage.getItem('eih.chat.proposeUpdates')).toBe('true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    ask('q?')
+    await waitFor(() => expect(api.streams).toHaveLength(1))
+    expect(api.streams[0].body).toMatchObject({ propose_updates: true })
   })
 })
 

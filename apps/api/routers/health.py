@@ -181,6 +181,23 @@ def system_status() -> dict:
         names = services.bundle_names()
         s["okf"] = {"ok": bool(names), "bundles": names, "default_bundle": settings.okf.default_bundle}
         s["warm_up"] = {"ok": services.warm_state.get("state") == "done", **services.warm_state}
+        # The app's chat model (application only): which one, whether warmed at start, loaded now?
+        from core.inference import app_config
+        chat_cfg = app_config()["chat"]
+        model = services.chat_model_id()
+        loaded = None
+        try:
+            ps = httpx.get(f"{base.rstrip('/')}/api/ps", timeout=3).json().get("models", [])
+            loaded = [m.get("name") for m in ps]
+        except Exception:  # noqa: BLE001 - Ollama card above already reports it
+            pass
+        warm = services.warm_state.get("chat_model") or {}
+        s["chat_model"] = {"ok": bool(loaded) and model in loaded, "model_id": model,
+                           "loaded_now": loaded, "warm_on_start": bool(chat_cfg.get("warm_model_on_start")),
+                           "warm_state": warm.get("state", "not_started"), "warm_wall_ms": warm.get("wall_ms"),
+                           "keep_alive": chat_cfg.get("keep_alive") or "provider default",
+                           "navigate": chat_cfg.get("navigate"), "navigator_model": chat_cfg.get("navigator_model"),
+                           "propose_updates": chat_cfg.get("propose_updates")}
     except Exception as exc:  # noqa: BLE001
         s["okf"] = {"ok": False, "error": str(exc)[:200]}
     out["services"] = s

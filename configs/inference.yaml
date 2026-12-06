@@ -47,3 +47,15 @@ app:
     history_turns: 6          # previous messages sent with a follow-up (user + assistant)
     smalltalk_max_words: 8    # longer messages are never treated as smalltalk
     followup_max_words: 8     # longer messages are treated as new questions
+    # Chat request defaults; a value the client sends still wins. Missing key = the old behaviour.
+    chat_model: qwen2.5-coder:7b
+    navigate: true
+    navigator_model: same     # "same" = the chat model (no model swap on the 6 GB GPU); unset = okf.navigator_model
+    propose_updates: false    # knowledge proposals cost a second model call per answer
+    k: 5
+    code_k: 4
+    keep_alive: 60m           # the app's own provider only; the research keep_alive above is unchanged
+    warm_model_on_start: true # load chat_model when the API starts (shown in /status)
+  api:
+    prefer_ipv4_localhost: true  # "localhost" tries IPv4 first in the API process only (apps/api/net.py):
+                                 # saves ~2.1 s per new connection on laptop-a (MEASURED 2026-12-06)

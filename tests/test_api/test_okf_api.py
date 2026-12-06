@@ -51,7 +51,13 @@ def client(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(services, "vector_index", lambda: rec)
     monkeypatch.setattr(services, "graph_projection", lambda: rec)
     monkeypatch.setattr(services, "_conversations", ConversationStore(tmp_path / "state" / "app.sqlite3"))
+    # The app.chat defaults without any configs/inference.yaml values (= the behaviour before the
+    # app section existed), so these tests do not depend on the live config. Tests change it via c.app_cfg.
+    from core import inference
+    app_cfg = {"chat": dict(inference._APP_DEFAULTS["chat"])}
+    monkeypatch.setattr(inference, "app_config", lambda: app_cfg)
     c = TestClient(app)
+    c.app_cfg = app_cfg["chat"]
     c.recorder = rec
     return c
 
@@ -330,3 +336,142 @@ def test_old_database_without_reply_to_is_migrated(tmp_path):
     q = store.add_message("c", "user", "new q")
     store.add_message("c", "assistant", "new a", reply_to=q["id"])
     assert [m["content"] for m in store.get("c")["messages"]] == ["old q", "old a", "new q", "new a"]
+
+
+# --- app chat speed (2026-12-06, feat/app-chat-speed) ---
+
+GAP = ('{"knowledge_gaps": [{"kind": "create", "concept_id": "apis/refresh", "type": "Component", '
+       '"title": "Refresh", "body": "x", "rationale": "No concept covers it."}]}')
+
+
+class _GapLLM(_NavLLM):
+    """Scripted (unit test only): lists an extra chat model, files one gap, records model ids."""
+
+    def __init__(self, models=()):
+        super().__init__([])
+        self.models, self.calls = list(models), []
+
+    def list_available_models(self):
+        return super().list_available_models() + self.models
+
+    def generate(self, request):
+        self.calls.append(request.model_id)
+        resp = super().generate(request)
+        if "knowledge_gaps" in (request.system_prompt or ""):
+            resp.text = GAP
+        return resp
+
+
+def _sse_events(text):
+    import json as _json
+    out = []
+    for block in text.strip().split("\n\n"):
+        lines = block.splitlines()
+        out.append((lines[0][7:], _json.loads(lines[1][6:])))
+    return out
+
+
+def test_chat_fills_unset_fields_from_the_app_config_and_client_values_win(client, monkeypatch):
+    llm = _GapLLM(models=["app-chat-model"])
+    monkeypatch.setattr(services, "llm", lambda: llm)
+    client.app_cfg.update(chat_model="app-chat-model", navigate=True, navigator_model="same",
+                          propose_updates=False, k=3, code_k=0)
+    body = client.post("/chat", json={"question": "How does auth work?", "use_code": False}).json()
+    assert body["model_id"] == "app-chat-model"
+    assert body["okf_navigation"]["model_id"] == "app-chat-model"  # "same": no second model
+    assert set(llm.calls) == {"app-chat-model"} and body["proposals"] == []
+    s = body["app_settings"]
+    assert (s["navigate"], s["navigator_model"], s["propose_updates"], s["k"]) == (True, "app-chat-model", False, 3)
+    assert s["source"] == {"model_id": "app_config", "navigate": "app_config", "propose_updates": "app_config",
+                           "k": "app_config", "code_k": "app_config"}
+    # explicit client values win
+    llm.calls.clear()
+    body = client.post("/chat", json={"question": "How does auth work?", "use_code": False, "navigate": False,
+                                      "model_id": settings.model.default_model_id}).json()
+    assert body["okf_navigation"] is None and body["model_id"] == settings.model.default_model_id
+    assert body["app_settings"]["source"]["navigate"] == "client"
+    assert body["app_settings"]["navigator_model"] is None
+
+
+def test_missing_app_config_values_keep_the_old_defaults(client, monkeypatch):
+    llm = _GapLLM()
+    monkeypatch.setattr(services, "llm", lambda: llm)
+    body = client.post("/chat", json={"question": "How does auth work?", "use_code": False}).json()
+    s = body["app_settings"]
+    assert (s["model_id"], s["navigate"], s["navigator_model"], s["propose_updates"], s["k"], s["code_k"]) == (
+        settings.model.default_model_id, True, settings.okf.navigator_model, True, 5, 4)
+    assert s["source"]["model_id"] == "default"  # chat_model unset -> settings.model.default_model_id
+    assert [p["concept_id"] for p in body["proposals"]] == ["apis/refresh"]  # POST /chat: inside the answer
+    assert "proposals_pending" not in body
+
+
+def test_stream_sends_checking_then_answer_then_proposals(client, monkeypatch):
+    monkeypatch.setattr(services, "llm", lambda: _GapLLM())
+    with client.stream("POST", "/chat/stream", json={"question": "How does auth work?", "use_code": False,
+                                                     "navigate": False, "propose_updates": True}) as r:
+        events = _sse_events("".join(r.iter_text()))
+    kinds = [k for k, _ in events]
+    assert kinds == ["conversation", "context", "delta", "checking", "answer", "proposals"]
+    ans, props = events[4][1], events[5][1]
+    assert ans["proposals"] == [] and ans["proposals_pending"] is True and ans["answer"]
+    assert [p["concept_id"] for p in props["proposals"]] == ["apis/refresh"]
+    assert props["message_id"] == ans["message_id"]
+    stored = client.get(f"/conversations/{ans['conversation_id']}").json()["messages"][-1]["meta"]
+    assert stored["proposals_pending"] is False and [p["concept_id"] for p in stored["proposals"]] == ["apis/refresh"]
+    assert stored["stage_ms"]["proposals"] == props["ms"]
+
+
+def test_stream_without_proposals_ends_with_the_answer(client, monkeypatch):
+    monkeypatch.setattr(services, "llm", lambda: _GapLLM())
+    client.app_cfg.update(propose_updates=False)
+    with client.stream("POST", "/chat/stream", json={"question": "How does auth work?", "use_code": False,
+                                                     "navigate": False}) as r:
+        events = _sse_events("".join(r.iter_text()))
+    assert [k for k, _ in events][-2:] == ["checking", "answer"]
+    assert events[-1][1]["proposals_pending"] is False
+
+
+class _LoadLLM:
+    num_ctx = 12288
+    model_options = {"m7": {"num_gpu": 999}}
+
+    def __init__(self):
+        self.keep_alive, self.loads = "30m", []
+
+    def is_available(self):
+        return True
+
+    def load(self, model_id, options=None):
+        self.loads.append((model_id, options, self.keep_alive))
+        return {"wall_ms": 1234.5, "ollama_load_ms": 1000.0, "residency": None}
+
+
+def test_warm_chat_model_loads_the_app_model_with_the_chat_options(client, monkeypatch):
+    fake = _LoadLLM()
+    monkeypatch.setattr(services, "_llm", None)
+    monkeypatch.setattr("generation.providers.factory.build_provider", lambda name=None: fake)
+    client.app_cfg.update(chat_model="m7", keep_alive="60m", warm_model_on_start=True)
+    monkeypatch.setattr(services, "warm_state", {"state": "not_started"})
+    info = services.warm_chat_model()
+    assert fake.loads == [("m7", {"num_ctx": 12288, "num_gpu": 999}, "60m")]  # same options as a chat call
+    assert info["state"] == "done" and info["keep_alive"] == "60m" and info["wall_ms"] == 1234.5
+    assert services.warm_state["chat_model"]["model_id"] == "m7"
+
+
+def test_app_keep_alive_unset_keeps_the_provider_default(client, monkeypatch):
+    fake = _LoadLLM()
+    monkeypatch.setattr(services, "_llm", None)
+    monkeypatch.setattr("generation.providers.factory.build_provider", lambda name=None: fake)
+    assert services.llm().keep_alive == "30m"
+
+
+def test_warm_up_skips_the_model_unless_configured(client, monkeypatch):
+    called = []
+    monkeypatch.setattr(services, "warm_chat_model", lambda: called.append(1))
+    monkeypatch.setattr(services, "code_evidence", lambda q, k: [])
+    monkeypatch.setattr(services, "warm_state", {"state": "not_started"})
+    services.warm_up()
+    assert called == []
+    client.app_cfg.update(warm_model_on_start=True)
+    services.warm_up()
+    assert called == [1]

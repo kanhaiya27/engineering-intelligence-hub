@@ -1,0 +1,244 @@
+{
+  "label": "after-3b-nav-same",
+  "base": "http://127.0.0.1:8010",
+  "request_extra": {
+    "model_id": "qwen2.5-coder:3b"
+  },
+  "warm_up": {
+    "ok": true,
+    "state": "done",
+    "chat_model": {
+      "model_id": "qwen2.5-coder:7b",
+      "state": "done",
+      "keep_alive": "60m",
+      "wall_ms": 53.16,
+      "ollama_load_ms": 0.0,
+      "residency": {
+        "size_bytes": 5226207640,
+        "size_vram_bytes": 5226207640,
+        "fraction_on_gpu": 1.0,
+        "context_length": 12288
+      },
+      "seconds": 0.3
+    },
+    "seconds": 14.6
+  },
+  "tiers": {
+    "ms_to": "MEASURED (client wall clock)",
+    "stage_ms": "MEASURED (server)"
+  },
+  "measured_at": "2026-12-06T20:21:38+0530",
+  "runs": [
+    {
+      "question": "How does Flask dispatch a request to a view function?",
+      "ms_to": {
+        "conversation": 330.2,
+        "navigation": 6929.5,
+        "context": 6930.0,
+        "first_delta": 7829.2,
+        "last_delta": 8971.0,
+        "checking": 8991.7,
+        "answer": 9000.0,
+        "proposals": null,
+        "stream_end": 9000.5
+      },
+      "event_order": [
+        "conversation",
+        "navigation",
+        "context",
+        "delta",
+        "checking",
+        "answer"
+      ],
+      "deltas": 85,
+      "server_latency_ms": 8662.5,
+      "stage_ms": {
+        "okf_retrieval": 6353.5,
+        "code_retrieval": 245.8,
+        "generation": 2063.1,
+        "proposals": 0.0
+      },
+      "model_id": "qwen2.5-coder:3b",
+      "model_digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+      "input_tokens": 3370,
+      "output_tokens": 86,
+      "retrieval_mode": "navigated (seed search: semantic)",
+      "navigation": {
+        "mode": "navigated",
+        "model_id": "qwen2.5-coder:3b",
+        "llm_calls": 3,
+        "ms": 6353.5,
+        "llm_ms": 6299.0
+      },
+      "answer_model_cold_start": null,
+      "citations": [
+        "code:2",
+        "okf:code/flask/src/flask/views.py"
+      ],
+      "invalid_citations": [],
+      "code_citations": [
+        "code:2"
+      ],
+      "proposals_count": 0,
+      "proposals_event": false,
+      "answer_text": "Flask dispatches a request to a view function by matching the incoming request URL to the view that should handle it. This is done using Werkzeug Map [code:2]. The view function is defined in the `dispatch_request` method of the `View` class [okf:code/flask/src/flask/views.py]. The `dispatch_request` method is overridden by subclasses to provide the actual view function behavior.",
+      "error": null,
+      "gpu_temp_c_before": 39,
+      "ollama_ps_before": [
+        {
+          "model": "qwen2.5-coder:7b",
+          "size_vram": 5226207640,
+          "size": 5226207640,
+          "expires_at": "2026-12-06T21:19:40.1847647+05:30"
+        }
+      ],
+      "ollama_ps_after": [
+        {
+          "model": "qwen2.5-coder:3b",
+          "size_vram": 2562562457,
+          "size": 2562562457,
+          "expires_at": "2026-12-06T21:20:35.4158232+05:30"
+        }
+      ],
+      "server_log_cold_starts": [
+        "[32m2026-12-06 20:20:31.410\u001b[0m | \u001b[1mINFO    \u001b[0m | \u001b[36mgeneration.providers.ollama\u001b[0m:\u001b[36m222\u001b[0m \ufffd \u001b[1mOllama cold start for qwen2.5-coder:3b: 4594 ms\u001b[0m"
+      ]
+    },
+    {
+      "question": "How does FastAPI validate a request body with Pydantic?",
+      "ms_to": {
+        "conversation": 308.6,
+        "navigation": 3024.6,
+        "context": 3025.1,
+        "first_delta": 4396.2,
+        "last_delta": 5730.2,
+        "checking": 5750.6,
+        "answer": 5759.5,
+        "proposals": null,
+        "stream_end": 5759.9
+      },
+      "event_order": [
+        "conversation",
+        "navigation",
+        "context",
+        "delta",
+        "checking",
+        "answer"
+      ],
+      "deltas": 96,
+      "server_latency_ms": 5442.2,
+      "stage_ms": {
+        "okf_retrieval": 2462.8,
+        "code_retrieval": 252.4,
+        "generation": 2727.0,
+        "proposals": 0.0
+      },
+      "model_id": "qwen2.5-coder:3b",
+      "model_digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+      "input_tokens": 4950,
+      "output_tokens": 97,
+      "retrieval_mode": "navigated (seed search: semantic)",
+      "navigation": {
+        "mode": "navigated",
+        "model_id": "qwen2.5-coder:3b",
+        "llm_calls": 3,
+        "ms": 2462.7,
+        "llm_ms": 2379.1
+      },
+      "answer_model_cold_start": null,
+      "citations": [],
+      "invalid_citations": [],
+      "code_citations": [],
+      "proposals_count": 0,
+      "proposals_event": false,
+      "answer_text": "FastAPI validates a request body with Pydantic by using Pydantic models to define the expected structure and types of the request data. The `Body` parameter in FastAPI is used to specify that a request body should be validated against a Pydantic model. This ensures that the incoming data conforms to the expected format and types, preventing errors and ensuring data integrity. The `Body` parameter is typically used in route functions to handle POST, PUT, and PATCH requests.",
+      "error": null,
+      "gpu_temp_c_before": 39,
+      "ollama_ps_before": [
+        {
+          "model": "qwen2.5-coder:3b",
+          "size_vram": 2562562457,
+          "size": 2562562457,
+          "expires_at": "2026-12-06T21:20:35.4158232+05:30"
+        }
+      ],
+      "ollama_ps_after": [
+        {
+          "model": "qwen2.5-coder:3b",
+          "size_vram": 2562562457,
+          "size": 2562562457,
+          "expires_at": "2026-12-06T21:21:05.7902305+05:30"
+        }
+      ],
+      "server_log_cold_starts": []
+    },
+    {
+      "question": "How does pytest discover test files?",
+      "ms_to": {
+        "conversation": 325.5,
+        "navigation": 3269.1,
+        "context": 3269.5,
+        "first_delta": 4571.2,
+        "last_delta": 6088.3,
+        "checking": 6107.9,
+        "answer": 6118.7,
+        "proposals": null,
+        "stream_end": 6119.0
+      },
+      "event_order": [
+        "conversation",
+        "navigation",
+        "context",
+        "delta",
+        "checking",
+        "answer"
+      ],
+      "deltas": 110,
+      "server_latency_ms": 5782.5,
+      "stage_ms": {
+        "okf_retrieval": 2769.6,
+        "code_retrieval": 173.3,
+        "generation": 2839.7,
+        "proposals": 0.0
+      },
+      "model_id": "qwen2.5-coder:3b",
+      "model_digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+      "input_tokens": 4631,
+      "output_tokens": 111,
+      "retrieval_mode": "navigated (seed search: semantic)",
+      "navigation": {
+        "mode": "navigated",
+        "model_id": "qwen2.5-coder:3b",
+        "llm_calls": 3,
+        "ms": 2769.5,
+        "llm_ms": 2682.4
+      },
+      "answer_model_cold_start": null,
+      "citations": [],
+      "invalid_citations": [],
+      "code_citations": [],
+      "proposals_count": 0,
+      "proposals_event": false,
+      "answer_text": "pytest discovers test files by using a combination of file extensions and configuration settings. Specifically, it looks for files with the `.py` extension and uses the `pytest_collect_file` hook to determine if they should be collected as test files. This hook is defined in the `_pytest.doctest` module and is responsible for creating `DoctestItem` objects for files that match the criteria. The `pytest_addoption` function in the `_pytest.main` module also allows for configuration of test file discovery, such as specifying directories to search for test files.",
+      "error": null,
+      "gpu_temp_c_before": 39,
+      "ollama_ps_before": [
+        {
+          "model": "qwen2.5-coder:3b",
+          "size_vram": 2562562457,
+          "size": 2562562457,
+          "expires_at": "2026-12-06T21:21:05.7902305+05:30"
+        }
+      ],
+      "ollama_ps_after": [
+        {
+          "model": "qwen2.5-coder:3b",
+          "size_vram": 2562562457,
+          "size": 2562562457,
+          "expires_at": "2026-12-06T21:21:36.5599871+05:30"
+        }
+      ],
+      "server_log_cold_starts": []
+    }
+  ]
+}

@@ -68,7 +68,8 @@ export default function ChatPage() {
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [useCode, setUseCode] = usePersistedState('eih.chat.useCode', true)
-  const [propose, setPropose] = usePersistedState('eih.chat.propose', true)
+  // null = not chosen here: the server's app default applies (configs/inference.yaml app.chat.propose_updates)
+  const [propose, setPropose] = usePersistedState<boolean | null>('eih.chat.proposeUpdates', null)
   const [traceOpen, setTraceOpen] = usePersistedState('eih.chat.traceOpen', wideDefault)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [advanced, setAdvanced] = useState(false)
@@ -170,7 +171,8 @@ export default function ChatPage() {
     let firstText: number | undefined
     try {
       await streamChat(
-        { question: q, conversation_id: conversationId ?? null, use_code: useCode, propose_updates: propose },
+        { question: q, conversation_id: conversationId ?? null, use_code: useCode,
+          ...(propose === null ? {} : { propose_updates: propose }) },
         (ev) => {
           if (ev.event === 'conversation') {
             cid = ev.data.conversation_id
@@ -190,6 +192,13 @@ export default function ChatPage() {
             }
           } else if (ev.event === 'navigation') update((t) => ({ ...t, navigation: ev.data, progress: { ...t.progress, navigation: true } }))
           else if (ev.event === 'context') update((t) => ({ ...t, context: ev.data, progress: { ...t.progress, context: true } }))
+          else if (ev.event === 'checking') update((t) => ({ ...t, progress: { ...t.progress, checking: true } }))
+          else if (ev.event === 'proposals') {
+            // Sent after the answer: attach to it (its id is the answer's message_id by now).
+            update((t) => ({ ...t, meta: { ...t.meta, proposals: ev.data.proposals, rejected_proposals: ev.data.rejected_proposals,
+                                           proposals_pending: false, ...(ev.data.error ? { proposals_error: ev.data.error } : {}) } }))
+            qc.invalidateQueries({ queryKey: ['proposals'] })
+          }
           else if (ev.event === 'delta') {
             firstText ??= Date.now()
             const at = firstText
@@ -276,9 +285,11 @@ export default function ChatPage() {
           <button type="button" className="ghost menu-button" aria-label="Open history" onClick={() => setHistoryOpen(true)}>☰</button>
           <span className="chat-title" title={title}>{title}</span>
           <span className="spacer" />
-          <button type="button" className="ghost" aria-pressed={traceOpen} onClick={() => setTraceOpen(!traceOpen)}>
-            {traceOpen ? 'Hide trace' : 'Show trace'}
-          </button>
+          {!traceOpen && (
+            <button type="button" className="ghost trace-toggle" aria-label="Open trace" title="Open trace" onClick={() => setTraceOpen(true)}>
+              <span aria-hidden="true">▤</span> Trace
+            </button>
+          )}
         </div>
 
         <div className="messages">
@@ -343,7 +354,8 @@ export default function ChatPage() {
                 {advanced && (
                   <div className="popover" role="dialog" aria-label="Advanced options">
                     <label><input type="checkbox" checked={useCode} onChange={(e) => setUseCode(e.target.checked)} /> code evidence</label>
-                    <label><input type="checkbox" checked={propose} onChange={(e) => setPropose(e.target.checked)} /> allow knowledge proposals</label>
+                    <label><input type="checkbox" checked={propose === true} onChange={(e) => setPropose(e.target.checked)} /> allow knowledge proposals</label>
+                    <p className="fine">{propose === null ? 'Proposals: server default (off unless configured).' : 'Proposals come after the answer, never before it.'}</p>
                   </div>
                 )}
               </div>
@@ -359,7 +371,7 @@ export default function ChatPage() {
         <div className="row trace-head">
           <h3>Trace</h3>
           <span className="spacer" />
-          <button type="button" className="ghost small" aria-label="Close trace" onClick={() => setTraceOpen(false)}>×</button>
+          <button type="button" className="trace-close" aria-label="Close trace" title="Close trace" onClick={() => setTraceOpen(false)}>✕</button>
         </div>
         <ChatTrace turn={detail} bundle={bundle}
                    evidence={evidence && evidence.turnId === detail?.id ? evidence : null}

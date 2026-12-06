@@ -36,16 +36,17 @@ export interface StreamProgress {
   conversation?: boolean // `conversation`
   navigation?: boolean // `navigation`
   context?: boolean // `context`
+  checking?: boolean // `checking` (model output complete, citation check running)
   answered?: boolean // `answer`
   mode?: string // smalltalk | followup | question
   useCode?: boolean
 }
 
-/** Stage ticks driven only by the events the server sent: conversation -> navigation -> context -> delta -> answer.
- *  The server sends no event between the last delta and the citation check, so the last stage ticks with `answer`. */
+/** Stage ticks driven only by the events the server sent: conversation -> navigation -> context -> delta ->
+ *  checking -> answer. `checking` starts "Checking citations" when the text is complete; `answer` ticks it. */
 export function stageStates(p: StreamProgress, pending: boolean): StageState[] {
   if (p.mode === 'smalltalk') return ['done', 'skipped', 'skipped', p.answered ? 'done' : pending ? 'active' : 'todo', 'skipped']
-  const reached = p.answered ? 5 : p.context ? 3 : p.navigation ? 2 : p.conversation ? 1 : 0
+  const reached = p.answered ? 5 : p.checking ? 4 : p.context ? 3 : p.navigation ? 2 : p.conversation ? 1 : 0
   return STAGES.map((_, i): StageState => {
     if (i === 2 && p.useCode === false && (reached > 2 || !pending)) return 'skipped'
     if (i < reached) return 'done'

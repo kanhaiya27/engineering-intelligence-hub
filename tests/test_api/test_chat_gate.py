@@ -88,3 +88,40 @@ def test_thanks_get_a_welcome_not_a_greeting():
     assert chat_gate.smalltalk_reply("thanks!").startswith("You're welcome!")
     assert chat_gate.smalltalk_reply("hi bro").startswith("Hi!")
     assert "Sphinx" in chat_gate.smalltalk_reply("thank you")
+
+
+def test_app_chat_defaults_missing_keys_keep_the_old_behaviour(tmp_path):
+    from core.inference import load_app_config
+    p = tmp_path / "inference.yaml"
+    p.write_text("provider: ollama\n", encoding="utf-8")
+    chat = load_app_config(p)["chat"]
+    assert (chat["chat_model"], chat["navigate"], chat["navigator_model"], chat["propose_updates"], chat["k"],
+            chat["code_k"], chat["keep_alive"], chat["warm_model_on_start"]) == (None, True, None, True, 5, 4, None,
+                                                                                False)
+    p.write_text("app:\n  chat:\n    navigate: false\n    k: 3\n", encoding="utf-8")
+    chat = load_app_config(p)["chat"]
+    assert chat["navigate"] is False and chat["k"] == 3 and chat["code_k"] == 4
+
+
+def test_live_app_chat_section_and_research_fields_untouched():
+    from core.inference import load_app_config, load_inference_config
+    chat = load_app_config()["chat"]
+    assert chat["chat_model"] == "qwen2.5-coder:7b" and chat["propose_updates"] is False
+    assert (chat["k"], chat["code_k"], chat["keep_alive"], chat["warm_model_on_start"]) == (5, 4, "60m", True)
+    research = load_inference_config()
+    assert research.keep_alive == "30m" and research.fixed_model == "qwen2.5-coder:7b"
+    assert research.routing_ladder["small"] == "qwen2.5-coder:1.5b"
+
+
+def test_prefer_ipv4_localhost_reorders_only_localhost(monkeypatch):
+    import socket
+
+    from apps.api import net
+    v6 = (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("::1", 80, 0, 0))
+    v4 = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 80))
+    other = (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("::2", 80, 0, 0))
+    monkeypatch.setattr(net, "_ORIGINAL", lambda host, *a, **k: [v6, v4] if host == "localhost" else [other, v4])
+    monkeypatch.setattr(socket, "getaddrinfo", net._ORIGINAL)
+    assert net.prefer_ipv4_localhost() and net.prefer_ipv4_localhost()  # idempotent
+    assert socket.getaddrinfo("localhost", 80) == [v4, v6]  # IPv4 first, nothing dropped
+    assert socket.getaddrinfo("example.org", 80) == [other, v4]  # other hosts unchanged

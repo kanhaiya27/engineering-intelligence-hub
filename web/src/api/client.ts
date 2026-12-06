@@ -116,6 +116,7 @@ export interface ChatRequest {
   conversation_id?: string | null
   bundle?: string | null
   use_code?: boolean
+  /** Left out = the server's app default (configs/inference.yaml app.chat). */
   propose_updates?: boolean
   navigate?: boolean
 }
@@ -125,7 +126,9 @@ export type StreamEvent =
   | { event: 'navigation'; data: OKFNavigation }
   | { event: 'context'; data: { concepts: ChatAnswer['concepts']; retrieval_mode: string; code_evidence: ChatAnswer['code_evidence']; stage_ms: Record<string, number> } }
   | { event: 'delta'; data: string }
+  | { event: 'checking'; data: Record<string, never> }
   | { event: 'answer'; data: ChatAnswer }
+  | { event: 'proposals'; data: { message_id: string; proposals: ChatAnswer['proposals']; rejected_proposals: ChatAnswer['rejected_proposals']; error?: string } }
   | { event: 'error'; data: { message: string } }
 
 /** POST /chat/stream and parse server-sent events from the response body. */
