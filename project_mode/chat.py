@@ -271,6 +271,7 @@ def retrieve(pid: str, db, vectors, embedder, query: str, k: int = 8, exclude: O
         for ch in vectors.chunks_at(pid, d["path"], d["start_line"], limit=1):
             boosted.append({**ch, "score": None, "why": f"defines {d['qualname']}"})
         r.callers[d["qualname"]] = [x for x in db.references(d["name"], kinds=("call", "use"), limit=12)]
+    t_symbols = time.perf_counter()
     query_terms = set(re.findall(r"[a-z]+", query.lower()))
     for path in r.matched_paths:
         stem, _ = _path_stem(path)
@@ -281,6 +282,7 @@ def retrieve(pid: str, db, vectors, embedder, query: str, k: int = 8, exclude: O
                    else vectors.search(pid, qv, limit=2, paths=[path]))
         for h in matches:
             boosted.append({**h, "why": f"file named in the question ({path})"})
+    t3 = time.perf_counter()
     merged: List[Dict[str, Any]] = []
     seen: Set[Tuple[str, int]] = set()
     used = 0
@@ -297,8 +299,20 @@ def retrieve(pid: str, db, vectors, embedder, query: str, k: int = 8, exclude: O
         if len(merged) >= k:
             break
     r.chunks = merged
-    r.ms = {"embed_query": round((t1 - t0) * 1000, 1), "vector_search": round((t2 - t1) * 1000, 1),
-            "symbols": round((time.perf_counter() - t2) * 1000, 1)}
+    t4 = time.perf_counter()
+    r.ms = {
+        "retrieval": round((t4 - t0) * 1000, 1),
+        "retrieval_embed_query": round((t1 - t0) * 1000, 1),
+        "retrieval_vector_search": round((t2 - t1) * 1000, 1),
+        "retrieval_symbol_index": round((t_symbols - t2) * 1000, 1),
+        "retrieval_named_path_search": round((t3 - t_symbols) * 1000, 1),
+        "retrieval_context_merge": round((t4 - t3) * 1000, 1),
+        "embed_query": round((t1 - t0) * 1000, 1),
+        "vector_search": round((t2 - t1) * 1000, 1),
+        "symbols": round((t_symbols - t2) * 1000, 1),
+        "named_path_search": round((t3 - t_symbols) * 1000, 1),
+        "merge": round((t4 - t3) * 1000, 1),
+    }
     return r
 
 
@@ -377,6 +391,19 @@ def check_citations(text: str, n_evidence: int) -> Tuple[List[str], List[str]]:
     return sorted(set(cited), key=lambda s: int(s.split(":")[1]) if s.split(":")[1].isdigit() else 0), sorted(set(invalid))
 
 
+def _resolve_indexed_path(candidate: str, indexed_paths: Set[str], cited_paths: Set[str]) -> Optional[str]:
+    path = candidate.strip().replace("\\", "/").removeprefix("./")
+    if path in indexed_paths:
+        return path
+    matches = {indexed for indexed in indexed_paths if indexed.endswith("/" + path)}
+    if len(matches) == 1:
+        return next(iter(matches))
+    cited_matches = {source for source in cited_paths if source in indexed_paths and source.endswith("/" + path)}
+    if path in cited_paths and path in indexed_paths:
+        cited_matches.add(path)
+    return next(iter(cited_matches)) if len(cited_matches) == 1 else None
+
+
 def citation_issue(text: str, cited: List[str], invalid: List[str], evidence: List[Dict[str, Any]],
                    intent: str, indexed_paths: Set[str], required_paths: Optional[Set[str]] = None) -> Optional[str]:
     """Reject answer drafts whose citations or change-file references cannot be verified locally."""
@@ -387,14 +414,35 @@ def citation_issue(text: str, cited: List[str], invalid: List[str], evidence: Li
     if not cited:
         return "draft contains no valid code citation"
     evidence_by_number = {int(item["n"]): item.get("source_path") for item in evidence if item.get("n") is not None}
-    for line in text.splitlines():
+    new_section = re.search(
+        r"\*\*New files\*\*\s*:?\s*(.*?)(?=\n\s*(?:\d+\.\s*)?\*\*Tests\*\*|\Z)",
+        text, re.I | re.S)
+    new_section_start, new_section_end = new_section.span(1) if new_section else (-1, -1)
+    offset = 0
+    for line in text.splitlines(keepends=True):
         line_refs = re.findall(r"\[code:(\d+)\]", line)
         if not line_refs:
+            offset += len(line)
             continue
-        cited_sources = {evidence_by_number.get(int(ref)) for ref in line_refs}
+        is_new_section_line = new_section_start <= offset < new_section_end
+        cited_sources = {source for ref in line_refs
+                         if isinstance((source := evidence_by_number.get(int(ref))), str)}
         mentioned_paths = {path for path in indexed_paths if path in line}
         if mentioned_paths and not mentioned_paths.issubset(cited_sources):
             return "draft cites a different file than the one named in the claim"
+        for token in _FILE_TOKEN_RX.findall(line):
+            candidate = token.strip().replace("\\", "/").strip(".,:;")
+            suffix = candidate.rsplit(".", 1)[-1].lower() if "." in candidate else ""
+            if suffix not in _FILE_EXTENSIONS:
+                continue
+            resolved_path = _resolve_indexed_path(candidate, indexed_paths, cited_sources)
+            if resolved_path is None:
+                if intent == "change" and is_new_section_line:
+                    return f"change answer proposes a new file without indexed evidence: {candidate}"
+                return f"draft names a file that is not indexed: {candidate}"
+            if resolved_path not in cited_sources:
+                return "draft cites a different file than the one named in the claim"
+        offset += len(line)
     if required_paths and not any(evidence_by_number.get(int(ref.split(":")[1])) in required_paths for ref in cited):
         return "draft does not cite a file explicitly named in the question"
     if intent != "change":
@@ -421,16 +469,15 @@ def citation_issue(text: str, cited: List[str], invalid: List[str], evidence: Li
         refs = {int(ref) for ref in re.findall(r"\[code:(\d+)\]", line)}
         for path in paths:
             checked += 1
-            if path not in indexed_paths:
+            cited_paths = {evidence_by_number.get(ref) for ref in refs}
+            resolved_path = _resolve_indexed_path(path, indexed_paths, cited_paths)
+            if resolved_path is None:
                 return f"change answer names a file that is not indexed: {path}"
-            if not any(evidence_by_number.get(ref) == path for ref in refs):
-                return f"change answer does not cite retrieved evidence from {path}"
+            if not any(evidence_by_number.get(ref) == resolved_path for ref in refs):
+                return f"change answer does not cite retrieved evidence from {resolved_path}"
     if not checked:
         return "change answer does not name a cited existing file"
 
-    new_section = re.search(
-        r"\*\*New files\*\*\s*:?\s*(.*?)(?=\n\s*(?:\d+\.\s*)?\*\*Tests\*\*|\Z)",
-        text, re.I | re.S)
     if new_section:
         for token in _FILE_TOKEN_RX.findall(new_section.group(1)):
             candidate = token.strip().replace("\\", "/").strip(".,:;")
@@ -447,10 +494,12 @@ def citation_issue(text: str, cited: List[str], invalid: List[str], evidence: Li
                 suffix = candidate.rsplit(".", 1)[-1].lower() if "." in candidate else ""
                 if suffix not in _FILE_EXTENSIONS:
                     continue
-                if candidate not in indexed_paths:
+                cited_paths = {evidence_by_number.get(ref) for ref in refs}
+                resolved_path = _resolve_indexed_path(candidate, indexed_paths, cited_paths)
+                if resolved_path is None:
                     return f"change answer names a test file that is not indexed: {candidate}"
-                if not any(evidence_by_number.get(ref) == candidate for ref in refs):
-                    return f"change answer does not cite retrieved test evidence from {candidate}"
+                if not any(evidence_by_number.get(ref) == resolved_path for ref in refs):
+                    return f"change answer does not cite retrieved test evidence from {resolved_path}"
     return None
 
 

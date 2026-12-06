@@ -29,6 +29,7 @@ from project_mode.manager import ProjectError
 router = APIRouter(prefix="/projects", tags=["Project mode"])
 
 _GATE_HISTORY = 50
+MAX_GENERATION_ATTEMPTS = 1
 
 
 class ProjectChatRequest(BaseModel):
@@ -79,6 +80,11 @@ def _languages(db) -> Dict[str, int]:
 
 class _ProjectTurn:
     def __init__(self, pid: str, req: ProjectChatRequest):
+        self.t0 = time.perf_counter()
+        self.stage_ms: Dict[str, float] = {}
+        self.generation_attempts = 0
+        self._llm_provider = None
+        self._model_checked = False
         self.mgr = services.project_manager()
         self.pid = pid
         self.req = req
@@ -95,7 +101,6 @@ class _ProjectTurn:
         self.conv = conv
         full = self.store.history(req.conversation_id, limit=_GATE_HISTORY) if conv else []
         self.full = full
-        self.t0 = time.perf_counter()
         self.gate = chat_gate.classify(req.question, full)
         if self.gate == "smalltalk" and (pchat.question_symbols(self.db, req.question, limit=1)
                                          or pchat.question_paths(self.db, req.question)):
@@ -108,6 +113,7 @@ class _ProjectTurn:
         self.unsupported = self.intent.kind not in ("smalltalk",) and chat_gate.unsupported_request(req.question)
         if self.intent.kind == "where" and self.intent.pronoun:
             self.intent.name = _focus_symbol(conv)
+        self.stage_ms["turn_setup"] = round((time.perf_counter() - self.t0) * 1000, 1)
 
     # ------------------------------------------------------------------ steps
     def mode(self) -> str:
@@ -128,6 +134,24 @@ class _ProjectTurn:
         from apps.api.routers.chat import _measurements
         ans["mode"] = self.mode()
         ans["latency_ms"] = round((time.perf_counter() - self.t0) * 1000, 1)
+        stages = {**(ans.get("stage_ms") or {}), **self.stage_ms}
+        for name in (
+            "model_setup", "model_check", "retrieval", "scope_check", "module_map", "context_build", "generation",
+            "validation", "symbol_lookup", "navigator", "proposals", "retries",
+        ):
+            stages.setdefault(name, 0.0)
+        measured_stages = (
+            "turn_setup", "model_setup", "model_check", "retrieval", "scope_check", "module_map",
+            "context_build", "generation", "validation", "symbol_lookup", "navigator", "proposals", "retries",
+        )
+        stages["other"] = round(max(
+            0.0, ans["latency_ms"] - sum(float(stages.get(name, 0.0)) for name in measured_stages)
+        ), 1)
+        ans["stage_ms"] = stages
+        ans["retry_count"] = max(0, self.generation_attempts - 1)
+        ans["generation_attempts"] = self.generation_attempts
+        ans["navigator_calls"] = 0
+        ans["proposal_calls"] = 0
         if self.followup:
             ans["followup_of"] = self.followup_of
         if ans["mode"] in ("question", "followup") and self.intent.kind in ("explain", "change"):
@@ -153,7 +177,6 @@ class _ProjectTurn:
         if kind in ("smalltalk", "about_eih"):
             yield from self._short(kind)
             return
-        llm = services.llm()
         # retrieval (explain / change)
         q = self.req.question
         rq = chat_gate.retrieval_query(q, self.full) if self.followup else q
@@ -161,7 +184,10 @@ class _ProjectTurn:
         k = int(self.mgr.cfg.get("chat_k", 8))
         r = pchat.retrieve(self.pid, self.db, self.mgr.vectors(), self.mgr.embedder(), rq or q, k=k, exclude=exclude,
                            max_chars=int(self.mgr.cfg.get("max_context_chars", 20000)))
+        self.stage_ms["retrieval"] = r.ms.get("retrieval", 0.0)
+        t_scope = time.perf_counter()
         scope = self._scope(r)
+        self.stage_ms["scope_check"] = round((time.perf_counter() - t_scope) * 1000, 1)
         if not scope["in_scope"] and not self.req.force:
             self.intent.kind = "off_topic"
             yield from self._short("off_topic", relevance=scope)
@@ -169,26 +195,32 @@ class _ProjectTurn:
         mm_text = None
         if kind == "change":
             from project_mode.modules import build_module_map
+            t_module_map = time.perf_counter()
             mm_text = pchat.compact_module_map(build_module_map(self.db))
+            self.stage_ms["module_map"] = round((time.perf_counter() - t_module_map) * 1000, 1)
+        t_context = time.perf_counter()
         ctx = pchat.context_text(r.chunks, r.symbols, r.callers, mm_text)
         evidence = pchat.evidence_list(r.chunks, self.project["name"])
+        self.stage_ms["context_build"] = round((time.perf_counter() - t_context) * 1000, 1)
         yield "context", {"concepts": [], "retrieval_mode": "project: vectors + symbol index", "code_evidence": evidence,
                           "stage_ms": r.ms}
         question = chat_gate.followup_prompt(q, self.full) if self.followup else q
         if self.unsupported:
             question += "\n\n" + chat_gate.NO_FILES_PROMPT
         fmt = pchat.CHANGE_FORMAT if kind == "change" else pchat.EXPLAIN_FORMAT
+        llm = self._get_llm()
         self._require_model(llm)
+        t_gen = time.perf_counter()
         gen = pchat.answer_request(self.project["name"], self.model, question, ctx, fmt,
                                    max_tokens=int(self.mgr.cfg.get("max_output_tokens", 1024)))
-        t_gen = time.perf_counter()
         done: Dict[str, Any] = {}
-        for ev in pchat.stream_text(llm, gen):
+        for ev in self._stream_model(llm, gen):
             if "delta" in ev:
                 yield "delta", ev["delta"]
             elif ev.get("done"):
                 done = ev
         yield "checking", {}
+        t_validation = time.perf_counter()
         text = (done.get("text") or "").strip()
         cited, invalid = pchat.check_citations(text, len(evidence))
         citation_validation = None
@@ -206,6 +238,7 @@ class _ProjectTurn:
             (evidence[int(c.split(":")[1]) - 1]["symbol"] for c in cited
              if evidence[int(c.split(":")[1]) - 1].get("symbol") and not str(evidence[int(c.split(":")[1]) - 1]["symbol"]).startswith("<")),
             None)
+        self.stage_ms["validation"] = round((time.perf_counter() - t_validation) * 1000, 1)
         ans.update(answer=text, insufficient_evidence=pchat.INSUFFICIENT in text, citations=cited, invalid_citations=invalid,
                    code_evidence=evidence, retrieval_mode="project: vectors + symbol index", model_id=self.model,
                    input_tokens=done.get("input_tokens", 0), output_tokens=done.get("output_tokens", 0),
@@ -233,13 +266,34 @@ class _ProjectTurn:
                 "forced": bool(self.req.force)}
 
     def _require_model(self, llm) -> None:
-        if not llm.is_available():
-            raise services.unavailable("Ollama", "not reachable")
-        if self.model not in (llm.list_available_models() or []):
-            raise services.unavailable("Model", f"'{self.model}' is not pulled in Ollama")
+        if self._model_checked:
+            return
+        t_check = time.perf_counter()
+        try:
+            if not llm.is_available():
+                raise services.unavailable("Ollama", "not reachable")
+            if self.model not in (llm.list_available_models() or []):
+                raise services.unavailable("Model", f"'{self.model}' is not pulled in Ollama")
+            self._model_checked = True
+        finally:
+            self.stage_ms["model_check"] = round(
+                self.stage_ms.get("model_check", 0.0) + (time.perf_counter() - t_check) * 1000, 1
+            )
+
+    def _get_llm(self):
+        if self._llm_provider is None:
+            t_setup = time.perf_counter()
+            self._llm_provider = services.llm()
+            self.stage_ms["model_setup"] = round((time.perf_counter() - t_setup) * 1000, 1)
+        return self._llm_provider
+
+    def _stream_model(self, llm, request) -> Iterator[Dict[str, Any]]:
+        if self.generation_attempts >= MAX_GENERATION_ATTEMPTS:
+            raise RuntimeError(f"project chat generation is capped at {MAX_GENERATION_ATTEMPTS} attempt")
+        self.generation_attempts += 1
+        yield from pchat.stream_text(llm, request)
 
     def _where(self) -> Iterator[Tuple[str, Any]]:
-        t = time.perf_counter()
         ans = self.base()
         name = self.intent.name
         if not name:
@@ -248,14 +302,16 @@ class _ProjectTurn:
                        retrieval_mode="symbol index")
             yield "answer", self.finish(ans)
             return
+        t = time.perf_counter()
         res = pchat.where_answer(self.db, self.project["name"], name, self.intent.verb)
+        lookup_ms = round((time.perf_counter() - t) * 1000, 1)
         yield "context", {"concepts": [], "retrieval_mode": "symbol index (exact)", "code_evidence": res["evidence"],
                           "stage_ms": {}}
         yield "delta", res["answer"]
         cited, invalid = pchat.check_citations(res["answer"], len(res["evidence"]))
         ans.update(answer=res["answer"], citations=cited, invalid_citations=invalid, code_evidence=res["evidence"],
                    retrieval_mode="symbol index (exact, no model)", focus_symbol=res["symbol"],
-                   stage_ms={"symbol_lookup": round((time.perf_counter() - t) * 1000, 1)},
+                   stage_ms={"symbol_lookup": lookup_ms},
                    where={"name": name, "verb": self.intent.verb, "pronoun": self.intent.pronoun, **res["counts"]})
         yield "answer", self.finish(ans)
 
@@ -269,12 +325,13 @@ class _ProjectTurn:
         if kind == "about_eih":
             sheet = pchat.capabilities_sheet(self.project, self.model, _languages(self.db))
         gen = pchat.short_reply_request(kind, self.req.question, self.project["name"], self.model, self.questions, sheet)
-        t_gen = time.perf_counter()
+        t_gen = None
         text, done, err = "", {}, None
         try:
-            llm = services.llm()
+            llm = self._get_llm()
             self._require_model(llm)
-            for ev in pchat.stream_text(llm, gen):
+            t_gen = time.perf_counter()
+            for ev in self._stream_model(llm, gen):
                 if "delta" in ev:
                     text += ev["delta"]
                     yield "delta", ev["delta"]
@@ -294,7 +351,7 @@ class _ProjectTurn:
                    input_tokens=done.get("input_tokens", 0), output_tokens=done.get("output_tokens", 0),
                    generation_extra={k: v for k, v in done.items() if k in ("model_digest", "energy_joules",
                                                                              "energy_reliability")},
-                   stage_ms={"generation": round((time.perf_counter() - t_gen) * 1000, 1)},
+                   stage_ms={"generation": round((time.perf_counter() - t_gen) * 1000, 1) if t_gen else 0.0},
                    suggested_questions=self.questions)
         yield "answer", self.finish(ans)
 
@@ -313,7 +370,7 @@ def _conversation(turn: _ProjectTurn) -> str:
 def project_chat_stream(pid: str, req: ProjectChatRequest) -> StreamingResponse:
     turn = _ProjectTurn(pid, req)
     if turn.intent.kind in ("explain", "change"):  # 503 before the stream starts if Ollama / the model is missing
-        turn._require_model(services.llm())
+        turn._require_model(turn._get_llm())
     cid = _conversation(turn)
     q = turn.store.add_message(cid, "user", req.question)
 
@@ -341,7 +398,7 @@ def project_chat_stream(pid: str, req: ProjectChatRequest) -> StreamingResponse:
 def project_chat(pid: str, req: ProjectChatRequest) -> Dict[str, Any]:
     turn = _ProjectTurn(pid, req)
     if turn.intent.kind in ("explain", "change"):
-        turn._require_model(services.llm())
+        turn._require_model(turn._get_llm())
     cid = _conversation(turn)
     q = turn.store.add_message(cid, "user", req.question)
     ans: Dict[str, Any] = {}

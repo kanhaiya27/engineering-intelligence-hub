@@ -145,6 +145,13 @@ def test_stream_explain_cites_project_code_and_stores_in_the_project(ready):
     ev1 = ans["code_evidence"][0]
     assert ev1["source_path"] == "app/auth.py" and ev1["start_line"] <= 21 <= ev1["end_line"]
     assert ans["focus_symbol"] == "login" and ans["measurements"]["input_tokens"] == 123
+    assert ans["generation_attempts"] == 1 and ans["retry_count"] == 0
+    assert ans["navigator_calls"] == 0 and ans["proposal_calls"] == 0
+    assert all(stage in ans["stage_ms"] for stage in (
+        "retrieval", "retrieval_embed_query", "retrieval_vector_search", "generation", "validation",
+        "navigator", "proposals", "retries", "other",
+    ))
+    assert len(llm.requests) == 1
     req = llm.requests[-1]
     assert "Shop" not in req.system_prompt or True
     assert "[code:1] app/auth.py" in req.messages[-1]["content"] and "SYMBOL INDEX" in req.messages[-1]["content"]

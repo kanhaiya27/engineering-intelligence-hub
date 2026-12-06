@@ -49,6 +49,55 @@ def test_change_answer_rejects_unindexed_new_file_proposals():
     assert issue == "change answer proposes a new file without indexed evidence: app/email.py"
 
 
+def test_change_citations_accept_unique_basename_and_partial_path():
+    indexed = {"project/app/auth.py", "project/tests/test_auth.py"}
+    evidence = [
+        {"n": 1, "source_path": "project/app/auth.py"},
+        {"n": 2, "source_path": "project/tests/test_auth.py"},
+    ]
+    text = (
+        "**Files to change**\n- `auth.py` - update the reset logic [code:1]\n\n"
+        "**Tests**\n- `tests/test_auth.py` - cover the flow [code:2]"
+    )
+
+    assert pchat.citation_issue(text, ["code:1", "code:2"], [], evidence, "change", indexed) is None
+
+
+def test_change_citation_basename_is_disambiguated_by_its_cited_chunk():
+    indexed = {"project/app/auth.py", "legacy/app/auth.py"}
+    evidence = [{"n": 1, "source_path": "project/app/auth.py"}]
+    text = "**Files to change**\n- `auth.py` - update login [code:1]"
+
+    assert pchat.citation_issue(text, ["code:1"], [], evidence, "change", indexed) is None
+
+
+def test_explanation_accepts_a_partial_path_resolved_by_its_cited_chunk():
+    indexed = {"project/app/auth.py", "legacy/app/auth.py"}
+    evidence = [{"n": 1, "source_path": "project/app/auth.py"}]
+
+    assert pchat.citation_issue(
+        "The handler is in `auth.py` [code:1].",
+        ["code:1"],
+        [],
+        evidence,
+        "explain",
+        indexed,
+    ) is None
+
+
+def test_explanation_rejects_a_file_that_is_not_indexed():
+    issue = pchat.citation_issue(
+        "The handler is in `ghost/auth.py` [code:1].",
+        ["code:1"],
+        [],
+        [{"n": 1, "source_path": "project/app/auth.py"}],
+        "explain",
+        {"project/app/auth.py"},
+    )
+
+    assert issue == "draft names a file that is not indexed: ghost/auth.py"
+
+
 def test_explicitly_named_file_must_be_cited():
     evidence = [
         {"n": 1, "source_path": "project_mode/chat.py"},

@@ -8,6 +8,56 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-07 - Project mode, Phase 2 follow-up: citation matching and latency
+
+Branch `feat/project-mode-chat`. App-only; `/chat`, Systems A-E, research configuration and collections remain unchanged.
+
+**Changed**
+- Citation validation now resolves a basename or partial path to an indexed file when unique, or uses the cited chunk
+  to disambiguate it. Unknown paths and files cited from the wrong source still fail closed.
+- Added server timing for turn/model setup and check, retrieval sub-stages, scope, module-map/context assembly,
+  generation, citation validation and residual time. Project chat reports navigator/proposal calls and retries as zero.
+  Generation is capped at one attempt (zero retries).
+- The main-chat speed settings were already present in this branch and were verified active: `qwen2.5-coder:7b` for
+  both chat paths, navigator set to `same`, proposals disabled, 60-minute keep-alive, model warm-up enabled, and
+  IPv4-first localhost active. The real run confirmed the model was resident fully on GPU at context 12,288.
+- Added the final ten-question report at `docs/app_measurements/2026-12-07_project_chat/chat_check_latency_after_v2.json`.
+  The prior report `chat_check_final_v4.json` contains client elapsed totals only, not stage timings or residency.
+
+**Tests (MEASURED)**
+- `pytest tests\test_project_mode`: **67 passed** in 26.33 s.
+- `python -m pytest -q`: **852 passed, 1 warning** in 443.78 s (the existing statsmodels warning).
+- Focused citation/API regressions: **43 passed** in 13.81 s. `git diff --check`: passed.
+
+**Real-model latency (MEASURED, laptop-a, `qwen2.5-coder:7b`, digest
+`dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364`; five hand-written questions per project, not
+a benchmark). Before = previous measured client elapsed; after = new client elapsed. Per-stage numbers are server ms
+from the after run; exact symbol-index questions do not call the model.**
+
+| Project | Question | Before | After | Retrieval / generation / validation | Result |
+|---|---|---:|---:|---:|---|
+| EIH | How does Project mode decide which files to index? | 65,855 ms | 208,366 ms | 1,160 / 206,476 / 14 ms | Citations resolve, but the answer still does not explain the file-selection rules; unsupported. Output reached the 1,024-token cap. |
+| EIH | How does the chat gate detect small talk? | 43,754 ms | 30,956 ms | 921 / 29,777 / 7 ms | Citations resolve to the chat gate and caller. |
+| EIH | Where is `build_module_map` defined? | 127 ms | 246 ms | 0 / 0 / 0 ms | Exact symbol-index result; citation resolves to `project_mode/modules.py:103`. |
+| EIH | What would I need to change to add a new chat page? | 111,596 ms | 61,480 ms | 1,209 / 59,938 / 12 ms | Withheld: generated test path `tests/test_web/pages/ChatPage.test.tsx` is not indexed. |
+| EIH | How are project chat answers streamed to the browser? | 61,139 ms | 48,922 ms | 1,123 / 47,348 / 14 ms | Citation resolves to the project-chat streaming route. |
+| Fixture | How does login work? | 21,979 ms | 18,813 ms | 46 / 18,652 / 5 ms | Citations resolve to `app/auth.py` and `app/routes.py`. |
+| Fixture | How are passwords hashed? | 18,818 ms | 16,649 ms | 38 / 16,542 / 6 ms | Withheld: claim names a different file than its cited source. |
+| Fixture | Where is `get_user` called? | 31 ms | 55 ms | 0 / 0 / 0 ms | Exact symbol-index definitions/call sites/imports; citations resolve. |
+| Fixture | What would I need to change to add password reset? | 14,454 ms | 11,368 ms | 43 / 11,251 / 4 ms | Withheld: claim names a different file than its cited source. |
+| Fixture | How does registration work? | 14,511 ms | 13,086 ms | 52 / 12,975 / 2 ms | Citations resolve to `app/routes.py` and `app/auth.py`. |
+
+Retrieval was 38-1,209 ms for model-backed answers; generation was 11,251-206,476 ms; validation was 2-14 ms.
+Navigator, proposals and retries were each **0** for all ten questions. Derived mean elapsed: EIH **56,494 -> 69,994 ms**
+(one 208-second generation outlier; **23.9% slower**); fixture **13,958 -> 11,994 ms** (**14.1% faster**). The
+baseline has no stage timings, so there is no measured before/after stage comparison. Returned citations passed file
+reads; this does not establish semantic support, and the unsupported EIH answer plus three withheld answers remain.
+
+**Status / next**: these focused fixes are complete. Phase 2 is still not complete because of the unsupported answer and
+remaining fail-closed cases. Stop here; no Phase 3 work started.
+
+---
+
 ## 2026-12-07 — Project mode, Phase 2: project pages and chat · branch `feat/project-mode-chat`
 
 **Status: implementation is present; Phase 2 is not complete.** The ten-question local-model review still found one
