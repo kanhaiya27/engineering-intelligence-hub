@@ -41,7 +41,7 @@ test-split task or benchmark question was used. Changes written by an AI coding 
   (`inference_config_sha256`), so that hash changes although no research field changed.
 
 **Tests**
-- `python -m pytest tests	est_api tests	est_knowledge`: **244 passed**, 0 failed, 0 skipped (618 s). With an extra `-q` (addopts already has `-q`) pytest prints no summary line, only dots; exit code 0.
+- `python -m pytest tests\test_api tests\test_knowledge`: **244 passed**, 0 failed, 0 skipped (618 s). With an extra `-q` (addopts already has `-q`) pytest prints no summary line, only dots; exit code 0.
 - web: `npm test` 19 passed (4 new chat tests; all 4 fail on master's ChatPage), `npx tsc -b` clean,
   `npm run lint` 0 errors (3 old warnings in other files).
 - vitest must be started from `C:\...`: from a lower-case `c:\` working directory it loads twice and every
