@@ -43,7 +43,7 @@ export default function ChatPage() {
     if (!conversationId) setTurns([])
     else if (conv.data && !busy) setTurns((conv.data.messages ?? []).map(toTurn))
   }, [conversationId, conv.data, busy])
-  useEffect(() => end.current?.scrollIntoView?.({ behavior: 'smooth' }), [turns])
+  useEffect(() => { end.current?.scrollIntoView?.({ behavior: 'smooth' }) }, [turns])
 
   async function ask(e: React.FormEvent) {
     e.preventDefault()
