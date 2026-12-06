@@ -21,6 +21,15 @@ import os
 if os.environ.get("EIH_ALLOW_HF_DOWNLOAD") != "1":
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
+# Application only: try IPv4 first for "localhost" in this process (apps/api/net.py; ~2.1 s per
+# new connection on laptop-a otherwise). Switch: app.api.prefer_ipv4_localhost.
+from core.inference import app_config as _app_config  # noqa: E402
+
+if _app_config()["api"].get("prefer_ipv4_localhost"):
+    from apps.api.net import prefer_ipv4_localhost
+
+    prefer_ipv4_localhost()
+
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 

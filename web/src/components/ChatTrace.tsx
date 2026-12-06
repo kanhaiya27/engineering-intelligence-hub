@@ -166,6 +166,12 @@ export function ChatTrace({ turn, bundle, evidence, onEvidence }: {
       )}
       {followup && <p className="fine" data-testid="followup-of">follow-up of: {followup}</p>}
       {meta?.mode === 'smalltalk' && <p className="fine">Small talk: answered instantly, no retrieval, 0 tokens.</p>}
+      {meta?.app_settings && (
+        <p className="fine" data-testid="ran-with">
+          ran with {meta.app_settings.model_id} · navigator {meta.app_settings.navigate ? `on (${meta.app_settings.navigator_model})` : 'off'}
+          {' '}· proposals {meta.app_settings.propose_updates ? 'on' : 'off'}
+        </p>
+      )}
       {!hasAny && <div className="state empty">Select an answer to see its sources and measurements.</div>}
       {turn && evidence && (
         <EvidenceViewer key={`${turn.id}-${evidence.kind}-${evidence.ref}`} sel={evidence} turn={turn} bundle={bundle}
@@ -207,6 +213,10 @@ export function ChatTrace({ turn, bundle, evidence, onEvidence }: {
           <MeasurementPanel m={meta.measurements} />
         </Section>
       )}
+      {meta?.proposals_pending ? (
+        <p className="fine" role="status">Looking for knowledge gaps to propose (after the answer)…</p>
+      ) : null}
+      {meta?.proposals_error ? <p className="fine">Proposal step failed: {meta.proposals_error}</p> : null}
       {(meta?.proposals?.length || meta?.rejected_proposals?.length) ? (
         <Section title="Proposals" open count={`(${meta?.proposals?.length ?? 0})`}>
           <ul className="plain">

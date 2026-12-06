@@ -124,6 +124,13 @@ table.numbered td.src { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cite-chip.cite-unchecked { border-style: dashed; }
 
 .trace-head h3 { margin: 0; }
+.trace-head { align-items: center; }
+/* Close: a 32 px hit area with a clear hover/focus state (was a small "×"). */
+.trace-close { width: 32px; height: 32px; min-width: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 18px; line-height: 1; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
+.trace-close:hover { background: var(--bg); border-color: var(--border); color: inherit; }
+.trace-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.trace-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
 .trace-body { overflow-wrap: anywhere; min-width: 0; }
 .trace-note { font-size: 0.82em; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
 .trace-section { border-top: 1px solid var(--border); padding: 6px 0; }

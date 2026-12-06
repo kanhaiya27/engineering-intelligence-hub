@@ -208,6 +208,12 @@ export interface ChatAnswer {
   model_id: string
   measurements: Measurements
   okf_navigation?: OKFNavigation | null
+  /** /chat/stream: true until the separate `proposals` event arrives (proposals never delay the answer). */
+  proposals_pending?: boolean
+  proposals_error?: string
+  /** Which model / navigator / proposal setting ran, and whether it came from the client or the app config. */
+  app_settings?: { model_id: string; navigate: boolean; navigator_model: string | null; propose_updates: boolean
+                   k: number; code_k: number; use_code: boolean; source: Record<string, string> }
 }
 
 export interface Message {

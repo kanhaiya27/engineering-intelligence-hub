@@ -107,13 +107,49 @@ def conversations():
 
 
 def llm():
-    """The configured real provider (Ollama, configs/inference.yaml). No mock fallback."""
+    """The configured real provider (Ollama, configs/inference.yaml). No mock fallback.
+
+    This instance serves only the chat application. `app.chat.keep_alive` (when set) applies to it
+    alone; the research systems build their own providers with the top-level keep_alive."""
     global _llm
     with _lock:
         if _llm is None:
+            from core.inference import app_config
             from generation.providers.factory import build_provider
             _llm = build_provider()
+            keep_alive = app_config()["chat"].get("keep_alive")
+            if keep_alive and hasattr(_llm, "keep_alive"):
+                _llm.keep_alive = str(keep_alive)
         return _llm
+
+
+def chat_model_id() -> str:
+    """The app's chat (answer) model: app.chat.chat_model, else the default model."""
+    from core.inference import app_config
+    return app_config()["chat"].get("chat_model") or settings.model.default_model_id
+
+
+def warm_chat_model() -> Dict[str, Any]:
+    """Load the app chat model into Ollama with the app keep_alive and the same call options the chat
+    uses (num_ctx / num_gpu differ = Ollama would reload). Recorded in warm_state["chat_model"]."""
+    import time as _t
+    model = chat_model_id()
+    info: Dict[str, Any] = {"model_id": model, "state": "running"}
+    warm_state["chat_model"] = info
+    t0 = _t.perf_counter()
+    try:
+        provider = llm()
+        if not provider.is_available():
+            raise RuntimeError("Ollama not reachable")
+        options = {"num_ctx": provider.num_ctx, **provider.model_options.get(model, {})}
+        res = provider.load(model, options)
+        info.update(state="done", keep_alive=provider.keep_alive, wall_ms=res.get("wall_ms"),
+                    ollama_load_ms=res.get("ollama_load_ms"), residency=res.get("residency"))
+    except Exception as exc:  # noqa: BLE001 - the chat still works, it just starts cold
+        info.update(state="failed", error=str(exc)[:200])
+        logger.warning(f"chat model warm-up failed: {exc}")
+    info["seconds"] = round(_t.perf_counter() - t0, 1)
+    return info
 
 
 warm_state: Dict[str, Any] = {"state": "not_started"}
@@ -124,6 +160,9 @@ def warm_up() -> None:
     import time as _t
     t0 = _t.perf_counter()
     warm_state.update(state="running")
+    from core.inference import app_config
+    if app_config()["chat"].get("warm_model_on_start"):
+        warm_chat_model()  # first: the model load is the slow part of a cold first answer
     try:
         code_evidence("How is the application configured?", 1)
         try:

@@ -77,7 +77,20 @@ def inference_config() -> InferenceConfig:
 # application only, never used by Systems A-E: the `app:` section of configs/inference.yaml
 # holds chat-application settings (apps/api). The research loader above never reads it.
 
-_APP_DEFAULTS: Dict[str, Any] = {"chat": {"history_turns": 6, "smalltalk_max_words": 8, "followup_max_words": 8}}
+# Every default here is the chat's behaviour before the key existed, so a missing key changes nothing.
+_APP_DEFAULTS: Dict[str, Any] = {"chat": {
+    "history_turns": 6, "smalltalk_max_words": 8, "followup_max_words": 8,
+    "chat_model": None,           # answer model; None = settings.model.default_model_id
+    "navigate": True,             # OKF navigator on
+    "navigator_model": None,      # None = settings.okf.navigator_model; "same" = the answer model
+    "propose_updates": True,
+    "k": 5,
+    "code_k": 4,
+    "keep_alive": None,           # None = the provider's (top-level keep_alive above)
+    "warm_model_on_start": False,
+}, "api": {
+    "prefer_ipv4_localhost": False,  # apps/api/net.py
+}}
 
 
 def load_app_config(path: Path = INFERENCE_YAML) -> Dict[str, Any]:

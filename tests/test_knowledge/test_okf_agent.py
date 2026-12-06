@@ -121,3 +121,35 @@ def test_retrieval_query_drives_retrieval_but_not_the_prompt(ws):
     assert res.question == "continue" and seen[-1] == "login\ncontinue"
     events = list(agent.answer_stream("continue", retrieval_query="login\ncontinue"))
     assert events[-1][0] == "answer" and seen[-1] == "login\ncontinue"
+
+
+# --- additive chat options (2026-12-06, feat/app-chat-speed): defaults keep the old event stream ---
+
+def _events(gen):
+    return [(k, p) for k, p in gen]
+
+
+def test_answer_stream_defaults_are_unchanged(ws):
+    ev = _events(_agent(ws).answer_stream("How does login work?"))
+    assert [k for k, _ in ev] == ["context", "delta", "answer"]  # no checking / proposals events
+    assert [p["concept_id"] for p in ev[-1][1].proposals] == ["auth/refresh"]  # proposals inside the answer
+
+
+def test_defer_proposals_sends_the_answer_first_then_the_proposals(ws):
+    agent = _agent(ws)
+    ev = _events(agent.answer_stream("How does login work?", defer_proposals=True, checking_event=True))
+    assert [k for k, _ in ev] == ["context", "delta", "checking", "answer", "proposals"]
+    ans, props = ev[3][1], ev[4][1]
+    assert ans.proposals == [] and ans.citations == ["code:1", "okf:auth/login", "okf:auth/tokens"]
+    assert ans.input_tokens == 10 and ans.output_tokens == 5  # the answer call only
+    assert [p["concept_id"] for p in props["proposals"]] == ["auth/refresh"]
+    assert len(props["rejected_proposals"]) == 2
+    assert props["input_tokens"] == 10 and props["output_tokens"] == 5 and props["ms"] >= 0
+    assert len(agent.llm.requests) == 2  # answer + one gap call, as before
+    assert len(ws.list_proposals(status="pending")) == 1
+
+
+def test_defer_proposals_without_propose_sends_no_proposals_event(ws):
+    agent = _agent(ws)
+    ev = _events(agent.answer_stream("How does login work?", propose=False, defer_proposals=True))
+    assert [k for k, _ in ev] == ["context", "delta", "answer"] and len(agent.llm.requests) == 1

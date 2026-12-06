@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -34,13 +34,47 @@ class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)  # "hi" is a valid message (small talk)
     conversation_id: Optional[str] = Field(default=None, max_length=64)
     bundle: Optional[str] = Field(default=None, max_length=64)
+    # None = the app default from configs/inference.yaml `app.chat` (core.inference.app_config());
+    # a value sent by the client always wins. See _resolve().
     model_id: Optional[str] = Field(default=None, max_length=64)
     use_code: bool = True
-    propose_updates: bool = True
-    k: int = Field(default=5, ge=1, le=12)
+    propose_updates: Optional[bool] = None
+    k: Optional[int] = Field(default=None, ge=1, le=12)
     hops: int = Field(default=1, ge=0, le=2)
-    code_k: int = Field(default=4, ge=0, le=8)
-    navigate: bool = True  # OKF navigator (index -> concept -> link); False = search + link hop only
+    code_k: Optional[int] = Field(default=None, ge=0, le=8)
+    navigate: Optional[bool] = None  # OKF navigator (index -> concept -> link); False = search + link hop only
+
+
+# Request fields filled from app_config()["chat"] when the client leaves them out.
+_CONFIGURED = {"model_id": "chat_model", "navigate": "navigate", "propose_updates": "propose_updates",
+               "k": "k", "code_k": "code_k"}
+
+
+def _resolve(req: ChatRequest) -> Tuple[ChatRequest, Dict[str, Any]]:
+    """Fill the unset fields from the app config; returns the filled request and what came from where."""
+    from core.inference import app_config
+
+    cfg = app_config()["chat"]
+    fallback = {"model_id": settings.model.default_model_id, "navigate": True, "propose_updates": True,
+                "k": 5, "code_k": 4}  # the values before the app config existed
+    update, source = {}, {}
+    for field, key in _CONFIGURED.items():
+        if getattr(req, field) is not None:
+            source[field] = "client"
+            continue
+        value = cfg.get(key)
+        source[field] = "app_config" if value is not None else "default"
+        update[field] = value if value is not None else fallback[field]
+    req = req.model_copy(update=update)
+    nav_model = None
+    if req.navigate:
+        nav_model = cfg.get("navigator_model") or settings.okf.navigator_model
+        if nav_model == "same":
+            nav_model = req.model_id
+    settings_used = {"model_id": req.model_id, "navigate": req.navigate, "navigator_model": nav_model,
+                     "propose_updates": req.propose_updates, "k": req.k, "code_k": req.code_k,
+                     "use_code": req.use_code, "source": source}
+    return req, settings_used
 
 
 def _measurements(ans: Dict[str, Any]) -> Dict[str, Any]:
@@ -77,7 +111,7 @@ def _navigation_measurements(nav: Optional[Dict[str, Any]]) -> Optional[Dict[str
                                                    else "UNAVAILABLE"}}
 
 
-def _agent(req: ChatRequest):
+def _agent(req: ChatRequest, used: Dict[str, Any]):
     from knowledge.okf.agent import OKFAgent
     from knowledge.okf.navigator import OKFNavigator
 
@@ -86,7 +120,7 @@ def _agent(req: ChatRequest):
     llm = services.llm()
     if not llm.is_available():
         raise services.unavailable("Ollama", f"not reachable at {settings.secrets.local_model_base_url}")
-    model = req.model_id or settings.model.default_model_id
+    model = req.model_id  # filled by _resolve()
     if model not in (llm.list_available_models() or []):
         raise services.unavailable("Model", f"'{model}' is not pulled in Ollama")
     try:
@@ -96,7 +130,7 @@ def _agent(req: ChatRequest):
     code = services.code_evidence if req.use_code else None
     # A missing navigator model is not refused here: its call fails and the navigator falls
     # back to search with mode "fallback" and the reason, visible in okf_navigation.
-    nav = OKFNavigator(ws, llm, settings.okf.navigator_model, vector_index=vec) if req.navigate else None
+    nav = OKFNavigator(ws, llm, used["navigator_model"], vector_index=vec) if req.navigate else None
     return OKFAgent(ws, llm, model, vector_index=vec, code_evidence=code,
                     max_output_tokens=settings.model.max_tokens, navigator=nav), bundle
 
@@ -129,6 +163,7 @@ class _Turn:
         self.model_question = (chat_gate.followup_prompt(req.question, full) if self.kind == "followup"
                                else req.question)
         self.retrieval_query = chat_gate.retrieval_query(req.question, full) if self.kind == "followup" else None
+        self.settings: Optional[Dict[str, Any]] = None
 
     def agent_kwargs(self, req: ChatRequest) -> Dict[str, Any]:
         return {"k": req.k, "hops": req.hops, "code_k": req.code_k if req.use_code else 0,
@@ -137,6 +172,8 @@ class _Turn:
     def finish(self, ans: Dict[str, Any], req: ChatRequest) -> Dict[str, Any]:
         ans["question"] = req.question  # as typed; the model's version is kept beside it
         ans["mode"] = self.kind
+        if self.settings is not None:
+            ans["app_settings"] = self.settings  # which model / navigator / proposals ran, and from where
         if self.kind == "followup":
             ans["followup_of"] = self.followup_of
             ans["model_question"] = self.model_question
@@ -157,6 +194,7 @@ class _Turn:
 
 @router.post("/chat")
 def chat(req: ChatRequest) -> Dict[str, Any]:
+    req, used = _resolve(req)
     turn = _Turn(req)
     if turn.kind == "smalltalk":
         cid = _conversation(req, req.bundle or settings.okf.default_bundle)
@@ -164,7 +202,8 @@ def chat(req: ChatRequest) -> Dict[str, Any]:
         q = store.add_message(cid, "user", req.question)
         ans = turn.smalltalk(req)
     else:
-        agent, bundle = _agent(req)  # 503 before anything is stored if a service is down
+        agent, bundle = _agent(req, used)  # 503 before anything is stored if a service is down
+        turn.settings = used
         cid = _conversation(req, bundle)
         store = services.conversations()
         q = store.add_message(cid, "user", req.question)
@@ -179,14 +218,20 @@ def _sse(event: str, data: Any) -> str:
 
 @router.post("/chat/stream")
 def chat_stream(req: ChatRequest) -> StreamingResponse:
-    """Server-sent events: `conversation`, `navigation` (when navigated), `context`, `delta`*, `answer`, or `error`.
+    """Server-sent events: `conversation`, `navigation` (when navigated), `context`, `delta`*, `checking`,
+    `answer`, then `proposals` when proposals are on; or `error`.
 
+    `checking` is sent when the model output is complete, before the citation check. Proposals never
+    delay the answer: `answer` carries `proposals_pending` and an empty proposal list, the gap call runs
+    after it, and `proposals` brings what was filed (also stored with the answer).
     Small talk sends `conversation`, one `delta` and `answer` (mode "smalltalk"), the same shape."""
+    req, used = _resolve(req)
     turn = _Turn(req)
     if turn.kind == "smalltalk":
         agent, bundle = None, req.bundle or settings.okf.default_bundle
     else:
-        agent, bundle = _agent(req)  # 503 before the stream starts if a service is down
+        agent, bundle = _agent(req, used)  # 503 before the stream starts if a service is down
+        turn.settings = used
     cid = _conversation(req, bundle)
     store = services.conversations()
     q = store.add_message(cid, "user", req.question)
@@ -194,6 +239,8 @@ def chat_stream(req: ChatRequest) -> StreamingResponse:
     def events() -> Iterator[str]:
         yield _sse("conversation", {"conversation_id": cid, "bundle": bundle, "user_message_id": q["id"],
                                     "mode": turn.kind, "followup_of": turn.followup_of})
+        ans: Dict[str, Any] = {}
+        msg: Dict[str, Any] = {}
         try:
             if agent is None:
                 ans = turn.smalltalk(req)
@@ -201,14 +248,29 @@ def chat_stream(req: ChatRequest) -> StreamingResponse:
                 yield _sse("delta", ans["answer"])
                 yield _sse("answer", {"conversation_id": cid, "message_id": msg["id"], **ans})
                 return
-            for kind, payload in agent.answer_stream(turn.model_question, **turn.agent_kwargs(req)):
+            for kind, payload in agent.answer_stream(turn.model_question, defer_proposals=True,
+                                                     checking_event=True, **turn.agent_kwargs(req)):
                 if kind == "answer":
                     ans = turn.finish(payload.to_dict(), req)
+                    ans["proposals_pending"] = bool(req.propose_updates)
                     msg = store.add_message(cid, "assistant", ans["answer"], meta=ans, reply_to=q["id"])
                     yield _sse("answer", {"conversation_id": cid, "message_id": msg["id"], **ans})
+                elif kind == "proposals":
+                    ans.update(proposals=payload["proposals"], rejected_proposals=payload["rejected_proposals"],
+                               proposals_pending=False,
+                               proposals_tokens={"input": payload["input_tokens"], "output": payload["output_tokens"]})
+                    ans["stage_ms"] = {**(ans.get("stage_ms") or {}), "proposals": payload["ms"]}
+                    store.update_meta(msg["id"], ans)
+                    yield _sse("proposals", {"conversation_id": cid, "message_id": msg["id"], **payload})
                 else:
                     yield _sse(kind, payload)
         except Exception as exc:  # noqa: BLE001 - surface, never fake an answer
+            if agent is not None and msg:  # the answer is stored and sent; only the proposal step failed
+                ans.update(proposals_pending=False, proposals_error=str(exc))
+                store.update_meta(msg["id"], ans)
+                yield _sse("proposals", {"conversation_id": cid, "message_id": msg["id"], "proposals": [],
+                                         "rejected_proposals": [], "error": str(exc)})
+                return
             store.add_message(cid, "assistant", f"[error] {exc}", meta={"error": str(exc)}, reply_to=q["id"])
             yield _sse("error", {"message": str(exc)})
 

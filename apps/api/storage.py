@@ -129,6 +129,12 @@ class ConversationStore:
         return {"id": mid, "conversation_id": cid, "role": role, "content": content, "meta": meta, "created_at": now,
                 "reply_to": reply_to}
 
+    def update_meta(self, mid: str, meta: Dict[str, Any]) -> bool:
+        """Replace a message's meta (the chat attaches proposals filed after the answer was stored)."""
+        with self._lock, self._conn() as c:
+            return c.execute("UPDATE messages SET meta = ? WHERE id = ?",
+                             (json.dumps(meta, default=str), mid)).rowcount > 0
+
     def history(self, cid: str, limit: int = 12) -> List[Dict[str, str]]:
         """The last `limit` messages in conversation order (each answer after its question)."""
         conv = self.get(cid)
