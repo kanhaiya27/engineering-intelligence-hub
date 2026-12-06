@@ -38,7 +38,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
-from apps.api.routers import adaptive, chat, graph, health, ingest, okf, query, results, retrieval, trace_v1
+from apps.api.routers import adaptive, chat, graph, health, ingest, okf, projects, query, results, retrieval, trace_v1
 from core.config import settings
 from core.logging import configure_logging, get_logger
 
@@ -70,7 +70,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     from apps.api import services
     if os.environ.get("EIH_DISABLE_WARMUP") != "1":  # end-to-end tests set this
         threading.Thread(target=services.warm_up, daemon=True, name="eih-warm-up").start()
+        threading.Thread(target=services.resume_projects, daemon=True, name="eih-projects-resume").start()
     yield
+    services.close_projects()  # stop Project-mode watchers and close its local Qdrant
     logger.info(f"Shutting down {settings.project_name}")
 
 
@@ -111,6 +113,7 @@ app.include_router(okf.router)
 app.include_router(chat.router)
 app.include_router(results.router)
 app.include_router(trace_v1.router)
+app.include_router(projects.router)  # Project mode (application only)
 
 
 @app.exception_handler(RequestValidationError)

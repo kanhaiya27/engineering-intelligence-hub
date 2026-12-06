@@ -8,6 +8,66 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-06 — Project mode, Phase 1: open and index a project · branch `feat/project-mode-index`
+
+**App only (new product area "Project mode", WORK_PLAN C58).** No change to Systems A-E, experiments/, benchmark/,
+retrieval/, configs/retrieval.yaml, the research fields of configs/inference.yaml (only the new `app.projects` block),
+the OKF navigator, okf_bundles/eih_research, `eih_knowledge_v2`, Neo4j or any research data. `/chat` is unchanged.
+Changes written by an AI coding agent, Claude Opus 5.5. Details: `docs/app_measurements/2026-12-06_project_index/`.
+
+**Done**
+- `project_mode/` (new package): `scanner` (`.gitignore` + new `.eihignore`, nested too; skips `.git`, `node_modules`,
+  `.venv*`, any folder with `pyvenv.cfg`, `__pycache__`, `dist`, `build`, caches; binaries; files > 1 MB; JSON/YAML/XML/TOML
+  > 100 KB as data; lock files, minified bundles), `symbols` (Python `ast`; tree-sitter WASM definitions for JS/TS/Java/Go/
+  Rust/C/C++ when Node is present; regex otherwise, incl. calls and imports), `store` (per-project SQLite: files with mtime +
+  SHA-256, symbols, refs, imports), `modules` (module map: folders/packages, files, top symbols, resolved import edges,
+  external deps), `vectors` (only `eih_project_<id>` collections; any other name is refused), `indexer` (full and
+  incremental; reuses `UniversalChunker` and `BGEEmbeddingModel` unchanged), `registry`, `watcher` (watchdog, 1.5 s
+  debounce; a changed `.gitignore`/`.eihignore` rescans), `manager`, `gpu` (one temperature read per embedding flush, pause
+  above 85 C; never power).
+- API `apps/api/routers/projects.py`: `POST/GET /projects`, `GET/DELETE /projects/{id}`, `GET /projects/{id}/map`,
+  `POST /projects/{id}/reindex` (`{"full": true}` rebuilds), plus `GET /projects/{id}/symbols/{name}` (defined / called /
+  used / imported). The API resumes projects at start (catches up on changes made while closed) and stops watchers on exit.
+- Storage: embedded local Qdrant + SQLite under git-ignored `data/user_projects/`, so Project mode needs no Docker.
+  The user's folder is only read (tested: bytes and mtimes identical after indexing and after delete).
+- Config: `app.projects.model: qwen2.5-coder:7b` is the one model setting (used from Phase 2); plus `data_dir`,
+  `qdrant_mode`, `max_file_bytes`, `max_data_file_bytes`, `watch`. `watchdog` added to requirements.txt (6.0.0 installed).
+- `.eihignore` in the repo root keeps `benchmark/data/` (incl. the held-out split), `experiments/results/`,
+  `docs/app_measurements/` and `okf_bundles/` out of the copilot's index.
+- Fixture project `tests/fixtures/project_mode/sample_project/` (Python package, JS client, docs; never collected by pytest).
+
+**Found and fixed during the real check**: the first index of this repo (run 1) included `benchmark/data/` (incl.
+`splits_v1.0.json`) and 91 JSON result files (41% of chunks). That index was deleted at once; no model or chat read it.
+Hence `.eihignore` and the data-file limit, plus a test that scans this repo and finds no `benchmark/data/` path.
+
+**Measured (MEASURED, laptop-a, BGE-small on cuda:0, embedded Qdrant, tree-sitter on; GPU 49 C before, 70 C after)**
+
+| | |
+|---|---|
+| EIH repo: files / lines / chunks | 403 / 75,064 / 5,461 |
+| symbols / references / imports | 3,097 (2,875 AST, 209 tree-sitter, 11 regex) / 31,687 / 2,475 |
+| modules / module edges / file edges | 85 / 241 / 1,062 |
+| full index | **41.62 s** (parse+chunk 8.94, embed 25.87, write 6.32; BGE load 7.83 s once, not included) |
+| re-index, nothing changed | **0.22 s** |
+| re-index one file (17 chunks) | **0.29 s** |
+| live API, fixture: open -> ready | 1.47 s; a new file searchable 1.64 s after saving, a deleted file gone after 1.58 s |
+
+Speed-ups were measured along the way (full index 181.7 s -> 92.4 s -> 41.6 s): fewer data files; no delete for files
+that were never indexed; SQLite WAL in the embedded Qdrant (3,000 points 24.1 s -> 1.08 s, all present after reopen);
+one embedding call per flush. Symbol lookup checked by hand: `get_user` defined `app/db.py:14`, called at
+`app/auth.py:22` (`login`) and `app/routes.py:17` (`handle_register`): correct.
+
+**Tests**
+- `tests/test_project_mode/`: **24 passed** (scanner rules, `.eihignore`, Python/JS/Go/Java/Rust symbols, tree-sitter merge,
+  import resolution, full + incremental + path updates, mtime-only change skipped by hash, collection isolation incl. a
+  fake `eih_knowledge_v2`, module map, delete keeps other projects and backups, real watchdog, API, temperature guard,
+  embedded store survives reopen, real tree-sitter service).
+- Full suite `python -m pytest`: **809 passed**, 0 failed, 0 skipped, 1 warning (existing statsmodels ConvergenceWarning) in 228.49 s.
+
+**Next**: Phase 2 (`feat/project-mode-chat`): `/projects` web page and project chat. **Blocked**: nothing.
+
+---
+
 ## 2026-12-06 — Repeated-answer bug + off-topic guard · branch `feat/app-offtopic-guard`
 
 **App path only.** No change to Systems A-E, experiments/, benchmark/, retrieval/, configs/retrieval.yaml, the

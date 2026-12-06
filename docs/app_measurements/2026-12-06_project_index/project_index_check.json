@@ -1,0 +1,244 @@
+{
+  "machine_id": "laptop-a",
+  "started_at": "2026-12-06T17:42:18+00:00",
+  "python": "3.11.9",
+  "tier": "MEASURED",
+  "gpu_temp_before_c": 49,
+  "embedder": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "device": "cuda:0",
+    "load_s": 7.83
+  },
+  "tree_sitter": true,
+  "tree_sitter_start_s": 0.1,
+  "qdrant_mode": "embedded",
+  "project": {
+    "id": "ea3534480d1e",
+    "path": "C:\\Projects\\Majors\\engineering-intelligence-hub",
+    "collection": "eih_project_ea3534480d1e"
+  },
+  "runs": {
+    "full": {
+      "wall_s": 41.62,
+      "report": {
+        "mode": "full",
+        "files_seen": 403,
+        "files_indexed": 403,
+        "files_unchanged": 0,
+        "files_removed": 0,
+        "chunks_written": 5461,
+        "errors": [],
+        "skipped": {
+          "gitignored_dir": 7,
+          "default_skip_dir": 54,
+          "unsupported_type": 7,
+          "gitignored": 1,
+          "empty": 26
+        },
+        "timings_s": {
+          "scan": 0.183,
+          "read_hash": 0.093,
+          "parse_chunk": 8.935,
+          "embed": 25.873,
+          "write": 6.317,
+          "total": 41.472
+        },
+        "gpu_max_temp_c": 64,
+        "gpu_paused_s": 0.0,
+        "cancelled": false
+      }
+    },
+    "no_change": {
+      "wall_s": 0.22,
+      "report": {
+        "mode": "incremental",
+        "files_seen": 403,
+        "files_indexed": 0,
+        "files_unchanged": 403,
+        "files_removed": 0,
+        "chunks_written": 0,
+        "errors": [],
+        "skipped": {
+          "gitignored_dir": 7,
+          "default_skip_dir": 54,
+          "unsupported_type": 7,
+          "gitignored": 1,
+          "empty": 26
+        },
+        "timings_s": {
+          "scan": 0.164,
+          "total": 0.167
+        },
+        "gpu_max_temp_c": null,
+        "gpu_paused_s": 0.0,
+        "cancelled": false
+      }
+    },
+    "single_file": {
+      "path": "project_mode/indexer.py",
+      "wall_s": 0.29,
+      "chunks": 17,
+      "last_run": {
+        "mode": "paths",
+        "files_indexed": 1,
+        "files_removed": 0,
+        "seconds": 0.255,
+        "at": "2026-12-06T17:43:08+00:00",
+        "paths": [
+          "project_mode/indexer.py"
+        ]
+      }
+    }
+  },
+  "index": {
+    "files": 403,
+    "chunks": 5461,
+    "chunks_in_db": 5461,
+    "symbols": 3097,
+    "references": 31687,
+    "imports": 2476,
+    "modules": 85,
+    "module_edges": 241,
+    "file_edges": 1062,
+    "files_by_kind": {
+      "config": 23,
+      "doc": 89,
+      "code": 204,
+      "test": 87
+    },
+    "files_by_language": {
+      "python": 258,
+      "markdown": 86,
+      "typescript": 27,
+      "json": 10,
+      "text": 9,
+      "yaml": 6,
+      "javascript": 3,
+      "toml": 1,
+      "powershell": 1,
+      "html": 1,
+      "css": 1
+    },
+    "symbols_by_method": {
+      "ast": 2877,
+      "regex": 11,
+      "tree_sitter": 209
+    },
+    "files_with_parse_errors": 0,
+    "lines": 75101
+  },
+  "largest_modules": [
+    {
+      "id": "docs",
+      "files": 34,
+      "lines": 9596,
+      "imports": 0,
+      "imported_by": 0
+    },
+    {
+      "id": "scripts",
+      "files": 21,
+      "lines": 3906,
+      "imports": 16,
+      "imported_by": 5
+    },
+    {
+      "id": ".",
+      "files": 18,
+      "lines": 4120,
+      "imports": 0,
+      "imported_by": 0
+    },
+    {
+      "id": "experiments",
+      "files": 15,
+      "lines": 2072,
+      "imports": 16,
+      "imported_by": 6
+    },
+    {
+      "id": "apps/api/routers",
+      "files": 12,
+      "lines": 1993,
+      "imports": 15,
+      "imported_by": 3
+    },
+    {
+      "id": "project_mode",
+      "files": 12,
+      "lines": 2055,
+      "imports": 4,
+      "imported_by": 4
+    },
+    {
+      "id": "tests/test_knowledge",
+      "files": 12,
+      "lines": 2667,
+      "imports": 8,
+      "imported_by": 0
+    },
+    {
+      "id": "experiments/m5",
+      "files": 11,
+      "lines": 3350,
+      "imports": 16,
+      "imported_by": 9
+    },
+    {
+      "id": "knowledge/okf",
+      "files": 11,
+      "lines": 4403,
+      "imports": 5,
+      "imported_by": 8
+    },
+    {
+      "id": "retrieval",
+      "files": 11,
+      "lines": 2187,
+      "imports": 5,
+      "imported_by": 15
+    }
+  ],
+  "sample_lookup": {
+    "name": "build_module_map",
+    "definitions": [
+      {
+        "path": "project_mode/modules.py",
+        "name": "build_module_map",
+        "qualname": "build_module_map",
+        "kind": "function",
+        "start_line": 103,
+        "end_line": 166,
+        "method": "ast"
+      }
+    ],
+    "calls": [
+      {
+        "path": "project_mode/manager.py",
+        "name": "build_module_map",
+        "kind": "call",
+        "line": 231,
+        "context": "ProjectManager._run",
+        "target": null
+      },
+      {
+        "path": "project_mode/manager.py",
+        "name": "build_module_map",
+        "kind": "call",
+        "line": 283,
+        "context": "ProjectManager.module_map",
+        "target": null
+      },
+      {
+        "path": "scripts/project_index_check.py",
+        "name": "build_module_map",
+        "kind": "call",
+        "line": 90,
+        "context": "main",
+        "target": null
+      }
+    ]
+  },
+  "gpu_temp_after_c": 70,
+  "finished_at": "2026-12-06T17:43:08+00:00"
+}
