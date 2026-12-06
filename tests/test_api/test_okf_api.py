@@ -304,8 +304,9 @@ def test_followup_uses_the_previous_question_and_the_conversation(client, monkey
     assert nxt["mode"] == "followup" and nxt["followup_of"] == "How does auth work?"
     assert nxt["question"] == "continue" and seen == ["How does auth work?\ncontinue"]
     msgs = llm.requests[-1].messages
-    assert [m["role"] for m in msgs] == ["user", "assistant", "user"]
-    assert "Continue your previous answer" in msgs[-1]["content"]
+    assert [m["role"] for m in msgs] == ["user"]  # previous answer quoted in the prompt, not sent as a turn
+    assert "PREVIOUS ANSWER (already shown" in msgs[-1]["content"] and first["answer"] in msgs[-1]["content"]
+    assert "NEW information only" in msgs[-1]["content"]
 
 
 def test_answers_are_stored_after_their_question_even_when_requests_overlap(client):
@@ -475,3 +476,126 @@ def test_warm_up_skips_the_model_unless_configured(client, monkeypatch):
     client.app_cfg.update(warm_model_on_start=True)
     services.warm_up()
     assert called == [1]
+
+
+# --- repeated-answer bug + off-topic guard (2026-12-06, feat/app-offtopic-guard) ---
+
+BUG_MSG = "what if  i want to understand the whole sdlc process give me a pdf"
+
+
+def test_a_new_question_is_answered_without_the_previous_turns(client, monkeypatch):
+    """The bug of 2026-12-06: the Flask answer was in the prompt of the SDLC question and was repeated."""
+    llm = _RecLLM()
+    monkeypatch.setattr(services, "llm", lambda: llm)
+    body = {"use_code": False, "propose_updates": False, "navigate": False}
+    first = client.post("/chat", json={"question": "How does auth work?", **body}).json()
+    cid = first["conversation_id"]
+    nxt = client.post("/chat", json={"question": BUG_MSG, "conversation_id": cid, **body}).json()
+    assert nxt["mode"] == "question" and "retrieval_query" not in nxt
+    msgs = llm.requests[-1].messages
+    assert [m["role"] for m in msgs] == ["user"]  # no earlier question / answer in the prompt
+    assert "How does auth work?" not in msgs[0]["content"]
+    assert "cannot create files" in msgs[0]["content"]  # the file part is declined, the knowledge part answered
+    assert "no_files" in [n["kind"] for n in nxt["notices"]]
+    stored = client.get(f"/conversations/{cid}").json()["messages"]
+    assert [m["meta"]["mode"] for m in stored if m["role"] == "assistant"] == ["question", "question"]
+
+
+def _guard(client, monkeypatch, okf, code):
+    """Scope guard on with the live thresholds; retrieval scores scripted (no Qdrant)."""
+    client.app_cfg.update(scope_guard=True, scope_okf_min_score=0.64, scope_code_min_score=0.65)
+    monkeypatch.setattr(client.recorder, "search",
+                        lambda q, bundle=None, limit=8: [{"concept_id": "apis/auth", "score": okf}])
+    calls = []
+
+    def code_evidence(q, k):
+        calls.append((q, k))
+        return [{"chunk_id": "r:f.py:1", "repository": "r", "source_path": "f.py", "score": code, "content": "x"}]
+    monkeypatch.setattr(services, "code_evidence", code_evidence)
+    return calls
+
+
+class _Boom:
+    def is_available(self):
+        raise AssertionError("out of scope must not touch the LLM")
+
+
+def test_out_of_scope_question_gets_the_fixed_reply_without_a_model_call(client, monkeypatch):
+    _guard(client, monkeypatch, okf=0.57, code=0.44)  # MEASURED for "how to make gajar ka halwa"
+    monkeypatch.setattr(services, "llm", lambda: _Boom())
+    with client.stream("POST", "/chat/stream", json={"question": "how to make gajar ka halwa"}) as r:
+        ev = _events("".join(r.iter_text()))
+    assert [e for e, _ in ev] == ["conversation", "delta", "answer"]
+    assert ev[0][1]["mode"] == "out_of_scope"
+    ans = ev[-1][1]
+    assert ans["mode"] == "out_of_scope" and ans["answer"].startswith("I can only answer questions about the indexed code")
+    assert ans["input_tokens"] == 0 and ans["output_tokens"] == 0 and ans["model_id"] is None
+    rel = ans["relevance"]
+    assert not rel["in_scope"] and rel["okf_top_score"] == 0.57 and rel["code_top_score"] == 0.44
+    assert rel["forced"] is False and ans["notices"] == []
+    assert client.post("/chat", json={"question": "how to make gajar ka halwa"}).json()["mode"] == "out_of_scope"
+
+
+def test_ask_anyway_forces_the_model_and_records_the_scores(client, monkeypatch):
+    _guard(client, monkeypatch, okf=0.57, code=0.44)
+    monkeypatch.setattr(services, "llm", lambda: _NavLLM([]))
+    r = client.post("/chat", json={"question": "how to make gajar ka halwa", "force": True, "navigate": False,
+                                   "propose_updates": False}).json()
+    assert r["mode"] == "question" and r["relevance"]["forced"] is True and not r["relevance"]["in_scope"]
+    assert r["model_id"] is not None
+
+
+def test_in_scope_question_reuses_the_code_search_of_the_check(client, monkeypatch):
+    calls = _guard(client, monkeypatch, okf=0.79, code=0.87)
+    monkeypatch.setattr(services, "llm", lambda: _NavLLM([]))
+    r = client.post("/chat", json={"question": "How does auth work?", "navigate": False,
+                                   "propose_updates": False}).json()
+    assert r["mode"] == "question" and r["relevance"]["in_scope"]
+    assert calls == [("How does auth work?", 4)]  # one code search, not two
+    assert [c["source_path"] for c in r["code_evidence"]] == ["f.py"]
+    assert r["citations"] == ["okf:apis/auth"] and r["notices"] == []
+
+
+def test_continue_after_an_out_of_scope_question_follows_the_last_real_question(client, monkeypatch):
+    llm = _RecLLM()
+    monkeypatch.setattr(services, "llm", lambda: llm)
+    body = {"use_code": False, "propose_updates": False, "navigate": False}
+    cid = client.post("/chat", json={"question": "How does auth work?", **body}).json()["conversation_id"]
+    _guard(client, monkeypatch, okf=0.57, code=0.44)
+    oos = client.post("/chat", json={"question": "how to make gajar ka halwa", "conversation_id": cid, **body}).json()
+    assert oos["mode"] == "out_of_scope"
+    _guard(client, monkeypatch, okf=0.79, code=0.87)
+    nxt = client.post("/chat", json={"question": "continue", "conversation_id": cid, **body}).json()
+    assert nxt["mode"] == "followup" and nxt["followup_of"] == "How does auth work?"
+    assert "halwa" not in " ".join(m["content"] for m in llm.requests[-1].messages)
+
+
+def test_answer_without_valid_citations_carries_the_no_sources_notice(client, monkeypatch):
+    class _NoCite(_NavLLM):
+        def generate(self, request):
+            resp = super().generate(request)
+            resp.text = "Auth handles login."
+            return resp
+    monkeypatch.setattr(services, "llm", lambda: _NoCite([]))
+    r = client.post("/chat", json={"question": "How does auth work?", "use_code": False, "navigate": False,
+                                   "propose_updates": False}).json()
+    assert r["citations"] == [] and [n["kind"] for n in r["notices"]] == ["no_sources"]
+    assert "general knowledge" in r["notices"][0]["text"]
+
+
+def test_continue_gets_code_evidence_the_previous_answer_did_not_have(client, monkeypatch):
+    """2026-12-06 manual check: "continue" got the same 4 chunks and repeated the answer word for word."""
+    llm = _RecLLM()
+    monkeypatch.setattr(services, "llm", lambda: llm)
+    chunks = [{"chunk_id": f"r:f{i}.py:{i}", "repository": "r", "source_path": f"f{i}.py", "score": 0.9 - i / 100,
+               "content": f"c{i}"} for i in range(10)]
+    asked = []
+    monkeypatch.setattr(services, "code_evidence", lambda q, k: asked.append(k) or chunks[:k])
+    body = {"propose_updates": False, "navigate": False, "code_k": 4}
+    first = client.post("/chat", json={"question": "How does auth work?", **body}).json()
+    assert [c["source_path"] for c in first["code_evidence"]] == ["f0.py", "f1.py", "f2.py", "f3.py"]
+    nxt = client.post("/chat", json={"question": "continue", "conversation_id": first["conversation_id"], **body}).json()
+    assert nxt["mode"] == "followup" and asked == [4, 8]
+    assert [c["source_path"] for c in nxt["code_evidence"]] == ["f4.py", "f5.py", "f6.py", "f7.py"]
+    assert nxt["excluded_code_evidence"] == [f"r:f{i}.py:{i}" for i in range(4)]
+    assert "NEW information only" in llm.requests[-1].messages[-1]["content"]

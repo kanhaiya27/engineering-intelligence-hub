@@ -8,6 +8,72 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-06 — Repeated-answer bug + off-topic guard · branch `feat/app-offtopic-guard`
+
+**App path only.** No change to Systems A-E, experiments/, benchmark/, retrieval/, configs/retrieval.yaml, the
+research fields of configs/inference.yaml (only `app.chat` changed), the navigator's behaviour, knowledge/okf/agent.py,
+okf_bundles/eih_research or research data. No test-split task or benchmark question was used. Changes written by an
+AI coding agent, Claude Opus 5.5. Details and raw files: `docs/app_measurements/2026-12-06_offtopic_guard/`.
+
+**Bug: real cause** (stored conversation `84850c1a…`): "what if  i want to understand the whole sdlc process give
+me a pdf" was stored as mode **question** ("sdlc" is a topic word), so the follow-up guess was wrong. Its retrieval
+found nothing relevant (top code 0.50, Sphinx deploying.rst), and the router sent the previous Flask Q+A as history
+with **every** question, so the 7B copied that answer. Its `[code:1]`/`[code:2]` then pointed at the new, unrelated
+chunks and passed the citation check. The UI showed what the server stored (not a stale view).
+
+**Done**
+- New questions are answered **without** earlier turns. A follow-up is ≤ 6 words (`followup_max_words` 8 -> 6), or
+  starts with "continue / elaborate / expand / go on / keep going / carry on / tell me more" at any length.
+  A follow-up gets the previous question and answer **quoted** in its prompt ("already shown; do NOT repeat"),
+  not as turns, plus code evidence the previous answer did not have.
+  `previous_question` skips out-of-scope turns ("continue" after "gajar ka halwa" follows the Flask question).
+- **Scope guard** (`app.chat.scope_guard`, `scope_okf_min_score` 0.64, `scope_code_min_score` 0.65): before
+  any model call, in scope = top OKF seed score ≥ 0.64 or top code score ≥ 0.65. Otherwise there is no model
+  call and a fixed reply ("I can only answer questions about the indexed code … Try: …"), mode `out_of_scope`.
+  `force: true` skips the check. The code search of the check is reused by the answer. Thresholds come from 10
+  hand-written questions only (on-topic OKF 0.719–0.821 vs off-topic 0.449–0.569; code 0.825–0.888 for the 4
+  library questions vs ≤ 0.475); `scripts/app_scope_probe.py`. Defaults in code keep the guard off.
+- `notices` on every answer: `no_files` (asked for a PDF / file / email: "EIH only answers here in the chat: it
+  can't create files … or send email"; the model is told to answer only the knowledge part); `no_sources` (no valid
+  citation: "No source found in the indexed code; this may be from the model's general knowledge."); `repeated`
+  (a follow-up ≥ 0.8 similar to the previous answer).
+- Web: notices under the answer, an **Ask anyway** button on out-of-scope replies (resends with `force: true`), and
+  the Trace shows `mode: question / follow-up / smalltalk / out_of_scope` and the scope-check scores.
+- `scripts/app_chat_offtopic_check.py`: the 5-message check in one conversation (20 s gap, one NVML temperature read
+  per message, pause above 85 °C).
+
+**Measured (MEASURED, laptop-a, API copy on 8010, 7B `dae161e27b0e…`, GPU 49–52 °C; final run `run4_FINAL.json`)**
+
+| message | mode | time to answer | notes |
+|---|---|---|---|
+| How does Flask dispatch a request to a view function? | question | 5.88 s (first text 3.68 s) | code:1, code:2 |
+| what if  i want to understand the whole sdlc process give me a pdf | out_of_scope | 0.72 s | 0 tokens; OKF 0.631 / code 0.501; notice no_files |
+| how to make gajar ka halwa | out_of_scope | 0.28 s | 0 tokens; OKF 0.589 / code 0.456 |
+| continue | followup (of the Flask question) | 4.29 s (first text 1.94 s) | notice **repeated** (similarity 0.844) |
+| hi | smalltalk | 0.04 s | |
+
+- **Not fully fixed: "continue" still mostly repeats** on this 7B. Old shape (previous answer as a turn):
+  identical (1.000, runs 1–2, even with new chunks). Quoted shape: 0.178 in one direct call, but 0.844 through the
+  API (runs 3–4): the navigator brief still holds the `flask/views.py` concept. Now flagged with the `repeated`
+  notice instead of being shown as new.
+- The bug message itself is now out of scope (OKF 0.631, just under 0.64). It is not an EIH topic in the index, and
+  "Ask anyway" is offered.
+
+**Tests**
+- `.venv311\Scripts\python.exe -m pytest tests\test_api tests\test_knowledge`: **290 passed**, 0 failed (128.54 s).
+  New: 11 gate test functions, 2 parametrized (incl. the exact bug message, the file-request regex both ways, thresholds, notices, repeat
+  detection), 7 API tests (no history for a new question, out of scope without a model call, Ask anyway, one code
+  search, continue after out-of-scope, no_sources, new chunks for continue).
+- web: `npm test` **38 passed** (2 new: Ask anyway resends `force: true`, the mode in the Trace, notices), `npx tsc -b`
+  clean, `npm run lint` 0 errors (the 3 old warnings). Note: vitest fails to start when run from a lowercase `c:\`
+  path in Git Bash; run it from `C:\…`.
+
+**Next**: make follow-ups add new content reliably (e.g. let a follow-up's navigator skip the concepts the previous
+answer used); decide whether to lower `scope_okf_min_score` for broad SDLC questions (needs more hand-written
+questions, not the benchmark). **Blocked**: nothing.
+
+---
+
 ## 2026-12-06 — App chat speed + Trace close button · branch `feat/app-chat-speed`
 
 **App path only.** No change to Systems A-E, experiments/, benchmark/, retrieval/, configs/retrieval.yaml, the

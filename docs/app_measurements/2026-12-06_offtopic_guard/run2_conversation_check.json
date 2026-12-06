@@ -1,0 +1,219 @@
+{
+  "base": "http://127.0.0.1:8010",
+  "conversation_id": "53a8a545bbec4d108ccc4b71b61ec898",
+  "gap_s": 20.0,
+  "rows": [
+    {
+      "message": "How does Flask dispatch a request to a view function?",
+      "force": false,
+      "gpu_temp_c_before": 50,
+      "mode": "question",
+      "seconds_to_answer": 5.928,
+      "seconds_to_first_delta": 3.732,
+      "server_latency_ms": 4713.1,
+      "input_tokens": 3370,
+      "output_tokens": 81,
+      "model_id": "qwen2.5-coder:7b",
+      "citations": [
+        "code:1",
+        "code:2"
+      ],
+      "invalid_citations": [],
+      "notices": [],
+      "followup_of": null,
+      "relevance": {
+        "in_scope": true,
+        "decided": true,
+        "okf_top_score": 0.7873256,
+        "code_top_score": 0.867,
+        "okf_min_score": 0.64,
+        "code_min_score": 0.65,
+        "forced": false,
+        "ms": 1095.0
+      },
+      "code_evidence": [
+        "src/flask/views.py",
+        "docs/tutorial/views.rst",
+        "tests/test_async.py",
+        "tests/test_basic.py"
+      ],
+      "answer_head": "Flask uses URL patterns to match incoming requests to the appropriate view function [code:2]. When a request is received, Flask invokes the `dispatch_request` method of the corresponding view class [code:1]. This method is responsible for handling the request and returning a response [code:1]. If th",
+      "error": null,
+      "conversation_id": "53a8a545bbec4d108ccc4b71b61ec898"
+    },
+    {
+      "message": "what if  i want to understand the whole sdlc process give me a pdf",
+      "force": false,
+      "gpu_temp_c_before": 50,
+      "mode": "out_of_scope",
+      "seconds_to_answer": 0.748,
+      "seconds_to_first_delta": 0.747,
+      "server_latency_ms": 722.6,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "model_id": null,
+      "citations": [],
+      "invalid_citations": [],
+      "notices": [
+        "no_files"
+      ],
+      "followup_of": null,
+      "relevance": {
+        "in_scope": false,
+        "decided": true,
+        "okf_top_score": 0.6314981,
+        "code_top_score": 0.5013,
+        "okf_min_score": 0.64,
+        "code_min_score": 0.65,
+        "forced": false,
+        "ms": 711.6
+      },
+      "code_evidence": [],
+      "answer_head": "I can only answer questions about the indexed code (Flask, FastAPI, Requests, pytest, Pylint, Sphinx) and the EIH project. Try: \u201cHow does Flask dispatch a request to a view function?\u201d / \u201cHow are pytest fixtures discovered from conftest.py?\u201d / \u201cHow does EIH decide when to escalate retrieval?\u201d",
+      "error": null,
+      "conversation_id": "53a8a545bbec4d108ccc4b71b61ec898"
+    },
+    {
+      "message": "how to make gajar ka halwa",
+      "force": false,
+      "gpu_temp_c_before": 49,
+      "mode": "out_of_scope",
+      "seconds_to_answer": 0.256,
+      "seconds_to_first_delta": 0.256,
+      "server_latency_ms": 244.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "model_id": null,
+      "citations": [],
+      "invalid_citations": [],
+      "notices": [],
+      "followup_of": null,
+      "relevance": {
+        "in_scope": false,
+        "decided": true,
+        "okf_top_score": 0.5892925,
+        "code_top_score": 0.4564,
+        "okf_min_score": 0.64,
+        "code_min_score": 0.65,
+        "forced": false,
+        "ms": 235.3
+      },
+      "code_evidence": [],
+      "answer_head": "I can only answer questions about the indexed code (Flask, FastAPI, Requests, pytest, Pylint, Sphinx) and the EIH project. Try: \u201cHow does Flask dispatch a request to a view function?\u201d / \u201cHow are pytest fixtures discovered from conftest.py?\u201d / \u201cHow does EIH decide when to escalate retrieval?\u201d",
+      "error": null,
+      "conversation_id": "53a8a545bbec4d108ccc4b71b61ec898"
+    },
+    {
+      "message": "continue",
+      "force": false,
+      "gpu_temp_c_before": 49,
+      "mode": "followup",
+      "seconds_to_answer": 5.117,
+      "seconds_to_first_delta": 2.882,
+      "server_latency_ms": 4752.8,
+      "input_tokens": 4437,
+      "output_tokens": 81,
+      "model_id": "qwen2.5-coder:7b",
+      "citations": [
+        "code:1",
+        "code:2"
+      ],
+      "invalid_citations": [],
+      "notices": [],
+      "followup_of": "How does Flask dispatch a request to a view function?",
+      "relevance": {
+        "in_scope": true,
+        "decided": true,
+        "okf_top_score": 0.7739674,
+        "code_top_score": 0.5598,
+        "okf_min_score": 0.64,
+        "code_min_score": 0.65,
+        "forced": false,
+        "ms": 305.4
+      },
+      "code_evidence": [
+        "docs/async-await.rst",
+        "docs/lifecycle.rst",
+        "docs/reqcontext.rst",
+        "src/flask/helpers.py"
+      ],
+      "answer_head": "Flask uses URL patterns to match incoming requests to the appropriate view function [code:2]. When a request is received, Flask invokes the `dispatch_request` method of the corresponding view class [code:1]. This method is responsible for handling the request and returning a response [code:1]. If th",
+      "error": null,
+      "conversation_id": "53a8a545bbec4d108ccc4b71b61ec898"
+    },
+    {
+      "message": "hi",
+      "force": false,
+      "gpu_temp_c_before": 49,
+      "mode": "smalltalk",
+      "seconds_to_answer": 0.03,
+      "seconds_to_first_delta": 0.029,
+      "server_latency_ms": 13.3,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "model_id": null,
+      "citations": [],
+      "invalid_citations": [],
+      "notices": [],
+      "followup_of": null,
+      "relevance": null,
+      "code_evidence": [],
+      "answer_head": "Hi! I'm the EIH assistant. I answer engineering questions from the EIH knowledge bundle and the indexed source code, with citations.\n\n**What I cover:** Flask, FastAPI, Requests, pytest, Pylint, Sphinx, and EIH itself.\n\n**Try asking:**\n- How does Flask dispatch a request to a view function?\n- How doe",
+      "error": null,
+      "conversation_id": "53a8a545bbec4d108ccc4b71b61ec898"
+    }
+  ],
+  "stored": [
+    {
+      "role": "user",
+      "content_head": "How does Flask dispatch a request to a view function?",
+      "mode": null
+    },
+    {
+      "role": "assistant",
+      "content_head": "Flask uses URL patterns to match incoming requests to the appropriate view function [code:2]. When a request is received",
+      "mode": "question"
+    },
+    {
+      "role": "user",
+      "content_head": "what if  i want to understand the whole sdlc process give me a pdf",
+      "mode": null
+    },
+    {
+      "role": "assistant",
+      "content_head": "I can only answer questions about the indexed code (Flask, FastAPI, Requests, pytest, Pylint, Sphinx) and the EIH projec",
+      "mode": "out_of_scope"
+    },
+    {
+      "role": "user",
+      "content_head": "how to make gajar ka halwa",
+      "mode": null
+    },
+    {
+      "role": "assistant",
+      "content_head": "I can only answer questions about the indexed code (Flask, FastAPI, Requests, pytest, Pylint, Sphinx) and the EIH projec",
+      "mode": "out_of_scope"
+    },
+    {
+      "role": "user",
+      "content_head": "continue",
+      "mode": null
+    },
+    {
+      "role": "assistant",
+      "content_head": "Flask uses URL patterns to match incoming requests to the appropriate view function [code:2]. When a request is received",
+      "mode": "followup"
+    },
+    {
+      "role": "user",
+      "content_head": "hi",
+      "mode": null
+    },
+    {
+      "role": "assistant",
+      "content_head": "Hi! I'm the EIH assistant. I answer engineering questions from the EIH knowledge bundle and the indexed source code, wit",
+      "mode": "smalltalk"
+    }
+  ],
+  "tier": "MEASURED (client wall clock; laptop-a)"
+}

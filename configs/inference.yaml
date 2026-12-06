@@ -44,9 +44,20 @@ keep_alive: 30m
 # ------------------------------------------------------------
 app:
   chat:
-    history_turns: 6          # previous messages sent with a follow-up (user + assistant)
+    history_turns: 6          # unused since 2026-12-06: a follow-up quotes the previous answer in its prompt
     smalltalk_max_words: 8    # longer messages are never treated as smalltalk
-    followup_max_words: 8     # longer messages are treated as new questions
+    followup_max_words: 6     # longer messages are new questions, unless they start with an explicit
+                              # continuation word ("continue ...", "elaborate ...", "expand ...", "go on ...")
+    # Scope guard: before any model call, a question whose retrieval found nothing relevant gets a fixed
+    # reply (mode out_of_scope, 0 tokens). In scope = top OKF seed score >= scope_okf_min_score OR top
+    # code score >= scope_code_min_score. Chosen 2026-12-06 from 10 hand-written questions only (no
+    # benchmark/test task): 5 on-topic (Flask/FastAPI/Requests/pytest/EIH) OKF 0.719-0.821, code
+    # 0.499-0.888; 5 off-topic (recipe, cricket, weather, poem, weight loss) OKF 0.449-0.569, code
+    # 0.397-0.475. Thresholds = midpoints of the gaps (OKF 0.569..0.719; code 0.475..0.825, the four
+    # library questions; the EIH one passes on OKF). docs/app_measurements/2026-12-06_offtopic_guard/
+    scope_guard: true
+    scope_okf_min_score: 0.64
+    scope_code_min_score: 0.65
     # Chat request defaults; a value the client sends still wins. Missing key = the old behaviour.
     chat_model: qwen2.5-coder:7b
     navigate: true

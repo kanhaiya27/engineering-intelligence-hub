@@ -147,7 +147,7 @@ export default function ChatPage() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
   }, [advanced])
 
-  async function send(q: string) {
+  async function send(q: string, force = false) {
     if (!q || busyRef.current) return
     busyRef.current = true
     setBusy(true)
@@ -171,7 +171,7 @@ export default function ChatPage() {
     let firstText: number | undefined
     try {
       await streamChat(
-        { question: q, conversation_id: conversationId ?? null, use_code: useCode,
+        { question: q, conversation_id: conversationId ?? null, use_code: useCode, ...(force ? { force: true } : {}),
           ...(propose === null ? {} : { propose_updates: propose }) },
         (ev) => {
           if (ev.event === 'conversation') {
@@ -319,6 +319,18 @@ export default function ChatPage() {
                   </div>
                 )}
                 {t.meta?.insufficient_evidence && <div className="badge status-deprecated">Insufficient evidence</div>}
+                {!t.pending && t.meta?.notices?.map((n) => (
+                  <p key={n.kind} className={`answer-notice notice-${n.kind}`} role="note">{n.text}</p>
+                ))}
+                {!t.pending && t.meta?.mode === 'out_of_scope' && (t.meta.question ?? t.question) && (
+                  <div className="row ask-anyway">
+                    <button type="button" className="small" disabled={busy}
+                            onClick={(e) => { e.stopPropagation(); void send((t.meta?.question ?? t.question)!, true) }}>
+                      Ask anyway
+                    </button>
+                    <span className="fine">answers from the model even though nothing relevant was found</span>
+                  </div>
+                )}
                 {t.error && <ChatErrorBox err={t.error} onRetry={t.question && !busy ? () => retry(t) : undefined} />}
                 {t.stopped && (
                   <div className="stopped" role="status">Stopped <span className="fine">· the server may still finish this answer; it appears after a reload.</span></div>
