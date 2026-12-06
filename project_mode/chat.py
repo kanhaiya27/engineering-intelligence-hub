@@ -56,6 +56,9 @@ _PRONOUN_NAMES = {"this", "it", "that", "this function", "that function", "this 
 _NAME_NOISE = re.compile(r"^(?:the|a|an|our|my|this|that)\s+|\s+(?:function|method|class|helper|module|variable|"
                          r"constant|func|fn|def|symbol)$|\(\)$|[`'\"]", re.I)
 _CODE_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
+_FILE_EXTENSIONS = {"c", "cc", "cpp", "css", "go", "h", "hpp", "html", "java", "js", "jsx", "md", "py",
+                    "pyi", "rs", "rst", "sql", "toml", "ts", "tsx", "txt", "xml", "yaml", "yml"}
+_FILE_TOKEN_RX = re.compile(r"`([^`\n]+)`")
 
 
 @dataclass
@@ -216,14 +219,38 @@ def question_symbols(db, text: str, limit: int = 4) -> List[Dict[str, Any]]:
     return found[:limit]
 
 
+def _path_stem(path: str) -> Tuple[str, Set[str]]:
+    raw = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    split = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", raw).lower()
+    stem = split.replace("_", " ").replace("-", " ").strip()
+    return stem.replace(" ", ""), set(re.findall(r"[a-z0-9]+", stem))
+
+
+def explicit_question_paths(db, text: str) -> List[str]:
+    """Files whose compound name is explicitly spelled out in the question."""
+    words = {w.lower() for w in re.findall(r"[A-Za-z_][\w-]{2,}", text)}
+    out = []
+    for row in db.all_rows("files"):
+        stem, parts = _path_stem(row["path"])
+        if len(parts) > 1 and parts <= words:
+            out.append(row["path"])
+    return sorted(out)
+
+
 def question_paths(db, text: str) -> List[str]:
     words = {w.lower() for w in re.findall(r"[A-Za-z_][\w-]{2,}", text)}
     out = []
-    for f in db.all_rows("files"):
-        stem = f["path"].rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
-        if stem in words and stem not in ("init", "__init__", "index", "main", "test", "utils", "util"):
-            out.append(f["path"])
-    return out[:4]
+    for row in db.all_rows("files"):
+        stem, stem_words = _path_stem(row["path"])
+        compound = len(stem_words) > 1 and stem_words <= words
+        partial_compound = len(stem_words) > 2 and len(stem_words & words) >= 2
+        exact = stem in words
+        indexing_related = bool(words & {"index", "indexing", "scan", "scanner"}) and stem in ("scanner", "indexer")
+        if (compound or partial_compound or exact or indexing_related) and stem not in (
+                "init", "__init__", "index", "main", "test", "utils", "util"):
+            rank = 0 if compound else 1 if partial_compound else 2
+            out.append((rank, -len(stem_words & words), -len(stem_words), row["path"]))
+    return [path for _, _, _, path in sorted(out)[:4]]
 
 
 def retrieve(pid: str, db, vectors, embedder, query: str, k: int = 8, exclude: Optional[Set[Tuple[str, int]]] = None,
@@ -244,9 +271,16 @@ def retrieve(pid: str, db, vectors, embedder, query: str, k: int = 8, exclude: O
         for ch in vectors.chunks_at(pid, d["path"], d["start_line"], limit=1):
             boosted.append({**ch, "score": None, "why": f"defines {d['qualname']}"})
         r.callers[d["qualname"]] = [x for x in db.references(d["name"], kinds=("call", "use"), limit=12)]
-    if r.matched_paths:
-        for h in vectors.search(pid, qv, limit=3, paths=r.matched_paths):
-            boosted.append({**h, "why": f"file named in the question ({h['path']})"})
+    query_terms = set(re.findall(r"[a-z]+", query.lower()))
+    for path in r.matched_paths:
+        stem, _ = _path_stem(path)
+        indexing_file = stem in ("scanner", "indexer") and any(
+            word in query_terms for word in ("index", "indexing", "scan", "scanner")
+        )
+        matches = (vectors.chunks_at(pid, path, limit=2) if indexing_file
+                   else vectors.search(pid, qv, limit=2, paths=[path]))
+        for h in matches:
+            boosted.append({**h, "why": f"file named in the question ({path})"})
     merged: List[Dict[str, Any]] = []
     seen: Set[Tuple[str, int]] = set()
     used = 0
@@ -273,22 +307,30 @@ def retrieve(pid: str, db, vectors, embedder, query: str, k: int = 8, exclude: O
 def system_prompt(project_name: str) -> str:
     return (f'You are EIH, a local code copilot for the software project "{project_name}". You answer questions about '
             "THIS project's code using ONLY the CONTEXT blocks. Every sentence that states a fact about the code must end "
-            "with its source tag copied from a block header, e.g. [code:2]. Write file paths and function names exactly as "
-            "they appear in the CONTEXT. If the CONTEXT does not show the answer, write exactly: INSUFFICIENT EVIDENCE, "
-            "then say which file or function the user should open or share. Never invent files, functions or line numbers.")
+            "with its source tag copied from a block header, e.g. [code:2]. Write function names exactly as they appear "
+            "in the CONTEXT. Cite only a block that directly supports the sentence. If the CONTEXT does not "
+            "show the answer, write exactly: INSUFFICIENT EVIDENCE, then say which file or function the user should open "
+            "or share. Never infer implementation details or invent files, functions or line numbers. Use only a single "
+            "numeric tag such as [code:2], never a line range in a citation. This is Project mode: do not substitute the "
+            "separate global /chat route for this project's /projects/{id}/chat route. Do not write raw file paths in "
+            "explanatory prose; the interface renders code citations as clickable file:line chips. For a change request, "
+            "use exact indexed file paths only in the requested file lists and cite evidence from each listed file. "
+            "When explaining a flow across files, cite the context block for each file that supports the step.")
 
 
 EXPLAIN_FORMAT = ("ANSWER FORMAT (required): start with a one-sentence summary. Then explain the flow step by step "
                   "(which function calls which, in which file), in short sentences or a numbered list. End EVERY sentence "
-                  "that states a fact with its tag, e.g. \"`login()` loads the user with `get_user()` [code:1].\" Keep it under "
-                  "250 words.")
+                  "that states a fact with a tag from the block that proves it, e.g. "
+                  "\"`login()` loads the user with `get_user()` [code:1].\" Do not add uncited claims. Keep it under 250 words.")
 CHANGE_FORMAT = ("ANSWER FORMAT (required), in Markdown:\n"
-                 "1. One sentence: the approach.\n"
+                 "1. One sentence: the approach, with a supporting citation [code:1].\n"
                  "2. **Files to change** - a bulleted list. Each item: `path` - the function or class - what to change and "
-                 "why, ending with its tag [code:N].\n"
-                 "3. **New files** (only if needed) - path and purpose.\n"
-                 "4. **Tests** - which test file to add or update.\n"
-                 "Only name existing files that appear in the CONTEXT or the MODULE MAP. Do not write the full code.")
+                 "why, ending with a numeric tag from evidence in that same file, such as [code:1]. Only list files present "
+                 "in CONTEXT or the MODULE MAP; if there is no evidence for a file, say INSUFFICIENT EVIDENCE instead of guessing.\n"
+                 "3. **Tests** - which existing test file to add or update, with a matching citation.\n"
+                 "Do not propose new file paths; if the context does not show enough structure, say what is missing.\n"
+                 "Only name existing files that appear in the CONTEXT or the MODULE MAP. Cite each file's evidence. "
+                 "Do not write the full code.")
 
 
 def context_text(chunks: List[Dict[str, Any]], symbols: List[Dict[str, Any]], callers: Dict[str, List[Dict[str, Any]]],
@@ -333,6 +375,83 @@ def check_citations(text: str, n_evidence: int) -> Tuple[List[str], List[str]]:
         ok = ref.isdigit() and 1 <= int(ref) <= n_evidence
         (cited if ok else invalid).append(f"{kind}:{ref}")
     return sorted(set(cited), key=lambda s: int(s.split(":")[1]) if s.split(":")[1].isdigit() else 0), sorted(set(invalid))
+
+
+def citation_issue(text: str, cited: List[str], invalid: List[str], evidence: List[Dict[str, Any]],
+                   intent: str, indexed_paths: Set[str], required_paths: Optional[Set[str]] = None) -> Optional[str]:
+    """Reject answer drafts whose citations or change-file references cannot be verified locally."""
+    if invalid:
+        return "draft contains an invalid code citation"
+    if text.startswith(INSUFFICIENT) and not cited:
+        return None
+    if not cited:
+        return "draft contains no valid code citation"
+    evidence_by_number = {int(item["n"]): item.get("source_path") for item in evidence if item.get("n") is not None}
+    for line in text.splitlines():
+        line_refs = re.findall(r"\[code:(\d+)\]", line)
+        if not line_refs:
+            continue
+        cited_sources = {evidence_by_number.get(int(ref)) for ref in line_refs}
+        mentioned_paths = {path for path in indexed_paths if path in line}
+        if mentioned_paths and not mentioned_paths.issubset(cited_sources):
+            return "draft cites a different file than the one named in the claim"
+    if required_paths and not any(evidence_by_number.get(int(ref.split(":")[1])) in required_paths for ref in cited):
+        return "draft does not cite a file explicitly named in the question"
+    if intent != "change":
+        return None
+
+    section = re.search(
+        r"\*\*Files to change\*\*\s*:?\s*(.*?)(?=\n\s*(?:\d+\.\s*)?\*\*(?:New files|Tests)\*\*|\Z)",
+        text, re.I | re.S)
+    if not section:
+        return "change answer has no Files to change section"
+
+    checked = 0
+    for line in section.group(1).splitlines():
+        if not line.lstrip().startswith("-"):
+            continue
+        paths = []
+        for token in _FILE_TOKEN_RX.findall(line):
+            candidate = token.strip().replace("\\", "/").strip(".,:;")
+            suffix = candidate.rsplit(".", 1)[-1].lower() if "." in candidate else ""
+            if suffix in _FILE_EXTENSIONS:
+                paths.append(candidate)
+        if not paths:
+            continue
+        refs = {int(ref) for ref in re.findall(r"\[code:(\d+)\]", line)}
+        for path in paths:
+            checked += 1
+            if path not in indexed_paths:
+                return f"change answer names a file that is not indexed: {path}"
+            if not any(evidence_by_number.get(ref) == path for ref in refs):
+                return f"change answer does not cite retrieved evidence from {path}"
+    if not checked:
+        return "change answer does not name a cited existing file"
+
+    new_section = re.search(
+        r"\*\*New files\*\*\s*:?\s*(.*?)(?=\n\s*(?:\d+\.\s*)?\*\*Tests\*\*|\Z)",
+        text, re.I | re.S)
+    if new_section:
+        for token in _FILE_TOKEN_RX.findall(new_section.group(1)):
+            candidate = token.strip().replace("\\", "/").strip(".,:;")
+            suffix = candidate.rsplit(".", 1)[-1].lower() if "." in candidate else ""
+            if suffix in _FILE_EXTENSIONS and candidate not in indexed_paths:
+                return f"change answer proposes a new file without indexed evidence: {candidate}"
+
+    tests_section = re.search(r"\*\*Tests\*\*\s*:?\s*(.*)\Z", text, re.I | re.S)
+    if tests_section:
+        for line in tests_section.group(1).splitlines():
+            refs = {int(ref) for ref in re.findall(r"\[code:(\d+)\]", line)}
+            for token in _FILE_TOKEN_RX.findall(line):
+                candidate = token.strip().replace("\\", "/").strip(".,:;")
+                suffix = candidate.rsplit(".", 1)[-1].lower() if "." in candidate else ""
+                if suffix not in _FILE_EXTENSIONS:
+                    continue
+                if candidate not in indexed_paths:
+                    return f"change answer names a test file that is not indexed: {candidate}"
+                if not any(evidence_by_number.get(ref) == candidate for ref in refs):
+                    return f"change answer does not cite retrieved test evidence from {candidate}"
+    return None
 
 
 def evidence_list(chunks: List[Dict[str, Any]], project_name: str) -> List[Dict[str, Any]]:

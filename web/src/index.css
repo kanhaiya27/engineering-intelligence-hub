@@ -249,3 +249,55 @@ ul.plain li.active, .conv-list li.active { background: var(--sel); }
 @media (min-width: 801px) {
   .chat-layout .history-backdrop { display: none; }
 }
+
+.projects-page .page-heading, .project-map-page .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+.projects-page .page-heading h1, .project-map-page .page-heading h1 { margin: 0 0 4px; }
+.project-open { margin-bottom: 22px; }
+.project-open h2, .project-list-section h2 { margin-top: 0; }
+.project-path-field { flex: 1; min-width: min(100%, 360px); margin: 0; }
+.project-path-field input { width: 100%; margin-top: 4px; }
+.project-index-progress { margin: 12px 0; }
+.project-index-progress progress { display: block; width: 100%; height: 8px; }
+.project-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.project-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; min-width: 0; }
+.project-card h3 { margin: 0 0 4px; }
+.project-card-head { justify-content: space-between; align-items: flex-start; }
+.project-card-head > div { min-width: 0; }
+.project-counts { margin: 12px 0; }
+.project-map-summary { margin: 8px 0 14px; color: var(--muted); }
+.project-map-layout { display: grid; grid-template-columns: minmax(210px, 280px) minmax(0, 1fr); gap: 16px; }
+.project-module-list { display: flex; flex-direction: column; gap: 4px; max-height: 72vh; overflow: auto; padding: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+.project-module-list button { display: flex; justify-content: space-between; gap: 8px; text-align: left; }
+.project-module-list button.active { background: var(--sel); color: var(--accent); }
+.project-module-detail { min-width: 0; padding: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+.project-module-detail h2 { margin-top: 0; }
+.project-dependencies { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 12px 0; }
+.project-dependencies h3, .project-module-detail h3 { margin-bottom: 6px; }
+.project-dependencies button { margin: 0 5px 5px 0; }
+.project-map-files { list-style: none; margin: 0 0 16px; padding: 0; }
+.project-map-files li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.project-map-files code { overflow-wrap: anywhere; }
+.project-map-files .fine { text-align: right; white-space: nowrap; }
+.project-chat-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 100%; position: relative; }
+.project-chat-history { background: var(--panel); border-right: 1px solid var(--border); padding: 12px; overflow: auto; }
+.project-chat-history .project-back-link { display: block; margin: 0 0 12px; text-decoration: none; }
+.project-chat-history h4 { margin: 14px 0 6px; }
+.project-chat-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.project-chat-indexing { padding: 6px 12px; color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--panel)); }
+.project-snippet { max-height: 35vh; overflow: auto; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--panel); }
+.project-snippet .row { margin-top: 0; }
+.project-snippet table { width: 100%; }
+.project-snippet td.src { white-space: pre-wrap; overflow-wrap: anywhere; }
+.project-history-backdrop { display: none; }
+
+@media (max-width: 800px) {
+  .project-map-layout { grid-template-columns: 1fr; }
+  .project-module-list { max-height: 30vh; }
+  .project-map-files li { flex-direction: column; }
+  .project-map-files .fine { text-align: left; white-space: normal; }
+  .project-chat-layout { grid-template-columns: minmax(0, 1fr); }
+  .project-chat-history { position: fixed; top: 0; left: 0; bottom: 0; width: min(300px, 86vw); z-index: 40; transform: translateX(-100%); transition: transform 0.15s; visibility: hidden; }
+  .project-chat-layout.history-open .project-chat-history { transform: none; visibility: visible; box-shadow: 8px 0 24px rgb(0 0 0 / 18%); }
+  .project-chat-layout.history-open .project-history-backdrop { display: block; position: fixed; inset: 0; background: rgb(0 0 0 / 28%); z-index: 30; }
+  .project-chat-layout .menu-button { display: inline-block; }
+}

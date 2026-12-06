@@ -41,6 +41,7 @@ class FakeLLM:
 def ready(manager, project_dir, monkeypatch):
     rec = manager.open(str(project_dir), index=False)
     manager.reindex(rec["id"], wait=True)
+    manager.cfg["scope_min_score"] = None  # The hash embedder is not calibrated for semantic scope scores.
     monkeypatch.setattr(services, "_project_manager", manager)
     llm = FakeLLM()
     monkeypatch.setattr(services, "_llm", llm)
@@ -176,6 +177,20 @@ def test_change_question_gets_the_module_map(ready):
     assert r["intent"] == "change" and r["citations"] == ["code:1"]
     prompt = llm.requests[-1].messages[-1]["content"]
     assert "MODULE MAP" in prompt and "Files to change" in prompt
+
+
+def test_unverifiable_project_chat_drafts_are_withheld(ready):
+    c, pid, llm = ready["client"], ready["pid"], ready["llm"]
+    llm.reply = "**Files to change**\n- `app/missing.py` - add the reset flow [code:1]"
+    r = c.post(f"/projects/{pid}/chat", json={"question": "What would I need to change to add password reset?"}).json()
+    assert r["insufficient_evidence"] and r["citations"] == []
+    assert r["citation_validation"]["accepted"] is False
+    assert "not indexed" in r["citation_validation"]["reason"]
+    assert any(n["kind"] == "citation_validation" for n in r["notices"])
+
+    llm.reply = "Use the login handler [code:99]."
+    r = c.post(f"/projects/{pid}/chat", json={"question": "How does login work?"}).json()
+    assert r["insufficient_evidence"] and r["invalid_citations"] == ["code:99"]
 
 
 def test_smalltalk_and_about_are_model_written_with_fallback(ready, monkeypatch):

@@ -8,6 +8,49 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-07 — Project mode, Phase 2: project pages and chat · branch `feat/project-mode-chat`
+
+**Status: implementation is present; Phase 2 is not complete.** The ten-question local-model review still found one
+unsupported answer and several fail-closed fallbacks. Per instruction, no further tuning was done after this review.
+
+**Changed**
+- Added the Projects list/open flow, project module map, reindex/delete controls, and project chat page with streaming,
+  conversation history, follow-ups, and clickable code citations. Added the Projects navigation link; the existing
+  `/chat` page was not changed.
+- Project chat uses project-local retrieval and symbol/reference lookup. Compound file-name matching and citation checks
+  fail closed when citations are invalid, mismatched to a named file, or unsupported for a proposed change. Scope
+  threshold remains `0.653`, tuned only against the supplied hand-written questions; it is not broadly calibrated.
+- Measurement script and latest real-model output: `scripts/project_chat_check.py` and
+  `docs/app_measurements/2026-12-07_project_chat/chat_check_final_v4.json`.
+
+**Tests (MEASURED)**
+- `pytest tests\test_project_mode`: **63 passed** in 10.37 s.
+- `python -m pytest -q`: **848 passed, 1 warning** in 254.91 s (the existing statsmodels warning).
+- Web: `npm test`: **41 passed**; `npx tsc -b`: passed.
+
+**Real-model review (MEASURED, laptop-a, `qwen2.5-coder:7b`; client elapsed; ten hand-written questions, not a benchmark)**
+
+| Project | Question | Elapsed | Result |
+|---|---|---:|---|
+| EIH | How does Project mode decide which files to index? | 65,855 ms | Citation checks passed mechanically, but the cited `project_mode/indexer.py` chunks did not support the file-selection rules in the answer. Unsupported; do not count as correct. |
+| EIH | How does the chat gate detect small talk? | 43,753 ms | Relevant citations to `apps/api/chat_gate.py` and the global chat caller; manually reviewed as supported. |
+| EIH | Where is `build_module_map` defined? | 127 ms | Exact symbol-index result and citation to `project_mode/modules.py:103`; correct. |
+| EIH | What would I need to change to add a new chat page? | 111,596 ms | Draft withheld; change validator rejected `ChatPage.tsx` as not indexed. |
+| EIH | How are project chat answers streamed to the browser? | 61,139 ms | Citation resolved to the project-chat streaming route; manually reviewed as supported. |
+| Fixture | How does login work? | 21,979 ms | Citations resolved to `app/auth.py` and `app/routes.py`; manually reviewed as supported. |
+| Fixture | How are passwords hashed? | 18,818 ms | Draft withheld because its named file did not match its citation source. |
+| Fixture | Where is `get_user` called? | 31 ms | Exact symbol-index definition, call sites, and import citations; correct. |
+| Fixture | What would I need to change to add password reset? | 14,454 ms | Draft withheld because its named file did not match its citation source. |
+| Fixture | How does registration work? | 14,511 ms | Citations resolved to `app/routes.py` and `app/auth.py`; manually reviewed as supported. |
+
+Citation file reads succeeded for the returned citations, but this alone does not establish semantic support; the
+unsupported EIH indexing answer is recorded above. The fallback cases remain unresolved.
+
+**Next / blocked**: stop here as requested. Phase 2 still needs user direction on the unsupported answer and fallback
+cases before it can be called complete. Do not start Phase 3.
+
+---
+
 ## 2026-12-06 — Project mode, Phase 1: open and index a project · branch `feat/project-mode-index`
 
 **App only (new product area "Project mode", WORK_PLAN C58).** No change to Systems A-E, experiments/, benchmark/,

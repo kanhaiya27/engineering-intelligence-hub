@@ -134,6 +134,11 @@ class _ProjectTurn:
             ans["notices"] = chat_gate.notices(ans, self.unsupported, chat_gate.previous_answer(self.full) if self.followup else None)
         else:
             ans["notices"] = chat_gate.notices({**ans, "mode": "smalltalk"}, self.unsupported)
+        if ans.get("citation_validation"):
+            ans["notices"].append({
+                "kind": "citation_validation",
+                "text": "The generated draft was withheld because its project citations could not be verified.",
+            })
         ans["measurements"] = _measurements(ans)
         ans["project_settings"] = {"model_id": self.model, "k": int(self.mgr.cfg.get("chat_k", 8)),
                                    "scope_min_score": self.mgr.cfg.get("scope_min_score")}
@@ -186,6 +191,16 @@ class _ProjectTurn:
         yield "checking", {}
         text = (done.get("text") or "").strip()
         cited, invalid = pchat.check_citations(text, len(evidence))
+        citation_validation = None
+        issue = pchat.citation_issue(
+            text, cited, invalid, evidence, kind, {row["path"] for row in self.db.all_rows("files")},
+            set(pchat.explicit_question_paths(self.db, rq or q)),
+        )
+        if issue:
+            citation_validation = {"accepted": False, "reason": issue}
+            text = (f"{pchat.INSUFFICIENT}: I couldn't verify this draft against the indexed project files. "
+                    "Ask about a specific function or file, or reindex the project.")
+            cited = []
         ans = self.base()
         focus = r.symbols[0]["qualname"] if r.symbols else next(
             (evidence[int(c.split(":")[1]) - 1]["symbol"] for c in cited
@@ -200,7 +215,8 @@ class _ProjectTurn:
                    relevance=scope, focus_symbol=focus,
                    symbols_used=[{"qualname": d["qualname"], "path": d["path"], "line": d["start_line"]} for d in r.symbols],
                    model_question=question if (self.followup or self.unsupported) else None,
-                   excluded_code_evidence=[f"{p}:{s}" for p, s in exclude] if self.followup else None)
+                   excluded_code_evidence=[f"{p}:{s}" for p, s in exclude] if self.followup else None,
+                   citation_validation=citation_validation)
         yield "answer", self.finish(ans)
 
     def _scope(self, r: pchat.Retrieved) -> Dict[str, Any]:

@@ -82,3 +82,4 @@ app:
     max_data_file_bytes: 100000  # JSON/YAML/XML/TOML over 100 KB are data (results, fixtures), not config
                               # A project can also list folders to skip in a .eihignore (gitignore syntax)
     watch: true               # re-index changed files automatically
+    scope_min_score: 0.653    # separates the measured hand-written on/off-topic ranges; not broadly calibrated

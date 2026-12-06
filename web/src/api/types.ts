@@ -280,3 +280,138 @@ export interface StaleReport {
   count: number
   items: StaleItem[]
 }
+
+export interface ProjectProgress {
+  phase?: string
+  files_done?: number
+  files_total?: number
+  chunks?: number
+  error?: string
+  [key: string]: unknown
+}
+
+export interface ProjectRecord {
+  id: string
+  name: string
+  path: string
+  status: string
+  error: string | null
+  files: number
+  chunks: number
+  symbols: number
+  refs: number
+  modules: number
+  indexing: boolean
+  progress: ProjectProgress | null
+  last_indexed_at?: string | null
+  last_index_seconds?: number | null
+  watching?: boolean
+  model?: string
+}
+
+export interface ProjectModuleFile {
+  path: string
+  language: string
+  kind: string
+  lines: number
+  symbols: number
+}
+
+export interface ProjectModule {
+  id: string
+  path: string
+  kind: string
+  files: ProjectModuleFile[]
+  file_count: number
+  symbols: { name: string; kind: string; path: string; line: number }[]
+  languages: Record<string, number>
+  lines: number
+  imports: string[]
+  imported_by: string[]
+  external: string[]
+}
+
+export interface ProjectMap {
+  project_id: string
+  modules: ProjectModule[]
+  edges: { from: string; to: string; count: number; examples: { file: string; line: number; imports: string }[] }[]
+  file_edges: number
+  stats: { modules: number; edges: number; files: number }
+}
+
+export interface ProjectCodeEvidence {
+  n: number
+  source_path: string | null
+  start_line: number | null
+  end_line: number | null
+  symbol?: string | null
+  score?: number | null
+  why?: string | null
+  repository?: string | null
+  language?: string | null
+}
+
+export interface ProjectChatAnswer {
+  conversation_id: string
+  message_id?: string
+  question: string
+  answer: string
+  mode?: 'smalltalk' | 'followup' | 'question' | 'out_of_scope'
+  intent?: string
+  insufficient_evidence?: boolean
+  citations: string[]
+  invalid_citations: string[]
+  code_evidence: ProjectCodeEvidence[]
+  notices?: { kind: string; text: string }[]
+  followup_of?: string | null
+  latency_ms?: number
+  stage_ms?: Record<string, number>
+  model_id?: string | null
+  focus_symbol?: string | null
+  relevance?: { in_scope: boolean; decided: boolean; code_top_score: number | null; code_min_score: number | null }
+  [key: string]: unknown
+}
+
+export interface ProjectMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  meta: (Partial<ProjectChatAnswer> & { error?: string }) | null
+  created_at: string
+  reply_to?: string | null
+}
+
+export interface ProjectConversation {
+  id: string
+  title: string
+  project_id?: string
+  bundle?: string | null
+  created_at: string
+  updated_at: string
+  message_count?: number
+  messages?: ProjectMessage[]
+}
+
+export interface ProjectFile {
+  project_id: string
+  path: string
+  language: string
+  start_line: number
+  end_line: number
+  total_lines: number
+  content: string
+}
+
+export interface ProjectChatRequest {
+  question: string
+  conversation_id?: string | null
+  force?: boolean
+}
+
+export type ProjectChatStreamEvent =
+  | { event: 'conversation'; data: { conversation_id: string; project_id: string; mode: string; followup_of?: string | null } }
+  | { event: 'context'; data: { retrieval_mode: string; code_evidence: ProjectCodeEvidence[]; stage_ms: Record<string, number> } }
+  | { event: 'delta'; data: string }
+  | { event: 'checking'; data: Record<string, never> }
+  | { event: 'answer'; data: ProjectChatAnswer }
+  | { event: 'error'; data: { message: string } }

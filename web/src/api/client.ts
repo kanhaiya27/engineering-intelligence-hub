@@ -9,6 +9,12 @@ import type {
   OKFNavigation,
   Proposal,
   ProposalDetail,
+  ProjectChatRequest,
+  ProjectChatStreamEvent,
+  ProjectConversation,
+  ProjectFile,
+  ProjectMap,
+  ProjectRecord,
   ResultFile,
   ServiceStatus,
   StaleReport,
@@ -105,6 +111,27 @@ export const api = {
   deleteConversation: (id: string) => request<unknown>(`/conversations/${enc(id)}`, { method: 'DELETE' }),
   renameConversation: (id: string, title: string) =>
     request<{ id: string; title: string }>(`/conversations/${enc(id)}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+  projects: () => request<ProjectRecord[]>('/projects'),
+  openProject: (path: string) =>
+    request<ProjectRecord>('/projects', { method: 'POST', body: JSON.stringify({ path }) }),
+  project: (id: string) => request<ProjectRecord>(`/projects/${enc(id)}`),
+  projectMap: (id: string) => request<ProjectMap>(`/projects/${enc(id)}/map`),
+  reindexProject: (id: string, full = false) =>
+    request<ProjectRecord>(`/projects/${enc(id)}/reindex`, { method: 'POST', body: JSON.stringify({ full }) }),
+  deleteProject: (id: string) => request<{ deleted: string }>(`/projects/${enc(id)}`, { method: 'DELETE' }),
+  projectConversations: (id: string, q?: string) =>
+    request<ProjectConversation[]>(`/projects/${enc(id)}/conversations${q ? `?q=${enc(q)}` : ''}`),
+  projectConversation: (id: string, conversationId: string) =>
+    request<ProjectConversation>(`/projects/${enc(id)}/conversations/${enc(conversationId)}`),
+  renameProjectConversation: (id: string, conversationId: string, title: string) =>
+    request<{ id: string; title: string }>(`/projects/${enc(id)}/conversations/${enc(conversationId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title }),
+    }),
+  deleteProjectConversation: (id: string, conversationId: string) =>
+    request<{ deleted: string }>(`/projects/${enc(id)}/conversations/${enc(conversationId)}`, { method: 'DELETE' }),
+  projectFile: (id: string, path: string, start: number, end: number) =>
+    request<ProjectFile>(`/projects/${enc(id)}/file?path=${enc(path)}&start=${start}&end=${end}`),
   /** READ-ONLY: the code chunk a [code:N] citation points to (GET /chat/evidence/code/{chunk_id}). */
   codeChunk: (chunkId: string) => request<CodeChunk>(`/chat/evidence/code/${enc(chunkId)}`),
   results: () => request<ResultFile[]>('/results'),
@@ -154,6 +181,35 @@ export async function streamChat(req: ChatRequest, onEvent: (e: StreamEvent) => 
       const raw = buf.slice(0, idx)
       buf = buf.slice(idx + 2)
       onEvent(parseSSE(raw))
+    }
+  }
+}
+
+export async function streamProjectChat(
+  projectId: string,
+  req: ProjectChatRequest,
+  onEvent: (event: ProjectChatStreamEvent) => void,
+  signal?: AbortSignal,
+) {
+  const res = await fetch(`${API}/projects/${enc(projectId)}/chat/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+    signal,
+  })
+  if (!res.ok || !res.body) throw await errorFrom(res)
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buf = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buf += decoder.decode(value, { stream: true })
+    let idx
+    while ((idx = buf.indexOf('\n\n')) >= 0) {
+      const raw = buf.slice(0, idx)
+      buf = buf.slice(idx + 2)
+      onEvent(parseSSE(raw) as ProjectChatStreamEvent)
     }
   }
 }

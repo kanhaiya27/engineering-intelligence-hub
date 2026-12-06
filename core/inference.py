@@ -107,7 +107,7 @@ _APP_DEFAULTS: Dict[str, Any] = {"chat": {
     "chat_k": 8,                  # project chat: chunks in the prompt (plus the symbol facts)
     "max_context_chars": 20000,   # project chat: code in the prompt, ~6K tokens (window 12,288 incl. the answer)
     "max_output_tokens": 1024,
-    "scope_min_score": None,      # project chat: top vector score for "about this project"; None = no score check
+    "scope_min_score": 0.653,     # Project chat: measured hand-written on/off-topic separation only
 }}
 
 
