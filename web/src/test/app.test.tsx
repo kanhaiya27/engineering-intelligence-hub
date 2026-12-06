@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { parseSSE, streamChat } from '../api/client'
 import { IdentityProvider, Markdown, MeasurementPanel, TrustBadge } from '../components/common'
 import StatusPage from '../pages/StatusPage'
-import { NavigationPanel } from '../components/NavigationPanel'
+import { ChatTrace } from '../components/ChatTrace'
 import { StalePanel } from '../components/StalePanel'
 import type { OKFNavigation, StaleItem } from '../api/types'
 
@@ -98,17 +98,24 @@ const NAV: OKFNavigation = {
   tokens: { input: 300, output: 20 }, ms: 812, llm_ms: 790, energy_joules: null,
 }
 
-describe('knowledge used panel', () => {
+describe('trace: sources used and navigation walk', () => {
+  const trace = (nav: OKFNavigation, citations?: string[]) =>
+    wrap(<ChatTrace turn={{ id: 't1', meta: citations ? { citations, invalid_citations: [] } : undefined, navigation: nav }} evidence={null} onEvidence={() => {}} />)
+
   it('shows the walk, trust/status/STALE flags and links to the Knowledge page, with bundle text escaped', () => {
-    const { container } = wrap(<NavigationPanel nav={NAV} cited={['okf:auth/login']} />)
+    const { container } = trace(NAV, ['okf:auth/login'])
     const q = within(container)
-    expect(q.getByText('Knowledge used')).toBeInTheDocument()
+    expect(q.getByText('Sources used')).toBeInTheDocument()
+    expect(q.getByText('Navigation walk').closest('details')?.open).toBe(false) // closed by default
+    expect(q.getByText('Knowledge concepts are machine-generated and not yet human-verified.')).toBeInTheDocument()
+    expect(q.queryByText('Unverified')).toBeNull() // one note instead of a badge on every row
     const walk = q.getByLabelText('Navigation path')
     expect([...walk.querySelectorAll('li')].map((li) => li.getAttribute('data-action'))).toEqual(['index', 'index', 'open', 'link'])
     expect(walk.textContent).toContain('index.md (bundle root)')
     expect(walk.textContent).toContain('auth/index.md')
     expect(walk.textContent).toContain('← auth/login')
     expect(q.getAllByText('Login')[0].closest('a')?.getAttribute('href')).toBe('/knowledge?concept=auth%2Flogin')
+    expect(q.getAllByText('<img src=x onerror=alert(1)>')[0].closest('li')?.className).toBe('uncited') // dimmed
     expect(q.getByText('STALE')).toBeInTheDocument()
     expect(q.getByText('deprecated')).toBeInTheDocument()
     expect(q.getByText('Human-reviewed')).toBeInTheDocument()
@@ -119,7 +126,7 @@ describe('knowledge used panel', () => {
   })
 
   it('says so visibly when navigation fell back to search', () => {
-    const { container } = wrap(<NavigationPanel nav={{ ...NAV, mode: 'fallback', fallback_reason: 'invalid navigator reply (twice, round 1)' }} />)
+    const { container } = trace({ ...NAV, mode: 'fallback', fallback_reason: 'invalid navigator reply (twice, round 1)' })
     expect(within(container).getByRole('alert').textContent).toContain('invalid navigator reply')
   })
 })

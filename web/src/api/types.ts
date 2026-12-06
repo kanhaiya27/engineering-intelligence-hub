@@ -111,11 +111,24 @@ export interface ContextConcept {
 
 export interface CodeEvidence {
   n: number
+  chunk_id?: string
   repository: string | null
   source_path: string | null
   start_line: number | null
   end_line: number | null
   score: number
+}
+
+/** GET /chat/evidence/code/{chunk_id}: one chunk of the indexed corpus (read-only). */
+export interface CodeChunk {
+  chunk_id: string
+  repository: string | null
+  source_path: string | null
+  start_line: number | null
+  end_line: number | null
+  extension: string | null
+  commit_sha: string | null
+  content: string
 }
 
 export interface Measurements {

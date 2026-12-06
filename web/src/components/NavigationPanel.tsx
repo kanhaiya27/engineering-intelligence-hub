@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 import type { OKFNavigation, NavStep } from '../api/types'
-import { StatusBadge, TrustBadge } from './common'
+import { knowledgeHref } from './chatUtils'
 
 /**
- * "Knowledge used": the OKF navigator's walk (index -> concept -> linked concept) and the
- * concepts it handed to the answering model. Bundle text is untrusted, so every title, id and
- * reason is rendered as a plain React text node (escaped), never as HTML.
+ * The OKF navigator's walk (index -> concept -> linked concept), shown in the Trace under
+ * "Navigation walk". Bundle text is untrusted, so every title, id and reason is rendered as a
+ * plain React text node (escaped), never as HTML. The concepts themselves are listed under
+ * "Sources used" (ChatTrace).
  */
 
 const ACTION_LABEL: Record<NavStep['action'], string> = {
@@ -17,23 +18,12 @@ const ACTION_LABEL: Record<NavStep['action'], string> = {
   fallback: 'search (fallback)',
 }
 
-const knowledgeHref = (id: string) => `/knowledge?concept=${encodeURIComponent(id)}`
-
-export function NavigationPanel({ nav, cited = [] }: { nav: OKFNavigation; cited?: string[] }) {
+export function NavigationWalk({ nav }: { nav: OKFNavigation }) {
   const byId = new Map(nav.concepts.map((c) => [c.concept_id, c]))
   const walk = nav.steps.filter((s) => s.action !== 'search' || nav.mode === 'fallback')
   const searchHits = nav.steps.filter((s) => s.action === 'search')
   return (
-    <details className="nav-panel" open>
-      <summary>
-        Knowledge used <span className="fine">({nav.concepts.length} concept{nav.concepts.length === 1 ? '' : 's'}, {nav.mode})</span>
-      </summary>
-      {nav.mode === 'fallback' && (
-        <div className="state error" role="alert">
-          Navigation failed, so these concepts come from search only: {nav.fallback_reason ?? 'unknown reason'}
-        </div>
-      )}
-      <h4>Walk</h4>
+    <div className="nav-panel">
       <ol className="plain nav-walk" aria-label="Navigation path">
         {walk.map((s, i) => {
           const c = byId.get(s.target)
@@ -47,19 +37,6 @@ export function NavigationPanel({ nav, cited = [] }: { nav: OKFNavigation; cited
           )
         })}
       </ol>
-      <h4>Concepts in the brief</h4>
-      <ul className="plain">
-        {nav.concepts.map((c) => (
-          <li key={c.concept_id}>
-            <Link to={knowledgeHref(c.concept_id)}>{c.title}</Link>{' '}
-            <TrustBadge tier={c.trust_tier} /> <StatusBadge status={c.status} />
-            {c.stale && <span className="badge status-stale" title="now ≥ stale_after (OKF §5.5)">STALE</span>}
-            {cited.includes(`okf:${c.concept_id}`) && <span className="badge cited">cited</span>}
-            <div className="fine"><code>{c.concept_id}</code> · {c.type} · via {c.reasons.join('; ')}</div>
-          </li>
-        ))}
-        {nav.concepts.length === 0 && <li className="fine">No concept found in the bundle.</li>}
-      </ul>
       {searchHits.length > 0 && nav.mode !== 'fallback' && (
         <p className="fine">Search seeds ({nav.seed_mode}): {searchHits.map((s) => s.target).join(', ')}</p>
       )}
@@ -70,6 +47,6 @@ export function NavigationPanel({ nav, cited = [] }: { nav: OKFNavigation; cited
         Navigator {nav.model_id}{nav.model_digest ? ` (${nav.model_digest.slice(0, 12)})` : ''} · {nav.calls.length} call(s) ·{' '}
         {nav.tokens.input} in / {nav.tokens.output} out tokens · {Math.round(nav.ms)} ms · stopped: {nav.stopped}
       </p>
-    </details>
+    </div>
   )
 }

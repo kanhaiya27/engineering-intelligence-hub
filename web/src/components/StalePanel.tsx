@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { StaleItem } from '../api/types'
-import { Empty, ErrorBox, useIdentity } from './common'
+import { Empty, ErrorBox, ReviewerName, useIdentity } from './common'
 
 const ACTION_TEXT: Record<StaleItem['action'], string> = {
   producer: 'The producer rewrites it on its next run (`python -m scripts.okf_produce produce`).',
@@ -22,6 +22,7 @@ export function StalePanel({ bundle, items, onOpen }: { bundle: string; items: S
   if (items.length === 0) return <Empty>No stale concepts: nothing is past its stale_after, and no checked source changed after its concept was written.</Empty>
   return (
     <div>
+      {items.some((it) => it.action === 'refresh_proposal' && !it.pending_proposal) && <ReviewerName />}
       {refresh.isError && <ErrorBox error={refresh.error} />}
       {refresh.data && <div className="state">Proposal filed: <Link to={`/review/${refresh.data.id}`}>review it</Link>.</div>}
       <table className="data">
@@ -42,7 +43,7 @@ export function StalePanel({ bundle, items, onOpen }: { bundle: string; items: S
                 {ACTION_TEXT[it.action]}
                 {it.action === 'refresh_proposal' && (
                   it.pending_proposal ? <div className="fine">A proposal is already pending.</div> :
-                  !actor ? <div className="fine">Set your reviewer id to request a refresh proposal.</div> :
+                  !actor ? <div className="fine">Enter your reviewer name above to request a refresh proposal.</div> :
                   <div><button onClick={() => refresh.mutate(it.concept_id)} disabled={refresh.isPending}>Propose refresh</button></div>
                 )}
               </td>

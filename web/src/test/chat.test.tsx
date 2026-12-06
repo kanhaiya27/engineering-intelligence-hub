@@ -71,7 +71,8 @@ function renderChat(path = '/chat') {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const messages = () => [...view.container.querySelectorAll('.messages .msg')].map((el) => `${el.classList.contains('user') ? 'user' : 'assistant'}:${el.textContent}`)
+  // the text of each bubble (progress, timing and Copy buttons are not part of the message)
+  const messages = () => [...view.container.querySelectorAll('.messages .msg')].map((el) => `${el.classList.contains('user') ? 'user' : 'assistant'}:${el.querySelector('.msg-body')?.textContent ?? ''}`)
   const send = (text: string) => {
     fireEvent.change(screen.getByLabelText('Question'), { target: { value: text } })
     fireEvent.keyDown(screen.getByLabelText('Question'), { key: 'Enter' })
@@ -96,7 +97,7 @@ describe('chat: a new conversation', () => {
     await waitFor(() => expect(screen.getByText('Ask')).toBeInTheDocument())
     expect(ui.messages()).toEqual(['user:How does Flask dispatch a request?', 'assistant:Flask calls dispatch_request.'])
     // after the refetch of the stored conversation the view is the same
-    await waitFor(() => expect(ui.container.querySelector('.messages .msg')?.textContent).toBe('How does Flask dispatch a request?'))
+    await waitFor(() => expect(ui.container.querySelector('.messages .msg .msg-body')?.textContent).toBe('How does Flask dispatch a request?'))
     expect(ui.messages()).toEqual(['user:How does Flask dispatch a request?', 'assistant:Flask calls dispatch_request.'])
   })
 })

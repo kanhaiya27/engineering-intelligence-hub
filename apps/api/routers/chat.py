@@ -216,6 +216,23 @@ def chat_stream(req: ChatRequest) -> StreamingResponse:
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+@router.get("/chat/evidence/code/{chunk_id:path}")
+def code_evidence_chunk(chunk_id: str) -> Dict[str, Any]:
+    """READ-ONLY: one code/doc chunk cited as [code:N], by its chunk_id, from the existing Qdrant
+    collection (point lookup; no writes, no embedding, no model). 404 if absent, 503 if Qdrant is down."""
+    if not chunk_id or len(chunk_id) > 512:
+        raise HTTPException(422, "invalid chunk_id")
+    try:
+        chunk = services.code_chunk(chunk_id)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001 - connection refused, missing collection, ...
+        raise services.unavailable("Qdrant", exc) from exc
+    if chunk is None:
+        raise HTTPException(404, "code chunk not found")
+    return chunk
+
+
 @router.get("/conversations")
 def list_conversations(q: Optional[str] = None, limit: int = Query(100, ge=1, le=500)) -> List[Dict[str, Any]]:
     return services.conversations().list(limit=limit, query=q)

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
-import { Loading, useIdentity } from './components/common'
+import { Loading } from './components/common'
 
 // Pages load on demand: the force-graph and chart libraries stay out of the first load.
 const ChatPage = lazy(() => import('./pages/ChatPage'))
@@ -11,7 +11,6 @@ const StatusPage = lazy(() => import('./pages/StatusPage'))
 const PipelinePage = lazy(() => import('./pages/PipelinePage'))
 
 export default function App() {
-  const { id, setId } = useIdentity()
   return (
     <div className="app">
       <header className="topbar">
@@ -24,10 +23,6 @@ export default function App() {
           <NavLink to="/dashboard">Results</NavLink>
           <NavLink to="/status">Status</NavLink>
         </nav>
-        <label className="identity" title="Your edits and approvals are recorded as human:<id> (OKF §7)">
-          human:
-          <input value={id} onChange={(e) => setId(e.target.value)} placeholder="your-id" aria-label="Reviewer id" size={12} />
-        </label>
       </header>
       <main>
         <Suspense fallback={<Loading />}>
