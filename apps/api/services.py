@@ -226,3 +226,36 @@ def code_evidence(question: str, k: int) -> List[Dict[str, Any]]:
                     "start_line": md.get("start_line"), "end_line": md.get("end_line"), "score": round(ch.score, 4),
                     "content": ch.content})
     return out
+
+
+# --------------------------------------------------------------------------- Project mode
+# Application only (project_mode/): the copilot for the user's own project. Its own registry,
+# indexes and Qdrant collections (eih_project_<id>); never the research collection.
+_project_manager = None
+
+
+def project_manager():
+    global _project_manager
+    with _lock:
+        if _project_manager is None:
+            from project_mode.manager import ProjectManager
+            _project_manager = ProjectManager()
+        return _project_manager
+
+
+def resume_projects() -> None:
+    """At API start: catch up on files changed while EIH was closed, then watch them (only if any projects exist)."""
+    try:
+        from project_mode.config import data_dir
+        if (data_dir() / "registry.sqlite3").exists():
+            project_manager().resume()
+    except Exception as exc:  # noqa: BLE001 - Project mode problems never stop the API
+        logger.warning(f"Project mode resume failed: {exc}")
+
+
+def close_projects() -> None:
+    global _project_manager
+    with _lock:
+        if _project_manager is not None:
+            _project_manager.close()
+            _project_manager = None

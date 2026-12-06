@@ -70,3 +70,15 @@ app:
   api:
     prefer_ipv4_localhost: true  # "localhost" tries IPv4 first in the API process only (apps/api/net.py):
                                  # saves ~2.1 s per new connection on laptop-a (MEASURED 2026-12-06)
+  # Project mode (project_mode/, /projects): the local, private code copilot for the user's own project.
+  # Nothing here is read by Systems A-E. Every key is optional (defaults in core/inference.py).
+  projects:
+    model: qwen2.5-coder:7b   # the ONE model setting for Project mode. A bigger GPU can use e.g.
+                              # qwen2.5-coder:14b with no code change. Prompts stay <= ~12K tokens:
+                              # Project mode retrieves files and functions, never whole projects.
+    data_dir: data/user_projects   # git-ignored: registry, per-project index, backups
+    qdrant_mode: embedded     # embedded = local files in data_dir/qdrant, no Docker; server = the Docker Qdrant
+    max_file_bytes: 1000000   # files larger than 1 MB are skipped
+    max_data_file_bytes: 100000  # JSON/YAML/XML/TOML over 100 KB are data (results, fixtures), not config
+                              # A project can also list folders to skip in a .eihignore (gitignore syntax)
+    watch: true               # re-index changed files automatically

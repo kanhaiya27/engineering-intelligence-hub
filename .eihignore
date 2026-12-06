@@ -1,0 +1,11 @@
+# Project mode (project_mode/, docs/PROJECT_MODE.md): folders the code copilot must not index when
+# this repository is opened as a project. Same syntax as .gitignore.
+#
+# Evaluation data: the benchmark tasks, labels, review files and the held-out test split
+# (benchmark/data/splits_v1.0.json) must never be searchable (CLAUDE.md rule 3).
+benchmark/data/
+# Raw results and measurements: data, not code.
+experiments/results/
+docs/app_measurements/
+# Research knowledge bundles (served by the OKF navigator, not part of the code).
+okf_bundles/

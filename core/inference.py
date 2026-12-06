@@ -93,6 +93,17 @@ _APP_DEFAULTS: Dict[str, Any] = {"chat": {
     "scope_code_min_score": None,
 }, "api": {
     "prefer_ipv4_localhost": False,  # apps/api/net.py
+}, "projects": {                  # Project mode (project_mode/): the local code copilot for a user's own project
+    "model": "qwen2.5-coder:7b",  # ONE setting: the copilot's answer model (any Ollama tag)
+    "data_dir": "data/user_projects",  # registry, per-project indexes, backups (git-ignored)
+    "qdrant_mode": "embedded",    # embedded = local files under data_dir/qdrant (no Docker); server = settings.vector_store
+    "max_file_bytes": 1_000_000,  # larger files are skipped
+    "max_data_file_bytes": 100_000,  # JSON/YAML/XML/TOML larger than this are data, not config: skipped
+    "watch": True,                # re-index changed files automatically (watchdog)
+    "watch_debounce_s": 1.5,
+    "embed_batch": 64,
+    "max_gpu_temp_c": 85,         # indexing pauses above this (one NVML read per batch group, never a loop)
+    "tree_sitter": True,          # use the WASM tree-sitter service for non-Python code when Node is installed
 }}
 
 

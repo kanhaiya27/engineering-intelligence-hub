@@ -1,0 +1,1 @@
+"""Sample Shop backend."""

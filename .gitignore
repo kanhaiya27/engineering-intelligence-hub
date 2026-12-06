@@ -205,3 +205,6 @@ benchmark/data/review/.sessions/
 # Bundles are data: generated ones are rebuilt by scripts/okf_produce.py; hand-edited
 # bundles should be kept in their own git repository (OKF spec §3 recommends one).
 okf_bundles/
+
+# --- Project mode: user projects (registry, indexes, embedded Qdrant, backups) ---
+data/user_projects/
