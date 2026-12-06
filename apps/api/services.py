@@ -136,6 +136,37 @@ def warm_up() -> None:
         logger.warning(f"warm-up failed: {exc}")
 
 
+_code_reader = None
+
+
+def _qdrant_reader():
+    """A Qdrant client for reading single code chunks (tests replace this with an in-memory store)."""
+    global _code_reader
+    with _lock:
+        if _code_reader is None:
+            from knowledge.vector.qdrant import QdrantVectorStore
+            _code_reader = QdrantVectorStore()
+        return _code_reader
+
+
+def code_chunk(chunk_id: str) -> Optional[Dict[str, Any]]:
+    """One code/doc chunk of the research corpus by its chunk_id: a READ-ONLY point lookup in the
+    configured collection (settings.vector_store.collection_name). Nothing is written. None = not found."""
+    from knowledge.vector.qdrant import _uuid_from_string
+    store = _qdrant_reader()
+    client = store._ensure_connected()
+    points = client.retrieve(settings.vector_store.collection_name, ids=[_uuid_from_string(chunk_id)],
+                             with_payload=True, with_vectors=False)
+    if not points:
+        return None
+    p = points[0].payload or {}
+    md = p.get("metadata") or {}
+    return {"chunk_id": p.get("chunk_id", chunk_id), "repository": p.get("repository"),
+            "source_path": md.get("source_path") or md.get("file_path"),
+            "start_line": p.get("start_line", md.get("start_line")), "end_line": p.get("end_line", md.get("end_line")),
+            "extension": md.get("extension"), "commit_sha": md.get("commit_sha"), "content": p.get("content", "")}
+
+
 def code_evidence(question: str, k: int) -> List[Dict[str, Any]]:
     """Code/doc chunks from the research corpus with System B's fixed hybrid strategy
     (configs/retrieval.yaml 'hybrid'), read-only. The research systems are not changed."""

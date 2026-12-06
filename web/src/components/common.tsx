@@ -37,6 +37,18 @@ export function IdentityProvider({ children }: { children: ReactNode }) {
 
 export const useIdentity = () => useContext(IdentityCtx)
 
+/** "Reviewer name": shown only where a human signs a write (Review, Knowledge edit). Same storage
+ *  as before (localStorage eih.reviewer); edits and approvals are recorded as human:<name> (OKF §7). */
+export function ReviewerName() {
+  const { id, setId } = useIdentity()
+  return (
+    <label className="reviewer-name" title="Your edits and approvals are recorded as human:<name> (OKF §7)">
+      Reviewer name
+      <input value={id} onChange={(e) => setId(e.target.value)} placeholder="e.g. ava" aria-label="Reviewer name" size={14} />
+    </label>
+  )
+}
+
 // ------------------------------------------------------------------ badges
 
 const TRUST_LABEL: Record<TrustTier, string> = {

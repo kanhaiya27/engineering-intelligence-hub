@@ -5,7 +5,7 @@ import { diffLines } from 'diff'
 import YAML from 'yaml'
 import { api } from '../api/client'
 import type { Proposal } from '../api/types'
-import { Empty, ErrorBox, Loading, useIdentity } from '../components/common'
+import { Empty, ErrorBox, Loading, ReviewerName, useIdentity } from '../components/common'
 
 function Diff({ before, after }: { before: string; after: string }) {
   return (
@@ -77,7 +77,7 @@ function ProposalReview({ bundle, id, reviewOnly = false }: { bundle: string; id
               ? <p className="fine">Research bundle: approve as proposed or reject with a note. Edits are not allowed (ASK_ME Q5).</p>
               : <p className="fine">Approval writes the concept as <code>verified by {actor}</code>; with edits, you become its author.</p>}
           </div>
-        ) : <div className="state error">Set your reviewer id (top right) to approve or reject.</div>
+        ) : <div className="state error">Enter your reviewer name (left) to approve or reject.</div>
       ) : (
         <p className="fine">Reviewed by <code>{p.reviewed_by}</code> {p.reviewed_at && new Date(p.reviewed_at).toLocaleString()}{p.review_note ? `: ${p.review_note}` : ''}</p>
       )}
@@ -102,7 +102,7 @@ function BatchBar({ bundle, ids, onDone }: { bundle: string; ids: string[]; onDo
     mutationFn: (action: 'approve' | 'reject') => api.batchReview(bundle, { reviewer: actor!, action, ids, note }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['proposals'] }); qc.invalidateQueries({ queryKey: ['okf'] }); onDone() },
   })
-  if (!actor) return <div className="state error">Set your reviewer id (top right) to review in batch.</div>
+  if (!actor) return <div className="state error">Enter your reviewer name (left) to review in batch.</div>
   return (
     <div className="review-actions" aria-label="batch review">
       <label>Batch note<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Required to reject" /></label>
@@ -139,6 +139,7 @@ export default function ReviewPage() {
   return (
     <div className="kb-layout">
       <aside className="sidebar">
+        <ReviewerName />
         <label>Bundle<select value={bundle ?? ''} onChange={(e) => setParams({ bundle: e.target.value, status })}>{bundles.data?.map((b) => <option key={b.name}>{b.name}</option>)}</select></label>
         <label>Status<select value={status} onChange={(e) => setParams({ bundle: bundle ?? '', status: e.target.value })}>
           {['pending', 'approved', 'rejected', 'conflict', 'all'].map((s) => <option key={s}>{s}</option>)}</select></label>

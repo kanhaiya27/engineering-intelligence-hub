@@ -6,7 +6,7 @@ import { api, ApiError } from '../api/client'
 import type { ConceptDetail, TreeNode } from '../api/types'
 import ConceptGraph from '../components/ConceptGraph'
 import { StalePanel } from '../components/StalePanel'
-import { Empty, ErrorBox, Loading, Markdown, StatusBadge, TrustBadge, useIdentity } from '../components/common'
+import { Empty, ErrorBox, Loading, Markdown, ReviewerName, StatusBadge, TrustBadge, useIdentity } from '../components/common'
 
 function Tree({ node, onOpen, current, depth = 0 }: { node: TreeNode; onOpen: (id: string) => void; current?: string; depth?: number }) {
   const [open, setOpen] = useState(depth < 1 || (!!current && current.startsWith(node.path + '/')))
@@ -62,9 +62,10 @@ function Editor({ bundle, concept, isNew, onDone }: { bundle: string; concept?: 
     },
     onError: (e) => setErr(e instanceof ApiError && e.status === 409 ? `${e.message}. Your text is kept below; reload the concept and re-apply.` : (e as Error).message),
   })
-  if (!actor) return <div className="state error">Set your reviewer id (top right) before editing: edits are recorded as `human:&lt;id&gt;`.</div>
+  if (!actor) return <div className="editor"><ReviewerName /><div className="state error">Enter your reviewer name before editing: edits are recorded as human:&lt;name&gt;.</div></div>
   return (
     <form className="editor" onSubmit={(e) => { e.preventDefault(); setErr(null); save.mutate() }}>
+      <ReviewerName />
       {isNew && (
         <label>Concept id (path without .md)
           <input value={id} onChange={(e) => setId(e.target.value)} placeholder="guides/deployment" required pattern="[A-Za-z0-9_][A-Za-z0-9_.\-/]*" />

@@ -8,6 +8,64 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-06 — Web chat polish (progress, trace, citations, errors, layout, history) · branch `feat/web-chat-polish`
+
+**App path only.** No change to Systems A-E, experiments/, benchmark/, retrieval/, configs/retrieval.yaml,
+configs/inference.yaml, the OKF navigator, knowledge/okf/agent.py, okf_bundles/eih_research or any research data.
+No test-split task or benchmark question was used. Changes written by an AI coding agent, Claude Opus 5.5.
+
+**Done**
+- **Progress while waiting**: stage list with ticks driven only by the existing SSE events (conversation ->
+  navigation -> context -> delta -> answer): Understanding question, Searching knowledge, Reading code evidence,
+  Writing answer, Checking citations; elapsed-seconds counter; typing cursor; when done "answered in X s · first
+  text after Y s" from browser timings (kept after the stored conversation reloads). Stop button while busy.
+  **Limit:** the server sends no event between the last delta and `answer`, so "Checking citations" ticks with
+  `answer`; the proposal call in that gap (9.46 s in the live run below) shows as "Writing answer".
+- **Trace**: Show/Hide toggle (localStorage `eih.chat.traceOpen`, closed by default under 1400 px); collapsible
+  Sources used, Code evidence, Navigation walk (closed), Measurements (closed), Proposals; one note "Knowledge
+  concepts are machine-generated and not yet human-verified" instead of an Unverified badge per row; cited sources
+  marked "cited", uncited dimmed; long paths shortened in the middle with a tooltip; no horizontal scrollbar.
+- **Header**: "human: your-id" removed; "Reviewer name" (same localStorage key `eih.reviewer`) on the Review page,
+  the Knowledge editor and the stale panel. Chat needs no name.
+- **Clickable citations**: [code:N] / [okf:id] (the server's own pattern) render as chips; invalid ones red. Code
+  chip -> repo, path:lines and the snippet with line numbers + Copy via new READ-ONLY
+  `GET /chat/evidence/code/{chunk_id}` (`services.code_chunk`: one Qdrant point lookup by the existing uuid5 id in
+  `settings.vector_store.collection_name`, no writes, no embedding; 404 / 503). OKF chip -> title, type, first 40
+  lines via api.concept() and an "Open in Knowledge" link. `api.codeChunk`, `api.renameConversation` added.
+- **Errors**: 503 -> box naming the service and the fix (Ollama: start it; Qdrant/Neo4j: `docker compose up -d`;
+  model: `ollama pull`); API down (dev proxy 5xx without JSON, or a network error) -> "API not reachable on port
+  8000, is the API window running?"; Stop -> "Stopped"; stream error -> message + Retry.
+- **Layout**: centred 860 px column, bubbles, welcome + 6 starter questions, answers as GFM Markdown, code blocks
+  with language label + Copy, Copy answer, sticky input (Enter sends, Shift+Enter new line, grows to 6 lines),
+  "Advanced" popover with the two checkboxes (defaults on, remembered).
+- **History**: search (`?q=`), inline rename (PATCH), delete with confirm (DELETE), one-line titles, relative time,
+  active chat highlighted. **Responsive**: Trace is a drawer at <= 1100 px, History a drawer behind a menu button
+  at <= 800 px.
+- Item 9 (status/pipeline cards): skipped; the Status page already shows coloured OK/DOWN cards.
+- Bug found by the new tests and fixed before commit: the Markdown renderers were recreated on every render, so
+  every chip/code block remounted 4x a second while streaming (now module-level).
+
+**Tests**
+- `.venv311\Scripts\python.exe -m pytest tests	est_api`: **101 passed**, 0 failed (485.55 s) (new
+  `tests/test_api/test_code_evidence_api.py`, 3 tests, in-memory Qdrant: returns the chunk, writes nothing, only GET,
+  404, 503).
+- web: `npm test` **34 passed** (15 new in `src/test/chat-polish.test.tsx`; 2 existing tests updated to the new
+  Trace and bubble structure), `npx tsc -b` clean, `npm run lint` 0 errors (the 3 old warnings in other files).
+
+**Measured (MEASURED, laptop-a, separate API instance on port 8010 with a copy of the app state, Vite on 5180)**
+- One starter question ("How does Flask dispatch a request to a view function?"), qwen2.5-coder:7b (digest
+  dae161e27b0e…), code evidence and proposals on: browser "answered in 42.5 s · first text after 30.4 s"; server
+  latency 39,132.8 ms (okf_retrieval 14,678.0 · code_retrieval 4,153.0 · generation 10,837.7 · proposals 9,464.1 ms),
+  6,878 in / 364 out tokens, citations code:1 and okf:code/flask/src/flask/helpers.py, 0 invalid.
+- Horizontal overflow (document and every element that scrolls sideways), Playwright Chromium: none at 1366x768,
+  1093x614 (1366 at 125 %), 911x512 (1366 at 150 %), 1920x1080, 1536x864, 1280x720 and 400x800, with Trace and
+  History drawers open. Screenshots are outside git.
+
+**Next**: optionally an additive `generated` SSE event (needs a one-line change in knowledge/okf/agent.py) so
+"Checking citations" can start when the text is complete. **Blocked**: nothing.
+
+---
+
 ## 2026-12-06 — App chat: new conversations, message order, greetings, follow-ups · branch `fix/app-chat-conversation`
 
 **App path only.** No change to Systems A-E, experiments/, benchmark/, retrieval/, configs/retrieval.yaml, the

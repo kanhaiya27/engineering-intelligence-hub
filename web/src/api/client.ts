@@ -2,6 +2,7 @@ import type {
   BatchReviewResult,
   Bundle,
   ChatAnswer,
+  CodeChunk,
   ConceptDetail,
   ConceptSummary,
   Conversation,
@@ -18,10 +19,28 @@ export const API = '/api'
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  /** True when the answer did not come from the API itself (no JSON body on a 5xx: the dev
+   *  proxy answering because nothing listens on port 8000). */
+  unreachable: boolean
+  constructor(status: number, message: string, unreachable = false) {
     super(message)
     this.status = status
+    this.unreachable = unreachable
   }
+}
+
+/** Read `detail` from an error response; no JSON body on a 5xx means the API never answered. */
+async function errorFrom(res: Response): Promise<ApiError> {
+  let detail = res.statusText
+  let json = false
+  try {
+    const body = await res.json()
+    json = true
+    detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail ?? body)
+  } catch {
+    /* not JSON */
+  }
+  return new ApiError(res.status, detail, !json && res.status >= 500)
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -29,16 +48,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json', ...init?.headers } : init?.headers,
   })
-  if (!res.ok) {
-    let detail = res.statusText
-    try {
-      const body = await res.json()
-      detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail ?? body)
-    } catch {
-      /* not JSON */
-    }
-    throw new ApiError(res.status, detail)
-  }
+  if (!res.ok) throw await errorFrom(res)
   return res.json() as Promise<T>
 }
 
@@ -93,6 +103,10 @@ export const api = {
   conversations: (q?: string) => request<Conversation[]>(`/conversations${q ? `?q=${enc(q)}` : ''}`),
   conversation: (id: string) => request<Conversation>(`/conversations/${enc(id)}`),
   deleteConversation: (id: string) => request<unknown>(`/conversations/${enc(id)}`, { method: 'DELETE' }),
+  renameConversation: (id: string, title: string) =>
+    request<{ id: string; title: string }>(`/conversations/${enc(id)}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
+  /** READ-ONLY: the code chunk a [code:N] citation points to (GET /chat/evidence/code/{chunk_id}). */
+  codeChunk: (chunkId: string) => request<CodeChunk>(`/chat/evidence/code/${enc(chunkId)}`),
   results: () => request<ResultFile[]>('/results'),
   resultFile: (path: string) => request<unknown>(`/results/file?path=${enc(path)}`),
 }
@@ -122,15 +136,7 @@ export async function streamChat(req: ChatRequest, onEvent: (e: StreamEvent) => 
     body: JSON.stringify(req),
     signal,
   })
-  if (!res.ok || !res.body) {
-    let detail = res.statusText
-    try {
-      detail = (await res.json()).detail ?? detail
-    } catch {
-      /* ignore */
-    }
-    throw new ApiError(res.status, detail)
-  }
+  if (!res.ok || !res.body) throw await errorFrom(res)
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let buf = ''
