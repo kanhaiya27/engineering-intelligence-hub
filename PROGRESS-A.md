@@ -8,6 +8,64 @@ measured (with numbers only if actually measured), what is blocked.
 
 ---
 
+## 2026-12-06 — App chat: new conversations, message order, greetings, follow-ups · branch `fix/app-chat-conversation`
+
+**App path only.** No change to Systems A-E, experiments/, benchmark/, retrieval/, configs/retrieval.yaml, the
+research fields of configs/inference.yaml, the navigator, okf_bundles/eih_research or any research data. No
+test-split task or benchmark question was used. Changes written by an AI coding agent, Claude Opus 5.5.
+
+**Done**
+- **New conversation showed nothing until refresh** (web/src/pages/ChatPage.tsx): the effect with deps
+  `[conversationId, conv.data, busy]` ran `setTurns([])` on /chat whenever `busy` changed, so sending wiped the
+  pending question/answer. Now turns are cleared only on a real conversation switch (not the /chat -> /chat/<id>
+  move made by our own stream), the server copy is applied only when new server data arrives and never while
+  streaming; on the `conversation` SSE event the chat is added to History at once and the URL is updated without
+  clearing; after `answer` the conversation is refetched.
+- **Message order** ("hi bro", "continue", "hi bro", then both answers). Root cause, checked in the stored data
+  (`GET /conversations/554a5ea4…`): the server stores a question when it is asked and the answer when it
+  finishes, ordered by time. "hi bro" (09:40:10) was sent while "continue" was still being answered (answer
+  09:40:28): a stopped stream keeps running on the server, and a refresh/second tab can send again. Fixes:
+  answers store `reply_to` = their question and are listed right after it (additive SQLite column, old rows keep
+  time order); the page cannot send while busy (synchronous guard, so a fast double Enter sends once; Enter
+  while busy keeps the text). The two old conversations keep their old order (no `reply_to` on old rows).
+- **Greetings skip retrieval**: new `apps/api/chat_gate.py` (word lists + length, no LLM). Small talk gets an
+  instant fixed reply (coverage: Flask, FastAPI, Requests, pytest, Pylint, Sphinx, EIH + 3 example questions),
+  mode "smalltalk", 0 tokens, same SSE shape, stored like any message, needs no Ollama. Messages may now be 1
+  character ("hi").
+- **Follow-ups** ("continue", "why?", "example?", "explain that", ...): retrieval/navigation use the previous real
+  question + the message through an ADDITIVE `retrieval_query: Optional[str] = None` on `OKFAgent.prepare /
+  answer / answer_stream` (None = unchanged behaviour); the model gets the last 6 messages and is asked to
+  continue / explain its previous answer; the Trace shows "follow-up of: <question>".
+- App settings in a new `app:` section of configs/inference.yaml, read by new `core.inference.app_config()`
+  ("application only, never used by Systems A-E"). **Note:** the experiment manifest hashes the whole file
+  (`inference_config_sha256`), so that hash changes although no research field changed.
+
+**Tests**
+- `python -m pytest tests\test_api tests\test_knowledge`: **244 passed**, 0 failed, 0 skipped (618 s). With an extra `-q` (addopts already has `-q`) pytest prints no summary line, only dots; exit code 0.
+- web: `npm test` 19 passed (4 new chat tests; all 4 fail on master's ChatPage), `npx tsc -b` clean,
+  `npm run lint` 0 errors (3 old warnings in other files).
+- vitest must be started from `C:\...`: from a lower-case `c:\` working directory it loads twice and every
+  file fails with "failed to find the current suite".
+
+**Measured (MEASURED, laptop-a, API instance with a copy of the app state, 20 s between questions, GPU 43-46 C)**
+One new conversation, qwen2.5-coder:7b (digest dae161e2…), use_code on, proposals off:
+
+| message | mode | tokens in/out | server latency |
+|---|---|---|---|
+| hi bro | smalltalk | 0/0 | 18.6 ms |
+| How does Flask dispatch a request to a view function? | question | 3,505/58 | 28.4 s |
+| continue | followup (of the Flask question) | 3,613/51 | 22.3 s |
+| thanks | smalltalk | 0/0 | 438.9 ms |
+
+Stored order after reload: user, assistant ×4, each answer with `reply_to`. Observed: the "continue" answer
+mostly restated the first answer instead of continuing it (model output quality; not tuned). After that run
+"thanks" was changed to reply "You're welcome!" instead of "Hi!".
+
+**Next**: restart the API (the running one is old code and its 6-value INSERT fails once the new column exists);
+check the chat in the browser; Avaneesh reviews the PR.
+
+---
+
 ## 2026-12-04 — C57: R6 corrected proposals queued (`r6-fixes-01`) · branch `review/r6-fix-proposals`
 
 **The corrected proposals were drafted by an AI coding agent, Claude Opus 5.5 (`claude-opus-5-5`), from the

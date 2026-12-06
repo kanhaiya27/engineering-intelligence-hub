@@ -36,3 +36,14 @@ options:
 max_output_tokens: 2048   # original plan's value. 1,024 (2026-10-05) cut off a real answer at exactly 1,024
                           # tokens (audit run, dev task 010); 2,048 + the p99 widest-rung prompt (~9.0K) still fits 12,288
 keep_alive: 30m
+
+# ------------------------------------------------------------
+# app: application only, never used by Systems A-E.
+# Settings for the chat application (apps/api). Read by core.inference.app_config();
+# the research loader above (load_inference_config) ignores this section.
+# ------------------------------------------------------------
+app:
+  chat:
+    history_turns: 6          # previous messages sent with a follow-up (user + assistant)
+    smalltalk_max_words: 8    # longer messages are never treated as smalltalk
+    followup_max_words: 8     # longer messages are treated as new questions

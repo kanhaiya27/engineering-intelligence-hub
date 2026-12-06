@@ -5,6 +5,12 @@ One file, ``settings.okf.state_dir / "app.sqlite3"`` by default (gitignored with
 bundles). Every query is parameterised (SRS S3). Messages keep the structured answer
 metadata (citations, concepts used, proposals, measurements) as JSON, so the history
 view can show the same traceability as the live answer.
+
+An answer records the question it answers (``reply_to``) and is always listed right after
+it. Questions are stored when they are asked and answers when they finish, so without the
+link two overlapping requests on one conversation (a stopped stream still finishing on the
+server, a reload, a second tab) were listed question, question, answer, answer
+(2026-12-06, conversation "hi bro"). Rows from before the column existed keep time order.
 """
 
 from __future__ import annotations
@@ -48,6 +54,9 @@ class ConversationStore:
         self._lock = threading.Lock()
         with self._conn() as c:
             c.executescript(_SCHEMA)
+            cols = {r["name"] for r in c.execute("PRAGMA table_info(messages)").fetchall()}
+            if "reply_to" not in cols:  # additive migration of an existing app.sqlite3
+                c.execute("ALTER TABLE messages ADD COLUMN reply_to TEXT")
 
     def _conn(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, timeout=10)
@@ -68,7 +77,23 @@ class ConversationStore:
                 return None
             msgs = c.execute("SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid",
                              (cid,)).fetchall()
-        return dict(row) | {"messages": [self._msg(m) for m in msgs]}
+        return dict(row) | {"messages": self._ordered([self._msg(m) for m in msgs])}
+
+    @staticmethod
+    def _ordered(msgs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Time order, except that each answer follows the question it replies to."""
+        ids = {m["id"] for m in msgs}
+        replies: Dict[str, List[Dict[str, Any]]] = {}
+        for m in msgs:
+            if m.get("reply_to") in ids:
+                replies.setdefault(m["reply_to"], []).append(m)
+        out: List[Dict[str, Any]] = []
+        for m in msgs:
+            if m.get("reply_to") in ids:
+                continue  # placed after its question
+            out.append(m)
+            out.extend(replies.get(m["id"], []))
+        return out
 
     @staticmethod
     def _msg(m: sqlite3.Row) -> Dict[str, Any]:
@@ -89,21 +114,26 @@ class ConversationStore:
         with self._conn() as c:
             return [dict(r) for r in c.execute(sql, args).fetchall()]
 
-    def add_message(self, cid: str, role: str, content: str, meta: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def add_message(self, cid: str, role: str, content: str, meta: Optional[Dict[str, Any]] = None,
+                    reply_to: Optional[str] = None) -> Dict[str, Any]:
+        """`reply_to`: for an answer, the id of the user message it answers."""
         mid, now = uuid.uuid4().hex, _now()
         with self._lock, self._conn() as c:
             if c.execute("SELECT 1 FROM conversations WHERE id = ?", (cid,)).fetchone() is None:
                 raise KeyError(cid)
-            c.execute("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)",
-                      (mid, cid, role, content, json.dumps(meta, default=str) if meta is not None else None, now))
+            c.execute("INSERT INTO messages (id, conversation_id, role, content, meta, created_at, reply_to) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      (mid, cid, role, content, json.dumps(meta, default=str) if meta is not None else None, now,
+                       reply_to))
             c.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (now, cid))
-        return {"id": mid, "conversation_id": cid, "role": role, "content": content, "meta": meta, "created_at": now}
+        return {"id": mid, "conversation_id": cid, "role": role, "content": content, "meta": meta, "created_at": now,
+                "reply_to": reply_to}
 
     def history(self, cid: str, limit: int = 12) -> List[Dict[str, str]]:
-        with self._conn() as c:
-            rows = c.execute("SELECT role, content FROM messages WHERE conversation_id = ? "
-                             "ORDER BY created_at DESC, rowid DESC LIMIT ?", (cid, int(limit))).fetchall()
-        return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
+        """The last `limit` messages in conversation order (each answer after its question)."""
+        conv = self.get(cid)
+        msgs = conv["messages"] if conv else []
+        return [{"role": m["role"], "content": m["content"]} for m in msgs[-int(limit):]] if limit > 0 else []
 
     def rename(self, cid: str, title: str) -> bool:
         with self._lock, self._conn() as c:

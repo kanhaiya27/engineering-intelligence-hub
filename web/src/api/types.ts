@@ -190,6 +190,8 @@ export interface ChatAnswer {
   proposals: Proposal[]
   rejected_proposals: { gap: unknown; reason: string }[]
   retrieval_mode: string
+  mode?: 'smalltalk' | 'followup' | 'question'
+  followup_of?: string | null
   model_id: string
   measurements: Measurements
   okf_navigation?: OKFNavigation | null
@@ -201,6 +203,7 @@ export interface Message {
   content: string
   meta: Partial<ChatAnswer> & { error?: string } | null
   created_at: string
+  reply_to?: string | null
 }
 
 export interface Conversation {

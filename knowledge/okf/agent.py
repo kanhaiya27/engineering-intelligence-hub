@@ -206,16 +206,23 @@ class OKFAgent:
     # ------------------------------------------------------------------ answer
 
     def prepare(self, question: str, k: int = 5, hops: int = 1, code_k: int = 4,
-                history: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
-        """Retrieval + prompt (everything before the model call)."""
+                history: Optional[List[Dict[str, str]]] = None,
+                retrieval_query: Optional[str] = None) -> Dict[str, Any]:
+        """Retrieval + prompt (everything before the model call).
+
+        `retrieval_query`: text used for navigation, concept search and code evidence instead
+        of `question` (the chat application passes the previous question + a follow-up).
+        None (the default, and every research caller) = retrieve with `question`, as before.
+        """
         t0 = time.perf_counter()
+        rq = question if retrieval_query is None else retrieval_query
         nav = None
         if self.navigator is not None:
-            concepts, mode, nav = self._navigate(question, k, hops)
+            concepts, mode, nav = self._navigate(rq, k, hops)
         else:
-            concepts, mode = self.discover(question, k=k, hops=hops)
+            concepts, mode = self.discover(rq, k=k, hops=hops)
         t1 = time.perf_counter()
-        code = self.code_evidence(question, code_k) if (self.code_evidence and code_k > 0) else []
+        code = self.code_evidence(rq, code_k) if (self.code_evidence and code_k > 0) else []
         t2 = time.perf_counter()
         context = self._context_text(concepts, code, brief=nav.brief if nav else None)
         messages: List[Dict[str, str]] = []  # the provider prepends system_prompt itself
@@ -279,15 +286,19 @@ class OKFAgent:
         return concepts, mode, nav
 
     def answer(self, question: str, k: int = 5, hops: int = 1, code_k: int = 4,
-               propose: bool = True, history: Optional[List[Dict[str, str]]] = None) -> AgentAnswer:
-        prep = self.prepare(question, k=k, hops=hops, code_k=code_k, history=history)
+               propose: bool = True, history: Optional[List[Dict[str, str]]] = None,
+               retrieval_query: Optional[str] = None) -> AgentAnswer:
+        prep = self.prepare(question, k=k, hops=hops, code_k=code_k, history=history,
+                            retrieval_query=retrieval_query)
         resp = self.llm.generate(prep["request"])
         return self.finalize(prep, resp.text, resp.input_tokens, resp.output_tokens, resp.extra, propose)
 
     def answer_stream(self, question: str, k: int = 5, hops: int = 1, code_k: int = 4,
-                      propose: bool = True, history: Optional[List[Dict[str, str]]] = None):
+                      propose: bool = True, history: Optional[List[Dict[str, str]]] = None,
+                      retrieval_query: Optional[str] = None):
         """Yields ("navigation", {...}) when navigated, ("context", {...}), ("delta", text)..., ("answer", ...)."""
-        prep = self.prepare(question, k=k, hops=hops, code_k=code_k, history=history)
+        prep = self.prepare(question, k=k, hops=hops, code_k=code_k, history=history,
+                            retrieval_query=retrieval_query)
         if prep.get("navigation") is not None:
             yield "navigation", prep["navigation"]
         yield "context", {"concepts": [c.__dict__ for c in prep["concepts"]], "retrieval_mode": prep["mode"],

@@ -90,3 +90,34 @@ def test_citations_validated_and_gaps_become_pending_proposals(ws):
 def test_insufficient_evidence_flag_and_no_proposals_when_disabled(ws):
     res = _agent(ws, "INSUFFICIENT EVIDENCE: nothing about billing.").answer("billing?", propose=False)
     assert res.insufficient_evidence and res.proposals == [] and res.citations == []
+
+
+def _recording_agent(ws):
+    seen = []
+
+    def code(q, k):
+        seen.append(q)
+        return []
+    return OKFAgent(ws, ScriptedLLM("ok [okf:auth/login]"), "m", vector_index=None, code_evidence=code), seen
+
+
+def test_retrieval_query_default_keeps_retrieving_with_the_question(ws):
+    agent, seen = _recording_agent(ws)
+    prep = agent.prepare("login")
+    assert seen == ["login"] and [c.concept_id for c in prep["concepts"]][0] == "auth/login"
+    assert agent.prepare("login", retrieval_query=None)["request"].messages == prep["request"].messages
+
+
+def test_retrieval_query_drives_retrieval_but_not_the_prompt(ws):
+    agent, seen = _recording_agent(ws)
+    prep = agent.prepare("continue", retrieval_query="login\ncontinue",
+                         history=[{"role": "user", "content": "login"}, {"role": "assistant", "content": "a"}])
+    assert seen == ["login\ncontinue"]  # code evidence searched with the follow-up query
+    assert "auth/login" in [c.concept_id for c in prep["concepts"]]  # lexical search found it via the query
+    msgs = prep["request"].messages
+    assert [m["role"] for m in msgs] == ["user", "assistant", "user"]
+    assert "QUESTION: continue" in msgs[-1]["content"]
+    res = agent.answer("continue", retrieval_query="login\ncontinue")
+    assert res.question == "continue" and seen[-1] == "login\ncontinue"
+    events = list(agent.answer_stream("continue", retrieval_query="login\ncontinue"))
+    assert events[-1][0] == "answer" and seen[-1] == "login\ncontinue"
