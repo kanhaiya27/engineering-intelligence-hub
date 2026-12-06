@@ -104,6 +104,10 @@ _APP_DEFAULTS: Dict[str, Any] = {"chat": {
     "embed_batch": 64,
     "max_gpu_temp_c": 85,         # indexing pauses above this (one NVML read per batch group, never a loop)
     "tree_sitter": True,          # use the WASM tree-sitter service for non-Python code when Node is installed
+    "chat_k": 8,                  # project chat: chunks in the prompt (plus the symbol facts)
+    "max_context_chars": 20000,   # project chat: code in the prompt, ~6K tokens (window 12,288 incl. the answer)
+    "max_output_tokens": 1024,
+    "scope_min_score": None,      # project chat: top vector score for "about this project"; None = no score check
 }}
 
 

@@ -142,6 +142,23 @@ class ProjectVectors:
             res = self.client.query_points(name, query=vector, limit=limit, query_filter=flt, with_payload=True)
         return [{"score": round(float(p.score), 4), **(p.payload or {})} for p in res.points]
 
+    def chunks_at(self, project_id: str, path: str, line: Optional[int] = None, limit: int = 4) -> List[Dict[str, Any]]:
+        """Chunks of one file (payloads, by start line); with ``line``: only the chunks that contain it."""
+        name = collection_name(project_id)
+        must = [qm.FieldCondition(key="path", match=qm.MatchValue(value=path))]
+        if line is not None:
+            must += [qm.FieldCondition(key="start_line", range=qm.Range(lte=line)),
+                     qm.FieldCondition(key="end_line", range=qm.Range(gte=line))]
+        with self._lock:
+            if not self.client.collection_exists(name):
+                return []
+            pts, _ = self.client.scroll(name, scroll_filter=qm.Filter(must=must), limit=max(limit, 1) * 8,
+                                        with_payload=True, with_vectors=False)
+        rows = sorted((p.payload or {} for p in pts), key=lambda p: (p.get("start_line") or 0))
+        if line is not None:  # the tightest chunk first (a symbol's own chunk before a class header)
+            rows.sort(key=lambda p: (p.get("end_line") or 0) - (p.get("start_line") or 0))
+        return rows[:limit]
+
     def paths(self, project_id: str) -> List[str]:
         """Distinct file paths that have points (for consistency checks and tests)."""
         name = collection_name(project_id)

@@ -55,6 +55,7 @@ class ProjectManager:
         self._threads: Dict[str, threading.Thread] = {}
         self._stops: Dict[str, threading.Event] = {}
         self._watchers: Dict[str, ProjectWatcher] = {}
+        self._stores: Dict[str, Any] = {}
 
     # ------------------------------------------------------------------ lazy services
     def vectors(self) -> ProjectVectors:
@@ -154,9 +155,12 @@ class ProjectManager:
         w = self._watchers.pop(pid, None)
         if w:
             w.stop()
+        self._stores.pop(pid, None)
         dropped = self.vectors().drop(pid)
         folder = self.data_dir / pid
         removed: List[str] = []
+        import gc
+        gc.collect()  # apps.api.storage leaves SQLite connections to the GC; on Windows an open one locks the file
         if folder.is_dir():
             for child in folder.iterdir():
                 if child.name == "backups":  # Phase 4 undo data is kept until the user removes it
@@ -290,6 +294,38 @@ class ProjectManager:
                 "calls": [r for r in refs if r["kind"] == "call"],
                 "uses": [r for r in refs if r["kind"] == "use"],
                 "imports": [r for r in refs if r["kind"] == "import"]}
+
+    def conversations(self, pid: str):
+        """This project's chat history: ``<data_dir>/<id>/chat.sqlite3`` (separate from /chat's history)."""
+        self._record(pid)
+        from apps.api.storage import ConversationStore
+        with self._lock:
+            store = self._stores.get(pid)
+            if store is None:
+                store = self._stores[pid] = ConversationStore(self.data_dir / pid / "chat.sqlite3")
+            return store
+
+    def read_file(self, pid: str, path: str, start: int = 1, end: Optional[int] = None,
+                  max_lines: int = 400) -> Dict[str, Any]:
+        """Lines of an INDEXED file of the project (read-only). Paths that are not in the index (git-ignored,
+        outside the folder, ``..``) are refused, so this never shows a file the indexer skipped."""
+        rec = self._record(pid)
+        path = str(path or "").replace("\\", "/").lstrip("/")
+        row = self.db(pid).file_state(path)
+        if row is None:
+            raise ProjectError(f"not an indexed file of this project: {path}", 404)
+        root = Path(rec["path"]).resolve()
+        target = (root / path).resolve()
+        if root not in target.parents:
+            raise ProjectError("path outside the project", 400)
+        try:
+            lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError as exc:
+            raise ProjectError(f"cannot read {path}: {exc}", 404) from exc
+        start = max(1, int(start or 1))
+        end = min(len(lines), int(end or start + 59), start + max_lines - 1)
+        return {"project_id": pid, "path": path, "language": row["language"], "start_line": start, "end_line": end,
+                "total_lines": len(lines), "content": "\n".join(lines[start - 1:end])}
 
     def close(self) -> None:
         for stop in self._stops.values():

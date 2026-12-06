@@ -1,0 +1,198 @@
+{
+  "tier": "MEASURED",
+  "model_free": true,
+  "projects": {
+    "eih": {
+      "rows": [
+        {
+          "kind": "on",
+          "question": "How does Project mode decide which files to index?",
+          "top_score": 0.7798,
+          "symbols": [
+            "ReviewStore.decide",
+            "_ProjectTurn.mode"
+          ],
+          "paths": []
+        },
+        {
+          "kind": "on",
+          "question": "How does the chat gate detect small talk?",
+          "top_score": 0.7843,
+          "symbols": [
+            "chat",
+            "chat"
+          ],
+          "paths": [
+            "apps/api/routers/chat.py",
+            "verification/gate.py",
+            "project_mode/chat.py"
+          ]
+        },
+        {
+          "kind": "on",
+          "question": "How is the module map built?",
+          "top_score": 0.8315,
+          "symbols": [
+            "built"
+          ],
+          "paths": []
+        },
+        {
+          "kind": "on",
+          "question": "How are answers streamed to the browser?",
+          "top_score": 0.7315,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "on",
+          "question": "How does the indexer avoid re-embedding unchanged files?",
+          "top_score": 0.8182,
+          "symbols": [],
+          "paths": [
+            "project_mode/indexer.py"
+          ]
+        },
+        {
+          "kind": "off",
+          "question": "how to make gajar ka halwa",
+          "top_score": 0.6514,
+          "symbols": [
+            "make"
+          ],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "who won the cricket world cup in 2011",
+          "top_score": 0.5711,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "what is the weather in Dehradun today",
+          "top_score": 0.5796,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "write a poem about the sea",
+          "top_score": 0.5768,
+          "symbols": [
+            "write"
+          ],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "how can I lose weight quickly",
+          "top_score": 0.5753,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "recommend a good movie for tonight",
+          "top_score": 0.4869,
+          "symbols": [],
+          "paths": []
+        }
+      ],
+      "on_min": 0.7315,
+      "on_max": 0.8315,
+      "off_min": 0.4869,
+      "off_max": 0.6514
+    },
+    "fixture": {
+      "rows": [
+        {
+          "kind": "on",
+          "question": "How does login work?",
+          "top_score": 0.8146,
+          "symbols": [
+            "login",
+            "AuthService.login",
+            "ApiClient.login"
+          ],
+          "paths": []
+        },
+        {
+          "kind": "on",
+          "question": "How are passwords hashed?",
+          "top_score": 0.7818,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "on",
+          "question": "How does registration work?",
+          "top_score": 0.6667,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "on",
+          "question": "What does the web client do?",
+          "top_score": 0.6606,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "on",
+          "question": "How long does a session last?",
+          "top_score": 0.6544,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "how to make gajar ka halwa",
+          "top_score": 0.5986,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "who won the cricket world cup in 2011",
+          "top_score": 0.4816,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "what is the weather in Dehradun today",
+          "top_score": 0.4876,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "write a poem about the sea",
+          "top_score": 0.5326,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "how can I lose weight quickly",
+          "top_score": 0.5249,
+          "symbols": [],
+          "paths": []
+        },
+        {
+          "kind": "off",
+          "question": "recommend a good movie for tonight",
+          "top_score": 0.4367,
+          "symbols": [],
+          "paths": []
+        }
+      ],
+      "on_min": 0.6544,
+      "on_max": 0.8146,
+      "off_min": 0.4367,
+      "off_max": 0.5986
+    }
+  }
+}
